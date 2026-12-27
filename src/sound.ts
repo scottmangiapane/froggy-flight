@@ -85,9 +85,9 @@ export class Sound {
   }
 
   /** Call every frame with whatever is around the plane. */
-  update(world: World, plane: Plane, flying: boolean, at = this.ctx?.currentTime ?? 0): void {
+  update(world: World, plane: Plane, flying: boolean, clock = world.time, at = this.ctx?.currentTime ?? 0): void {
     // Keeps listening while muted, so nothing goes off late when it's turned back on.
-    const cues = this.listener.hear(world, plane);
+    const cues = this.listener.hear(world, plane, clock);
     if (!this.ctx || !this.on) return;
     for (const { name, x, volume, step } of cues) {
       const dx = x - plane.x;

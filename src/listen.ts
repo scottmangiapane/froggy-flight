@@ -39,8 +39,8 @@ export class Listener {
   private was = new WeakMap<object, Map<string, number | boolean>>();
   private cues: Cue[] = [];
 
-  /** Call once a frame. Returns whatever just started. */
-  hear(world: World, plane: Plane): Cue[] {
+  /** Call once a frame. Returns whatever just started. The clock is the one furniture is drawn by. */
+  hear(world: World, plane: Plane, clock = world.time): Cue[] {
     this.cues = [];
     const now = world.time;
     const near = <T extends { x: number }>(things: T[], width = 0) =>
@@ -74,10 +74,13 @@ export class Listener {
       dominoPoses(o).forEach((pose, i) => this.on(o, `case${i}`, pose.angle > 0.4, 'thud', pose.x));
     }
     for (const s of near(world.solids)) {
-      if (s.kind === 'clock') this.each(s, 'second', Math.floor(now * 2), Math.floor(now * 2) % 2 ? 'tick' : 'tock', s.x, 0.6);
-      else if (s.kind === 'piano') this.each(s, 'key', Math.floor(now * 4.2), 'piano', s.x + s.w / 2, 0.9);
+      if (s.kind === 'clock') {
+        // Once each time the pendulum passes the middle.
+        const swings = Math.floor((clock * 3.2) / Math.PI);
+        this.each(s, 'swing', swings, swings % 2 ? 'tick' : 'tock', s.x, 0.6);
+      } else if (s.kind === 'piano') this.each(s, 'key', Math.floor(clock * 4.2), 'piano', s.x + s.w / 2, 0.9);
       // In time with its cones.
-      else if (s.kind === 'speaker') this.each(s, 'beat', Math.floor((now * 9) / (Math.PI * 2) + 0.8), 'thump', s.x, 0.6);
+      else if (s.kind === 'speaker') this.each(s, 'beat', Math.floor((clock * 9) / (Math.PI * 2) + 0.8), 'thump', s.x + s.w / 2, 0.6);
     }
     this.performers(near(world.performers), now);
     for (const g of near(world.gadgets, 300)) this.gadget(g, now);

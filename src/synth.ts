@@ -311,8 +311,10 @@ export const SOUNDS = recipe({
     if (step % 4 === 0) v.tone('triangle', note(s - 5), 0.6, 0.11);
   },
   thump: (v) => {
-    v.tone('triangle', [190, 80], 0.13, 0.25);
-    v.noise(0.06, 0.3, { filter: ['bandpass', 650, 1] });
+    // A kick drum: the punch at the start is what small speakers can play.
+    v.tone('triangle', [620, 170, 75], 0.24, 0.6);
+    v.tone('square', [480, 330], 0.09, 0.16, { filter: ['lowpass', 1500] });
+    v.noise(0.05, 0.6, { filter: ['bandpass', 1300, 0.9] });
   },
   boo: (v) => {
     for (const [f, vol] of [[1, 0.2], [1.006, 0.14]] as const) {

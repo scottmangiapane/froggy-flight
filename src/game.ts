@@ -117,7 +117,7 @@ export class Game {
       this.crashTime += dt;
       this.fall(dt);
       stepWorld(this.run.world, this.run.plane, dt);
-      this.sound.update(this.run.world, this.run.plane, false);
+      this.sound.update(this.run.world, this.run.plane, false, this.time);
       if (pressed && this.crashTime > RESTART_DELAY) this.restart();
     }
     if (this.state === 'flying') this.fly(dt);
@@ -168,7 +168,7 @@ export class Game {
     if (run.flips > flips) sound.play('click');
     if (run.pops === pops && run.lastScare !== lastScare) sound.play('nearMiss');
     if (run.bounces > bounces || run.flips > flips || run.pops > pops) platform.haptic();
-    sound.update(world, plane, true);
+    sound.update(world, plane, true, this.time);
     if (run.crashed) this.end();
   }
 
