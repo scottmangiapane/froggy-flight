@@ -484,16 +484,14 @@ const drawTrombone: Artist = (ctx, g, light) => {
   limb(ctx, g, light, [g.x + 27, g.y - 47], [g.x - 40, y + 4], 26);
   limb(ctx, g, light, [g.x - 27, g.y - 47], [Math.max(end + 42, g.x - 150), y + 6], 10);
   // Notes drift out.
-  if (!dark) {
-    ctx.fillStyle = ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 4;
-    for (const i of [0, 1]) {
-      const u = (now * 0.55 + i / 2) % 1;
-      ctx.globalAlpha = Math.sin(u * Math.PI) * 0.9;
-      const [nx, ny] = [g.x - 140 - u * 70, y - 60 - u * 70 + Math.sin(u * 9) * 8];
-      oval(ctx, nx, ny, 8, 6, -0.4);
-      line(ctx, [[nx + 7, ny], [nx + 7, ny - 26], [nx + 17, ny - 20]]);
-    }
+  ctx.fillStyle = ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 4;
+  for (const i of [0, 1]) {
+    const u = (now * 0.55 + i / 2) % 1;
+    ctx.globalAlpha = Math.sin(u * Math.PI) * 0.9 * airIn(dark);
+    const [nx, ny] = [g.x - 140 - u * 70, y - 60 - u * 70 + Math.sin(u * 9) * 8];
+    oval(ctx, nx, ny, 8, 6, -0.4);
+    line(ctx, [[nx + 7, ny], [nx + 7, ny - 26], [nx + 17, ny - 20]]);
   }
 };
 

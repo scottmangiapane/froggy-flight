@@ -1142,24 +1142,22 @@ function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane:
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(-aim);
-      if (!dark) {
-        // The gust, fanning out from the nozzle.
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 5;
-        for (let i = 0; i < 9; i++) {
-          const v = (worldTime * 1.5 + i * 0.381) % 1;
-          const lane = ((i * 4) % 9) / 4 - 1;
-          ctx.globalAlpha = 0.9 * (dark ? DARK_AIR : 1) * Math.sin(v * Math.PI);
-          ctx.beginPath();
-          for (let k = 0; k <= 7; k++) {
-            const along = 26 + v * (DRYER_REACH - 90) + k * 9;
-            ctx.lineTo(lane * (12 + along * 0.22) + Math.sin(along * 0.06 + i) * 5, -along);
-          }
-          ctx.stroke();
+      // The gust, fanning out from the nozzle.
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 5;
+      for (let i = 0; i < 9; i++) {
+        const v = (worldTime * 1.5 + i * 0.381) % 1;
+        const lane = ((i * 4) % 9) / 4 - 1;
+        ctx.globalAlpha = 0.9 * (dark ? DARK_AIR : 1) * Math.sin(v * Math.PI);
+        ctx.beginPath();
+        for (let k = 0; k <= 7; k++) {
+          const along = 26 + v * (DRYER_REACH - 90) + k * 9;
+          ctx.lineTo(lane * (12 + along * 0.22) + Math.sin(along * 0.06 + i) * 5, -along);
         }
-        if (!dark) softSpray(ctx, 0, -14, [16, 36 + DRYER_REACH * 0.27, DRYER_REACH + 10], 0.36);
-        ctx.globalAlpha = 1;
+        ctx.stroke();
       }
+      if (!dark) softSpray(ctx, 0, -14, [16, 36 + DRYER_REACH * 0.27, DRYER_REACH + 10], 0.36);
+      ctx.globalAlpha = 1;
       ctx.fillStyle = p.solid;
       box(ctx, 2, 0, 15, 40, 7);
       ctx.fill();
@@ -1696,7 +1694,11 @@ function drawBed(ctx: Ctx, b: Bed, p: Palette, worldTime: number, dark: boolean,
     return;
   }
   if (b.kind === 'drum') {
-    // Shell, hoops and pegs, under a skin that dips where it was hit.
+    // Shell, hoops and pegs, all squashed by a hit.
+    ctx.save();
+    ctx.translate(0, FLOOR);
+    ctx.scale(1, (FLOOR - y) / (FLOOR - b.y));
+    ctx.translate(0, -FLOOR);
     ctx.fillStyle = p.solid;
     box(ctx, b.x, b.y, b.w, FLOOR - b.y, 8);
     ctx.fill();
@@ -1709,11 +1711,8 @@ function drawBed(ctx: Ctx, b: Bed, p: Palette, worldTime: number, dark: boolean,
     ctx.fillStyle = dark ? p.decor2 : '#fff8e6';
     box(ctx, b.x + 4, b.y + 3, b.w - 8, 11, 5);
     ctx.fill();
+    ctx.restore();
     if (squash !== 0) {
-      ctx.fillStyle = p.solid;
-      ctx.beginPath();
-      ctx.ellipse(b.hitX, b.y + 2, 42, Math.max(0, squash) * 0.7, 0, 0, Math.PI);
-      ctx.fill();
       // It rings.
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 4;
