@@ -5,6 +5,7 @@ import { drawArm, drawChair, drawHead, drawPersonArm, drawPersonBody, drawSurpri
 import { drawGadget, drawGadgetBehind } from './draw-gadgets.ts';
 import { drawRoomDecor, drawRoomSolid } from './draw-rooms.ts';
 import type { Plane } from './plane.ts';
+import { recoveryPose } from './recovery.ts';
 import { box, circle, type Ctx, drawGlow, line, outline, type Point, polygon } from './shapes.ts';
 import { softAir, softSpray } from './soft.ts';
 import { type Catch, MAX_STREAK, mouthOf, type Run } from './run.ts';
@@ -47,7 +48,7 @@ export interface Scene {
   sound: boolean;
   /** Seconds since the crash, or null while flying. */
   crashTime: number | null;
-  crashPose: { x: number; y: number; angle: number };
+  crashPose: CrashPose;
   /** Fades the new run in, from 1 to 0. */
   wipe: number;
 }
@@ -3265,13 +3266,39 @@ function drawPlane(ctx: Ctx, scene: Scene, bob: number, rider: { angle: number; 
   }
 }
 
-/** After a crash: the frog still sits in the plane, but neither looks its best. */
-function drawCrumple(ctx: Ctx, pose: { x: number; y: number; angle: number }, time: number): void {
+type CrashPose = { x: number; y: number; angle: number; rest: number; side: number };
+
+/** After a crash: the frog still sits in the plane, but neither looks its best. It gets over it. */
+function drawCrumple(ctx: Ctx, pose: CrashPose, time: number): void {
   const falling = pose.y < FLOOR - 20;
+  const frog = recoveryPose(pose.rest);
+  const { sad, beaming } = frog;
   ctx.save();
   ctx.translate(pose.x, pose.y);
-  ctx.rotate(pose.angle);
-  drawFrog(ctx, { lean: falling ? 0 : 0.35, scared: falling, sad: !falling, blissful: false, full: 0, open: false, time });
+  if (frog.phase === 'aboard') {
+    ctx.save();
+    ctx.rotate(pose.angle);
+    ctx.scale(2 - frog.squash, frog.squash);
+    drawFrog(ctx, { lean: falling ? 0 : 0.35, scared: falling, sad: sad && !falling, blissful: beaming, full: 0, open: false, time });
+    ctx.restore();
+    drawCrumpledPlane(ctx, pose.angle);
+  } else {
+    drawCrumpledPlane(ctx, pose.angle);
+    ctx.scale(pose.side, 1);
+    ctx.translate(frog.x, frog.y);
+    ctx.rotate(frog.angle);
+    ctx.scale(2 - frog.squash, frog.squash);
+    const jumping = frog.phase === 'jump';
+    if (jumping) drawFrogLegs(ctx, frog.angle < -0.1 ? 1 : Math.max(0, 1 - (frog.angle + 0.1) * 2));
+    drawFrog(ctx, { ...EAGER, blissful: beaming, open: jumping, time });
+    if (!jumping) drawFrogHaunch(ctx);
+  }
+  ctx.restore();
+}
+
+function drawCrumpledPlane(ctx: Ctx, angle: number): void {
+  ctx.save();
+  ctx.rotate(angle);
   ctx.lineJoin = 'round';
   ctx.strokeStyle = '#26324a';
   ctx.lineWidth = 5;

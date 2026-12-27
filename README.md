@@ -17,6 +17,7 @@ Hold (touch, mouse, Space, Up or W) to climb; release to dive. Escape, P or the 
 - `src/world.ts`: themed rooms, difficulty, wind, and everything that moves
 - `src/run.ts`: one attempt: collisions, catching bugs and score
 - `src/intro.ts`: the frog's escape from its terrarium
+- `src/recovery.ts`: the frog getting over a crash
 - `src/game.ts`: launching, pausing, crashing, restarting and saving the best score
 - `src/gadgets.ts`: toys, instruments, plants, ghosts and other things with their own routine: how they move and what they hit
 - `src/render.ts`, `src/palettes.ts`: drawing and colours

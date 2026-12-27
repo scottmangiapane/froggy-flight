@@ -2,8 +2,9 @@ import type { Display } from './display.ts';
 import type { Input } from './input.ts';
 import { LANDED, LAUNCH_SECONDS } from './intro.ts';
 import { platform } from './platform.ts';
+import { HOP_OUT, HOP_REACH } from './recovery.ts';
 import { onPauseButton, onSoundButton, render } from './render.ts';
-import { type Catch, createRun, score, stepRun, type Run } from './run.ts';
+import { type Catch, createRun, hitsAt, score, stepRun, type Run } from './run.ts';
 import type { Sound } from './sound.ts';
 import type { SoundName } from './synth.ts';
 import { extendWorld, FLOOR, stepWorld, type BedKind, type Theme, trimWorld } from './world.ts';
@@ -24,7 +25,7 @@ export class Game {
   private launchTime = 0;
   private time = 0;
   private crashTime = 0;
-  private crash = { x: 0, y: 0, vx: 0, vy: 0, angle: 0 };
+  private crash = { x: 0, y: 0, vx: 0, vy: 0, angle: 0, rest: 0, side: 1 };
   private trail: { x: number; y: number; t: number }[] = [];
   private wipe = 0;
   private popups: (Catch & { t: number })[] = [];
@@ -174,7 +175,7 @@ export class Game {
     this.crashTime = 0;
     // Being caught means being crumpled and tossed away.
     const [vx, vy] = this.run.caught ? [-190, -480] : [-70, -160];
-    this.crash = { x: plane.x, y: plane.y, vx, vy, angle: -plane.angle };
+    this.crash = { x: plane.x, y: plane.y, vx, vy, angle: -plane.angle, rest: 0, side: 1 };
     platform.haptic('heavy');
     this.sound.play('crumple');
     const final = score(this.run);
@@ -195,6 +196,15 @@ export class Game {
       c.y = ground;
       // Flops flat.
       c.angle -= c.angle * Math.min(1, dt * 16);
+      const before = c.rest;
+      c.rest += dt;
+      if (before < HOP_OUT && c.rest >= HOP_OUT) {
+        // Hops out forwards, unless that's straight into something.
+        const blocked = (side: number) => [0.5, 1].some((u) => hitsAt(this.run, c.x + side * HOP_REACH * u, ground - 12, 14));
+        c.side = blocked(1) && !blocked(-1) ? -1 : 1;
+        this.sound.play('ribbit', { volume: 0.8 });
+        this.sound.play('leap', { volume: 0.5 });
+      }
       return;
     }
     c.vy += 1100 * dt;
