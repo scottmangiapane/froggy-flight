@@ -3,7 +3,8 @@ import { blend, paletteFor, type Palette } from './palettes.ts';
 import type { Plane } from './plane.ts';
 import { type Catch, MAX_STREAK, mouthOf, type Run } from './run.ts';
 import { flameHeight, personPose, roomAt, sizzle, STOVE_DRAFT, toasterHeat, toastPoses } from './world.ts';
-import type { Person, PullCord, Stove, Toaster } from './world.ts';
+import { gustPower, gustWarning, lightning, SEAT } from './world.ts';
+import type { Person, PullCord, Storm, Stove, Toaster } from './world.ts';
 import { birdPose, type BugKind, bugPose, CEILING, catPose, fanPower, FLOOR, VACUUM_DRAFT, VACUUM_HEIGHT } from './world.ts';
 import { SWING_RADIUS, swingPose, VACUUM_WIDTH, vacuumX, WORLD_HEIGHT } from './world.ts';
 import type { Bed, Bird, Cat, Swing, Fan, Room, Solid, Theme, Vacuum, Vent } from './world.ts';
@@ -51,14 +52,24 @@ export function render(display: Display, scene: Scene): void {
   ctx.scale(scale, scale);
   ctx.translate(-left + Math.sin(time * 90) * shake, -top + Math.cos(time * 77) * shake);
 
+  // Lightning shows a dark room for a moment.
+  const flash = (room: Room) =>
+    world.storms.reduce(
+      (most, s) => (s.x >= room.x0 && s.x < room.x1 && visible(s.x, s.x + s.w) ? Math.max(most, lightning(s, world.time)) : most),
+      0,
+    );
+  const isDark = (room: Room) => room.dark && flash(room) < 0.3;
   const paletteAt = (x: number): Palette => {
     const room = roomAt(world, x);
-    return paletteFor(room.index, room.dark);
+    return paletteFor(room.index, isDark(room));
   };
-  const darkAt = (x: number) => roomAt(world, x).dark;
+  const darkAt = (x: number) => isDark(roomAt(world, x));
 
   for (const room of world.rooms) {
-    if (visible(room.x0, room.x1)) drawRoom(ctx, room, left, right, top, viewH);
+    if (visible(room.x0, room.x1)) drawRoom(ctx, room, isDark(room), left, right, top, viewH);
+  }
+  for (const s of world.storms) {
+    if (visible(s.x, s.x + s.w)) drawWindow(ctx, s, paletteAt(s.x), world.time, time, darkAt(s.x));
   }
   for (const v of world.vents) {
     if (visible(v.x, v.x + v.w)) drawVent(ctx, v, paletteAt(v.x), time, darkAt(v.x));
@@ -74,6 +85,10 @@ export function render(display: Display, scene: Scene): void {
   for (const b of world.beds) {
     if (visible(b.x, b.x + b.w)) drawBed(ctx, b, paletteAt(b.x), world.time);
   }
+  // Chairs go behind the people sitting on them.
+  for (const s of world.solids) {
+    if (s.kind === 'seat' && visible(s.x, s.x + s.w)) drawChair(ctx, s, paletteAt(s.x));
+  }
   for (const p of world.people) {
     if (visible(p.x, p.x)) drawPersonBody(ctx, p, darkAt(p.x), plane, world.time);
   }
@@ -81,7 +96,7 @@ export function render(display: Display, scene: Scene): void {
     if (visible(t.x, t.x)) drawToast(ctx, t, world.time, darkAt(t.x));
   }
   for (const s of world.solids) {
-    if (visible(s.x, s.x + s.w)) drawSolid(ctx, s, paletteAt(s.x), time, darkAt(s.x));
+    if (s.kind !== 'seat' && visible(s.x, s.x + s.w)) drawSolid(ctx, s, paletteAt(s.x), time, darkAt(s.x));
   }
   for (const t of world.toasters) {
     if (visible(t.x, t.x)) drawToasterGlow(ctx, t, world.time);
@@ -119,6 +134,9 @@ export function render(display: Display, scene: Scene): void {
       drawBug(ctx, b.kind, bugPose(b, world.time), paletteAt(b.x), darkAt(b.x), time);
     }
   }
+  for (const s of world.storms) {
+    if (visible(s.x, s.x + s.w)) drawGust(ctx, s, gustPower(s, world.time), time, darkAt(s.x));
+  }
   if (scene.crashTime === null) drawTongue(ctx, scene, paletteAt(plane.x), darkAt(plane.x));
   drawPopups(ctx, scene, paletteAt(plane.x));
   if (scene.waiting) drawHint(ctx, plane.x + 6, plane.y + 125, time);
@@ -135,8 +153,8 @@ export function render(display: Display, scene: Scene): void {
   if (scene.waiting && scene.score === 0) drawTitle(display);
 }
 
-function drawRoom(ctx: Ctx, room: Room, left: number, right: number, top: number, viewH: number): void {
-  const p = paletteFor(room.index, room.dark);
+function drawRoom(ctx: Ctx, room: Room, dark: boolean, left: number, right: number, top: number, viewH: number): void {
+  const p = paletteFor(room.index, dark);
   const x0 = Math.max(room.x0, left - 20);
   const x1 = Math.min(room.x1, right + 20);
   const y0 = top - 20;
@@ -263,6 +281,164 @@ function drawDecor(ctx: Ctx, x: number, kind: number, p: Palette): void {
   }
 }
 
+const airTextures = new Map<string, HTMLCanvasElement>();
+
+/**
+ * Moving air: a pale block whose edges fade away. Each fade is a fraction of
+ * the width or height.
+ */
+function softAir(
+  ctx: Ctx,
+  [x, y, w, h]: [number, number, number, number],
+  alpha: number,
+  fade: { left: number; right: number; top: number; bottom: number },
+): void {
+  const key = Object.values(fade).join();
+  let texture = airTextures.get(key);
+  if (!texture) {
+    // Drawn once, small, then stretched to fit.
+    const size = 64;
+    texture = document.createElement('canvas');
+    texture.width = texture.height = size;
+    const tc = texture.getContext('2d')!;
+    const image = tc.createImageData(size, size);
+    const ramp = (distance: number, length: number) => {
+      const u = length === 0 ? 1 : Math.min(1, distance / length);
+      return u * u * (3 - 2 * u);
+    };
+    for (let j = 0; j < size; j++) {
+      for (let i = 0; i < size; i++) {
+        const u = i / (size - 1);
+        const v = j / (size - 1);
+        const a = ramp(u, fade.left) * ramp(1 - u, fade.right) * ramp(v, fade.top) * ramp(1 - v, fade.bottom);
+        image.data.set([255, 255, 255, a * 255], (j * size + i) * 4);
+      }
+    }
+    tc.putImageData(image, 0, 0);
+    airTextures.set(key, texture);
+  }
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(texture, x, y, w, h);
+  ctx.restore();
+}
+
+const RISING = { left: 0.14, right: 0.14, top: 0.4, bottom: 0 };
+
+/** A tall window with a storm outside, and curtains that show the wind. */
+function drawWindow(ctx: Ctx, s: Storm, p: Palette, worldTime: number, time: number, dark: boolean): void {
+  const power = gustPower(s, worldTime);
+  const warning = gustWarning(s, worldTime);
+  const flash = lightning(s, worldTime);
+  const x = s.x + 70;
+  const w = s.w - 140;
+  const top = CEILING + 34;
+  const bottom = FLOOR - 26;
+  const middle = x + w / 2;
+  const direction = Math.sign(s.push);
+
+  ctx.save();
+  ctx.fillStyle = p.decor2;
+  box(ctx, x - 14, top - 14, w + 28, bottom - top + 28, 12);
+  ctx.fill();
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, top, w, bottom - top);
+  ctx.clip();
+  const sky = blend(p.decor, '#3a4a78', 0.72);
+  ctx.fillStyle = blend(sky, '#ffffff', flash * 0.45);
+  ctx.fillRect(x, top, w, bottom - top);
+  // Clouds, then hills.
+  ctx.fillStyle = blend(sky, '#1d2647', 0.3);
+  for (const [cx, cy, r] of [[40, 30, 62], [130, 14, 74], [230, 34, 66], [320, 12, 70]] as const) {
+    circle(ctx, x + cx + Math.sin(time * 0.3 + cx) * 10, top + cy, r);
+  }
+  ctx.fillStyle = blend(sky, '#1d2647', 0.42);
+  circle(ctx, x + 70, bottom + 110, 190);
+  circle(ctx, x + 290, bottom + 130, 190);
+  if (flash > 0.15) {
+    ctx.fillStyle = '#fff6c2';
+    const bx = x + 90 + ((Math.floor(worldTime / s.period + s.phase) * 97) % 170);
+    const bolt: Point[] = [[bx, top + 70], [bx + 34, top + 70], [bx + 14, top + 160], [bx + 38, top + 160]];
+    polygon(ctx, [...bolt, [bx - 18, top + 300], [bx - 2, top + 190], [bx - 24, top + 190]]);
+  }
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.globalAlpha = 0.4;
+  const slant = direction * (10 + power * 26);
+  for (let i = 0; i < 26; i++) {
+    const u = (time * 1.7 + i * 0.381) % 1;
+    const rx = x + ((i * 61) % w);
+    const ry = top - 40 + u * (bottom - top + 40);
+    line(ctx, [[rx, ry], [rx + slant, ry + 32]]);
+  }
+  ctx.restore();
+  // Glazing bars.
+  ctx.fillStyle = p.decor2;
+  ctx.fillRect(middle - 5, top, 10, bottom - top);
+  ctx.fillRect(x, top + (bottom - top) * 0.38, w, 9);
+
+  // Curtains stir as a warning, then stream out with the gust.
+  const cloth = blend(p.decor2, '#ffffff', dark ? 0.12 : 0.5);
+  const fold = p.decor2;
+  for (const edge of [x - 26, x + w - 44]) {
+    const flutter = Math.sin(time * 15 + edge) * (warning * 9 + power * 13);
+    const blow = direction * power * 120 + flutter;
+    const lift = power * 60;
+    for (const [from, to, color] of [[0, 70, cloth], [18, 28, fold], [46, 56, fold]] as const) {
+      const hem = bottom + 20 - lift;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(edge + from, top - 16);
+      ctx.bezierCurveTo(edge + from, top + 180, edge + from + blow * 0.35 - flutter, hem - 160, edge + from + blow, hem);
+      ctx.lineTo(edge + to + blow, hem + flutter * 0.6);
+      ctx.bezierCurveTo(edge + to + blow * 0.35 - flutter, hem - 160, edge + to, top + 180, edge + to, top - 16);
+      ctx.fill();
+    }
+  }
+  ctx.fillStyle = p.decor;
+  box(ctx, x - 40, top - 24, w + 80, 10, 5);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Wind, and sometimes rain, coming in through the window. */
+function drawGust(ctx: Ctx, s: Storm, power: number, time: number, dark: boolean): void {
+  if (power === 0) return;
+  const direction = Math.sign(s.push);
+  const height = FLOOR - CEILING;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#ffffff';
+  if (!dark) {
+    softAir(ctx, [s.x, CEILING, s.w, height], 0.16 * power, { left: 0.3, right: 0.3, top: 0.12, bottom: 0.12 });
+    ctx.lineWidth = 5;
+    for (let i = 0; i < 12; i++) {
+      const u = (time * 1.5 + i * 0.381) % 1;
+      const y = CEILING + 40 + ((i * 0.7549) % 1) * (height - 90) - s.up * u * 0.6;
+      const x = s.x + (direction > 0 ? u : 1 - u) * (s.w - 80);
+      ctx.globalAlpha = 0.85 * power * Math.sin(u * Math.PI);
+      ctx.beginPath();
+      for (let k = 0; k <= 8; k++) ctx.lineTo(x + k * 10, y + Math.sin(k * 0.5 + i) * 7);
+      ctx.stroke();
+    }
+  }
+  if (s.rain) {
+    ctx.strokeStyle = '#4f9be8';
+    ctx.lineWidth = 4;
+    for (let i = 0; i < 46; i++) {
+      const u = (time * 1.9 + i * 0.381) % 1;
+      const across = (i * 0.7549) % 1;
+      const x = s.x + across * s.w + direction * (u - 0.5) * 120;
+      const y = CEILING + 20 + u * (height - 60);
+      ctx.globalAlpha = 0.9 * power * Math.sin(across * Math.PI);
+      line(ctx, [[x, y], [x + direction * 15, y + 26]]);
+    }
+  }
+  ctx.restore();
+}
+
 /** Flat rings of light, for things that glow in the dark. */
 function drawGlow(ctx: Ctx, x: number, y: number, r: number, color: string): void {
   ctx.save();
@@ -276,8 +452,7 @@ function drawGlow(ctx: Ctx, x: number, y: number, r: number, color: string): voi
 function drawSteam(ctx: Ctx, f: Fan, time: number): void {
   ctx.save();
   ctx.fillStyle = '#ffffff';
-  ctx.globalAlpha = 0.12;
-  ctx.fillRect(f.x, f.y, f.w, f.h);
+  softAir(ctx, [f.x, f.y, f.w, f.h], 0.15, { left: 0.3, right: 0.3, top: 0.35, bottom: 0.25 });
   for (let i = 0; i < 9; i++) {
     const u = (time * 0.45 + i * 0.381) % 1;
     const drift = 0.1 + u * (0.25 + (i % 3) * 0.28);
@@ -338,8 +513,7 @@ function drawStove(ctx: Ctx, s: Stove, p: Palette, worldTime: number, time: numb
   } else if (!dark) {
     // Rising heat.
     ctx.fillStyle = '#ffffff';
-    ctx.globalAlpha = 0.13;
-    ctx.fillRect(s.x - STOVE_DRAFT / 2, 130, STOVE_DRAFT, s.y - 130);
+    softAir(ctx, [s.x - STOVE_DRAFT / 2, 100, STOVE_DRAFT, s.y - 100], 0.18, RISING);
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 5;
     for (let i = 0; i < 5; i++) {
@@ -385,6 +559,20 @@ const features = (look: number) => ({
 
 const TROUSERS = ['#2f3e63', '#6b4a3a', '#4a5759', '#5b3a6b'];
 
+/** A dining chair seen from the front, with its back rising behind the sitter. */
+function drawChair(ctx: Ctx, s: Solid, p: Palette): void {
+  const back = s.y - 128;
+  ctx.fillStyle = p.solid;
+  for (const x of [s.x, s.x + s.w - 10]) {
+    box(ctx, x, back, 10, FLOOR - back, [5, 5, 0, 0]);
+    ctx.fill();
+  }
+  box(ctx, s.x, back + 6, s.w, 22, 6);
+  ctx.fill();
+  box(ctx, s.x - 3, s.y, s.w + 6, 14, 6);
+  ctx.fill();
+}
+
 function drawPersonBody(ctx: Ctx, person: Person, dark: boolean, plane: Plane, worldTime: number): void {
   const shade = (color: string) => (dark ? blend(color, '#0a0d22', 0.84) : color);
   const look = features(person.look);
@@ -394,8 +582,8 @@ function drawPersonBody(ctx: Ctx, person: Person, dark: boolean, plane: Plane, w
   const alert = personPose(person).phase !== 'rest';
   const walking = person.walk > 0 && person.t < 0;
   const stride = walking ? Math.sin(worldTime * 7) * 17 : 0;
-  // Sitting, the legs hang from the stool; standing, they start at the hip.
-  const hip = person.standing ? person.y + 78 : FLOOR - 62;
+  // Sitting, the knees are at the chair's edge; standing, the legs start at the hip.
+  const hip = person.standing ? person.y + 78 : SEAT + 4;
   const foot = person.standing ? FLOOR - 7 : FLOOR - 14;
   ctx.save();
   ctx.translate(person.x, walking ? -Math.abs(Math.cos(worldTime * 7)) * 3 : 0);
@@ -543,9 +731,7 @@ function drawVent(ctx: Ctx, v: Vent, p: Palette, time: number, dark: boolean): v
     }
     ctx.stroke();
   }
-  ctx.globalAlpha = 0.14;
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(v.x, CEILING, v.w, FLOOR - CEILING);
+  softAir(ctx, [v.x, CEILING, v.w, FLOOR - CEILING], 0.2, RISING);
   ctx.globalAlpha = 1;
   ctx.fillStyle = p.solid;
   box(ctx, v.x, FLOOR - 4, v.w, 14, 6);
@@ -560,8 +746,9 @@ function drawAir(ctx: Ctx, f: Fan, power: number, time: number): void {
   if (power === 0) return;
   ctx.save();
   ctx.fillStyle = '#ffffff';
-  ctx.globalAlpha = 0.13 * power;
-  ctx.fillRect(f.x, f.y, f.w, f.h);
+  const sideways = f.push > 0 ? { left: 0, right: 0.6 } : { left: 0.6, right: 0 };
+  const fade = f.up < 0 ? { left: 0.14, right: 0.14, top: 0, bottom: 0.55 } : { ...sideways, top: 0.3, bottom: 0.3 };
+  softAir(ctx, [f.x, f.y, f.w, f.h], 0.2 * power, fade);
   ctx.strokeStyle = '#ffffff';
   ctx.lineCap = 'round';
   ctx.lineWidth = 5;
@@ -593,8 +780,7 @@ function drawVacuum(ctx: Ctx, v: Vacuum, p: Palette, worldTime: number, time: nu
   // Its draft, fading out towards the top.
   const top = 200;
   ctx.fillStyle = '#ffffff';
-  ctx.globalAlpha = dark ? 0 : 0.14;
-  ctx.fillRect(x - VACUUM_DRAFT / 2, top, VACUUM_DRAFT, FLOOR - top);
+  if (!dark) softAir(ctx, [x - VACUUM_DRAFT / 2, top - 30, VACUUM_DRAFT, FLOOR - top + 30], 0.2, RISING);
   ctx.strokeStyle = '#ffffff';
   ctx.lineCap = 'round';
   ctx.lineWidth = 5;
@@ -850,12 +1036,6 @@ function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: boolean):
       box(ctx, s.x + 20, s.y + s.h * 0.3 + 32, 8, 44, 4);
       ctx.fill();
       break;
-    case 'seat':
-      box(ctx, s.x, s.y, s.w, 14, 6);
-      ctx.fill();
-      ctx.fillRect(s.x + 6, s.y + 8, 10, s.h - 8);
-      ctx.fillRect(s.x + s.w - 16, s.y + 8, 10, s.h - 8);
-      break;
     case 'crate':
       box(ctx, s.x + 1, s.y + 1, s.w - 2, s.h - 2, 6);
       ctx.fill();
@@ -1019,6 +1199,7 @@ interface FrogMood {
   /** -1 leaning back to 1 leaning forward. */
   lean: number;
   scared: boolean;
+  blissful: boolean;
   /** 1 just after eating, fading to 0. */
   full: number;
   open: boolean;
@@ -1067,6 +1248,14 @@ function drawFrog(ctx: Ctx, mood: FrogMood): void {
   const blink = !mood.scared && time % 3.4 < 0.12;
   for (const x of [headX - 5, headX + 7]) {
     const y = headY - 10;
+    if (mood.blissful && !mood.scared && !mood.dizzy) {
+      ctx.strokeStyle = FROG_DARK;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(x, y + 2, 4.5, Math.PI, 0);
+      ctx.stroke();
+      continue;
+    }
     if (mood.dizzy || blink) {
       ctx.strokeStyle = FROG_DARK;
       ctx.lineWidth = 2.2;
@@ -1174,6 +1363,8 @@ function drawPlane(ctx: Ctx, scene: Scene, bob: number): void {
   drawFrog(ctx, {
     lean: Math.max(-1, Math.min(1, plane.angle * 1.8)),
     scared: plane.stalled,
+    // Frogs love the rain, whatever it does to the plane.
+    blissful: plane.wet > 0.25,
     full: sinceCatch > TONGUE_SECONDS ? Math.max(0, 1 - (sinceCatch - TONGUE_SECONDS) / 0.5) : 0,
     open: sinceCatch < TONGUE_SECONDS,
     dizzy: false,
@@ -1187,11 +1378,19 @@ function drawPlane(ctx: Ctx, scene: Scene, bob: number): void {
   const keel: Point[] = [[31, 0], [-15, 1], [-20, 14]];
   outline(ctx, wing);
   outline(ctx, keel);
-  ctx.fillStyle = '#ffffff';
+  // Wet paper turns blue and drips.
+  ctx.fillStyle = blend('#ffffff', '#86b4e6', plane.wet);
   polygon(ctx, wing);
-  ctx.fillStyle = '#c3cee0';
+  ctx.fillStyle = blend('#c3cee0', '#5b8cc7', plane.wet);
   polygon(ctx, keel);
   ctx.restore();
+  if (plane.wet > 0.15) {
+    ctx.fillStyle = '#4f9be8';
+    for (let i = 0; i < 4; i++) {
+      const u = (time * 1.6 + i * 0.27) % 1;
+      circle(ctx, plane.x - 16 + i * 11 - u * 16, plane.y + bob + 14 + u * 44, 4 * plane.wet * (1 - u));
+    }
+  }
 }
 
 function drawCrumple(ctx: Ctx, pose: { x: number; y: number; angle: number }, time: number): void {
@@ -1213,7 +1412,7 @@ function drawCrumple(ctx: Ctx, pose: { x: number; y: number; angle: number }, ti
   ctx.save();
   ctx.translate(pose.x, pose.y - 12);
   ctx.rotate(Math.sin(time * 9) * 0.12);
-  drawFrog(ctx, { lean: 0, scared: false, full: 0, open: false, dizzy: true, time });
+  drawFrog(ctx, { lean: 0, scared: false, blissful: false, full: 0, open: false, dizzy: true, time });
   ctx.restore();
 }
 

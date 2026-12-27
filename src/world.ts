@@ -167,6 +167,18 @@ export interface PullCord {
   pulledAt: number;
 }
 
+/** An open window. x and w cover the part of the room its gusts reach. */
+export interface Storm {
+  x: number;
+  w: number;
+  push: number;
+  up: number;
+  /** Whether rain blows in with the gusts. */
+  rain: boolean;
+  period: number;
+  phase: number;
+}
+
 export interface World {
   rng: () => number;
   /** Seconds since launch; drives everything that moves by itself. */
@@ -191,6 +203,7 @@ export interface World {
   stoves: Stove[];
   people: Person[];
   cords: PullCord[];
+  storms: Storm[];
   bugs: Bug[];
   cats: Cat[];
 }
@@ -240,6 +253,7 @@ export function createWorld(seed: number): World {
     stoves: [],
     people: [],
     cords: [],
+    storms: [],
     bugs: [{ kind: 'fly', x: 360, y: 300, phase: 0, reach: 100, state: 'free' }],
     cats: [],
   };
@@ -274,6 +288,7 @@ export function trimWorld(w: World, x: number): void {
   w.stoves = w.stoves.filter((s) => s.x + 100 > x);
   w.people = w.people.filter((p) => p.x + 300 > x);
   w.cords = w.cords.filter((c) => c.x > x);
+  w.storms = w.storms.filter((s) => s.x + s.w > x);
 }
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
@@ -289,10 +304,20 @@ export const fanPower = (f: Fan, time: number) =>
 export interface Wind {
   up: number;
   push: number;
+  /** 0 to 1. */
+  rain: number;
 }
 
 export function windAt(w: World, x: number, y: number): Wind {
-  const wind = { up: 0, push: 0 };
+  const wind = { up: 0, push: 0, rain: 0 };
+  for (const s of w.storms) {
+    if (x > s.x && x < s.x + s.w) {
+      const power = gustPower(s, w.time);
+      wind.push += s.push * power;
+      wind.up += s.up * power;
+      if (s.rain) wind.rain += power;
+    }
+  }
   for (const v of w.vents) {
     // Fades near the ceiling so the plane isn't pinned against it.
     if (x > v.x && x < v.x + v.w) wind.up += v.strength * clamp01((y - CEILING) / 170);
@@ -337,6 +362,26 @@ export function flameHeight(s: Stove, time: number): number {
 export function sizzle(s: Stove, time: number): number {
   const t = cycle(s, time);
   return t < FLAME_WARNING ? t / FLAME_WARNING : 0;
+}
+
+const GUST_WARNING = 0.8;
+const GUST_SECONDS = 1.5;
+
+/** How hard the wind is blowing in, 0 to 1. */
+export function gustPower(s: Storm, time: number): number {
+  const t = (cycle(s, time) - GUST_WARNING) / GUST_SECONDS;
+  return t > 0 && t < 1 ? Math.min(1, Math.sin(t * Math.PI) * 1.5) : 0;
+}
+
+/** Rises from 0 to 1 as the curtains stir before a gust. */
+export function gustWarning(s: Storm, time: number): number {
+  const t = cycle(s, time);
+  return t < GUST_WARNING ? t / GUST_WARNING : 0;
+}
+
+/** One flash of lightning as the warning begins, fading from 1 to 0. */
+export function lightning(s: Storm, time: number): number {
+  return Math.max(0, 1 - cycle(s, time) / 0.35);
 }
 
 const TOAST_WARNING = 0.7;
@@ -522,6 +567,7 @@ const PATTERNS: Record<Theme, Record<string, Pattern>> = {
     armchairs: { weight: 3, from: 0.3, after: ['sofa'] },
     bird: { weight: 2, from: 0.35 },
     person: { weight: 3, from: 0.25 },
+    storm: { weight: 3, from: 0.2 },
     birdSofa: { weight: 2, from: 0.5, after: ['bird', 'sofa'] },
     cat: { weight: 2, from: 0.35 },
     vacuum: { weight: 2, from: 0.4 },
@@ -532,6 +578,7 @@ const PATTERNS: Record<Theme, Record<string, Pattern>> = {
   bedroom: {
     bed: { weight: 3, from: 0 },
     person: { weight: 2, from: 0.25 },
+    storm: { weight: 3, from: 0.2 },
     beanbags: { weight: 3, from: 0.3, after: ['bed'] },
     lamp: { weight: 2, from: 0 },
     bird: { weight: 3, from: 0.3 },
@@ -551,6 +598,7 @@ const PATTERNS: Record<Theme, Record<string, Pattern>> = {
     lamp: { weight: 1, from: 0 },
     tunnel: { weight: 3, from: 0.4 },
     person: { weight: 2, from: 0.25 },
+    storm: { weight: 1, from: 0.2 },
     swing: { weight: 2, from: 0.4 },
     fanTable: { weight: 2, from: 0.5, after: ['ceilingFan'] },
     squeeze: { weight: 2, from: 0.5 },
@@ -804,7 +852,7 @@ function addChunk(w: World): void {
         const px = x + 130 + i * 170;
         // This step changes every feature, so neighbours never match.
         const look = (firstLook + i * 111) % LOOKS;
-        w.solids.push({ kind: 'seat', x: px - 34, y: 612, w: 68, h: FLOOR - 612 });
+        w.solids.push({ kind: 'seat', x: px - 42, y: SEAT, w: 84, h: FLOOR - SEAT });
         addPerson(w, px, y, look, { standing: false, grabs: true, walk: 0 });
       }
       bug(x + width + 70, range(230, 330));
@@ -819,6 +867,25 @@ function addChunk(w: World): void {
       addPerson(w, px, FLOOR - 167, look, { standing: true, grabs: rng() < 0.55, walk });
       bug(px + walk + 120, range(240, 340));
       finish(px + walk + 120, 130);
+      break;
+    }
+    case 'storm': {
+      const x = vent();
+      const width = 480;
+      const against = rng() < 0.5;
+      w.storms.push({
+        x,
+        w: width,
+        push: against ? -mix(130, 170, d) : 230,
+        up: against ? -50 : 40,
+        // Learn the wind first; the rain comes later.
+        rain: !isNew && rng() < 0.6,
+        period: mix(4, 3.3, d),
+        phase: rng(),
+      });
+      bug(x + 250, range(230, 360));
+      if (!isNew && rng() < 0.5) bookcase(x + 340, 110, range(130, 190));
+      finish(x + width, 100);
       break;
     }
     case 'crates': {
@@ -922,6 +989,9 @@ function addChunk(w: World): void {
     }
   }
 }
+
+/** Height of dining chairs. */
+export const SEAT = FLOOR - 78;
 
 /** Height of kitchen worktops. */
 const COUNTER = FLOOR - 104;

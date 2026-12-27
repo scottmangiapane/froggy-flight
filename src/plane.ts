@@ -13,6 +13,8 @@ export interface Plane {
   push: number;
   /** Upward speed left over from a bounce. */
   spring: number;
+  /** How soaked the paper is, 0 to 1. Wet paper is heavy. */
+  wet: number;
   stalled: boolean;
 }
 
@@ -31,6 +33,11 @@ const MAX_SPEED = 620;
 const SINK = 14;
 const SLOW_SINK = 44;
 const SLOW_SPEED = 200;
+const WET_SINK = 75;
+const SOAK_RATE = 1.5;
+const DRY_RATE = 0.3;
+/** Rising air dries the paper faster. */
+const DRAFT_DRY_RATE = 1.2;
 const SPRING_FADE = 2.5;
 /** Share of a sideways wind that also changes the plane's own speed. */
 const WIND_GRIP = 0.6;
@@ -38,7 +45,7 @@ const WIND_GRIP = 0.6;
 const MIN_PROGRESS = 70;
 
 export function createPlane(x: number, y: number): Plane {
-  return { x, y, speed: 320, angle: 0.05, lift: 0, push: 0, spring: 0, stalled: false };
+  return { x, y, speed: 320, angle: 0.05, lift: 0, push: 0, spring: 0, wet: 0, stalled: false };
 }
 
 export function stepPlane(p: Plane, hold: boolean, wind: Wind, dt: number): void {
@@ -57,8 +64,11 @@ export function stepPlane(p: Plane, hold: boolean, wind: Wind, dt: number): void
   p.lift += (wind.up - p.lift) * response;
   p.push += (wind.push - p.push) * response;
 
+  const drying = wind.up > 150 ? DRAFT_DRY_RATE : DRY_RATE;
+  p.wet = Math.min(1, Math.max(0, p.wet + (wind.rain * SOAK_RATE - drying) * dt));
+
   p.x += Math.max(MIN_PROGRESS, Math.cos(p.angle) * p.speed + p.push) * dt;
-  const sink = SINK + SLOW_SINK * (SLOW_SPEED / p.speed) ** 2;
+  const sink = SINK + WET_SINK * p.wet + SLOW_SINK * (SLOW_SPEED / p.speed) ** 2;
   p.y -= (Math.sin(p.angle) * p.speed + p.lift + p.spring - sink) * dt;
   p.spring *= Math.exp(-SPRING_FADE * dt);
 }

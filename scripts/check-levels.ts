@@ -16,17 +16,30 @@ const PADDING = 8; // Bigger than the real plane, to leave room for human error.
 const QUICK_STATES = 300;
 const THOROUGH_STATES = 1500;
 
+/** Nothing further ahead than this has reacted to the plane yet, so it can be shared. */
+const REACTS_WITHIN = 800;
+
+/** Copies a run, dropping whatever is already behind the plane. */
 function clone(run: Run): Run {
   const { world } = run;
+  const { x } = run.plane;
+  const copy = <T extends { x: number }>(list: T[]) => {
+    const kept: T[] = [];
+    for (const o of list) {
+      if (o.x > x - 350) kept.push(o.x < x + REACTS_WITHIN ? { ...o } : o);
+    }
+    return kept;
+  };
   return {
     ...run,
     plane: { ...run.plane },
     world: {
       ...world,
-      bugs: world.bugs.map((b) => ({ ...b })),
-      cats: world.cats.map((c) => ({ ...c })),
-      birds: world.birds.map((b) => ({ ...b })),
-      people: world.people.map((p) => ({ ...p })),
+      solids: world.solids.filter((s) => s.x + s.w > x - 60),
+      bugs: copy(world.bugs),
+      cats: copy(world.cats),
+      birds: copy(world.birds),
+      people: copy(world.people),
     },
   };
 }
@@ -51,6 +64,7 @@ function solve(seed: number, maxStates: number): number {
       toasters: inside(level.toasters),
       stoves: inside(level.stoves),
       people: inside(level.people),
+      storms: inside(level.storms),
     };
   };
 
@@ -80,6 +94,7 @@ function solve(seed: number, maxStates: number): number {
         w.swings = w.swings.concat(added.swings);
         w.toasters = w.toasters.concat(added.toasters);
         w.stoves = w.stoves.concat(added.stoves);
+        w.storms = w.storms.concat(added.storms);
         w.people = w.people.concat(added.people.map((p) => ({ ...p })));
       }
       loadedTo = next;
@@ -92,7 +107,7 @@ function solve(seed: number, maxStates: number): number {
         for (let i = 0; i < DECISION_STEPS && !s.crashed; i++) stepRun(s, hold, DT, PADDING);
         if (s.crashed) continue;
         const p = s.plane;
-        const key = [p.x / 60, p.y / 20, p.angle / 0.25, p.speed / 40].map(Math.round).join();
+        const key = [p.x / 60, p.y / 20, p.angle / 0.25, p.speed / 40, p.wet / 0.4].map(Math.round).join();
         unique.set(key, s);
       }
     }
