@@ -1,0 +1,74 @@
+import type { Wind } from './world.ts';
+
+/** Paper plane flight. Units are world units and seconds; y points down. */
+export interface Plane {
+  x: number;
+  y: number;
+  speed: number;
+  /** Radians; positive is nose up. */
+  angle: number;
+  /** Upward speed currently given by wind. */
+  lift: number;
+  /** Forward speed currently given by wind. */
+  push: number;
+  /** Upward speed left over from a bounce. */
+  spring: number;
+  stalled: boolean;
+}
+
+// The feel of the game lives in these numbers.
+const GRAVITY = 300; // Speed gained diving and lost climbing.
+const DRAG = 0.0005; // Higher sinks faster and lowers top speed.
+const CLIMB_ANGLE = 0.65;
+const DIVE_ANGLE = -0.6;
+const PULL_UP_RATE = 3.4; // How quickly the nose answers a press...
+const NOSE_DROP_RATE = 2.4; // ...and a release.
+const STALL_SPEED = 140;
+const RECOVER_SPEED = 215;
+const WIND_RESPONSE = 7;
+const MAX_SPEED = 620;
+// Paper sinks, and much faster when slow, so hovering along level can't last.
+const SINK = 14;
+const SLOW_SINK = 44;
+const SLOW_SPEED = 200;
+const SPRING_FADE = 2.5;
+/** Share of a sideways wind that also changes the plane's own speed. */
+const WIND_GRIP = 0.6;
+/** However strong the headwind, the plane keeps creeping forward. */
+const MIN_PROGRESS = 70;
+
+export function createPlane(x: number, y: number): Plane {
+  return { x, y, speed: 320, angle: 0.05, lift: 0, push: 0, spring: 0, stalled: false };
+}
+
+export function stepPlane(p: Plane, hold: boolean, wind: Wind, dt: number): void {
+  if (p.speed < STALL_SPEED) p.stalled = true;
+  else if (p.speed > RECOVER_SPEED) p.stalled = false;
+
+  const climbing = hold && !p.stalled;
+  const target = climbing ? CLIMB_ANGLE : DIVE_ANGLE;
+  const rate = climbing ? PULL_UP_RATE : NOSE_DROP_RATE;
+  p.angle += (target - p.angle) * (1 - Math.exp(-rate * dt));
+
+  p.speed += (-GRAVITY * Math.sin(p.angle) - DRAG * p.speed * p.speed) * dt;
+  p.speed += p.push * WIND_GRIP * dt;
+  p.speed = Math.min(MAX_SPEED, Math.max(110, p.speed));
+  const response = 1 - Math.exp(-WIND_RESPONSE * dt);
+  p.lift += (wind.up - p.lift) * response;
+  p.push += (wind.push - p.push) * response;
+
+  p.x += Math.max(MIN_PROGRESS, Math.cos(p.angle) * p.speed + p.push) * dt;
+  const sink = SINK + SLOW_SINK * (SLOW_SPEED / p.speed) ** 2;
+  p.y -= (Math.sin(p.angle) * p.speed + p.lift + p.spring - sink) * dt;
+  p.spring *= Math.exp(-SPRING_FADE * dt);
+}
+
+/** Bounces off something soft. Steeper, faster dives go higher. */
+export function bouncePlane(p: Plane, power: number): void {
+  const impact = Math.max(0, -Math.sin(p.angle) * p.speed);
+  p.spring = (150 + impact) * power;
+  p.angle = Math.min(0.95, Math.max(0.5, -p.angle * 1.2 + 0.2));
+  p.speed = Math.min(MAX_SPEED, Math.max(350, p.speed + 30));
+  p.lift = Math.max(0, p.lift);
+  p.stalled = false;
+}
