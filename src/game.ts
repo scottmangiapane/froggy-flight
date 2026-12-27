@@ -2,7 +2,7 @@ import type { Display } from './display.ts';
 import type { Input } from './input.ts';
 import { platform } from './platform.ts';
 import { render } from './render.ts';
-import { createRun, score, stepRun, type Run } from './run.ts';
+import { type Catch, createRun, score, stepRun, type Run } from './run.ts';
 import { extendWorld, FLOOR, stepWorld, trimWorld } from './world.ts';
 
 /** Physics runs in steps no longer than this, so it feels the same at any refresh rate. */
@@ -20,7 +20,7 @@ export class Game {
   private crash = { x: 0, y: 0, vx: 0, vy: 0, angle: 0 };
   private trail: { x: number; y: number; t: number }[] = [];
   private wipe = 0;
-  private popups: { x: number; y: number; points: number; t: number }[] = [];
+  private popups: (Catch & { t: number })[] = [];
 
   constructor(
     private readonly display: Display,
@@ -69,7 +69,7 @@ export class Game {
 
   private fly(dt: number): void {
     const { run } = this;
-    const { lastHoop, bounces, flips } = run;
+    const { lastCatch, bounces, flips } = run;
     const steps = Math.ceil(dt / MAX_PHYSICS_STEP);
     for (let i = 0; i < steps && !run.crashed; i++) stepRun(run, this.input.down, dt / steps);
 
@@ -78,8 +78,8 @@ export class Game {
     this.trail = this.trail.filter((p) => this.time - p.t < TRAIL_SECONDS);
     extendWorld(world, plane.x + 4000);
     trimWorld(world, plane.x - 1500);
-    if (run.lastHoop && run.lastHoop !== lastHoop) {
-      this.popups.push({ ...run.lastHoop, t: this.time });
+    if (run.lastCatch && run.lastCatch !== lastCatch) {
+      this.popups.push({ ...run.lastCatch, t: this.time });
       platform.haptic();
     }
     if (run.bounces > bounces || run.flips > flips) platform.haptic();

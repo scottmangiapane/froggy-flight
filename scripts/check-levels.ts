@@ -23,7 +23,7 @@ function clone(run: Run): Run {
     plane: { ...run.plane },
     world: {
       ...world,
-      hoops: world.hoops.map((h) => ({ ...h })),
+      bugs: world.bugs.map((b) => ({ ...b })),
       cats: world.cats.map((c) => ({ ...c })),
       birds: world.birds.map((b) => ({ ...b })),
       people: world.people.map((p) => ({ ...p })),
@@ -44,7 +44,7 @@ function solve(seed: number, maxStates: number): number {
       fans: inside(level.fans),
       beds: inside(level.beds),
       vacuums: inside(level.vacuums),
-      hoops: inside(level.hoops),
+      bugs: inside(level.bugs),
       cats: inside(level.cats),
       birds: inside(level.birds),
       swings: inside(level.swings),
@@ -74,7 +74,7 @@ function solve(seed: number, maxStates: number): number {
         w.fans = w.fans.concat(added.fans);
         w.beds = w.beds.concat(added.beds);
         w.vacuums = w.vacuums.concat(added.vacuums);
-        w.hoops = w.hoops.concat(added.hoops.map((h) => ({ ...h })));
+        w.bugs = w.bugs.concat(added.bugs.map((b) => ({ ...b })));
         w.cats = w.cats.concat(added.cats.map((c) => ({ ...c })));
         w.birds = w.birds.concat(added.birds.map((b) => ({ ...b })));
         w.swings = w.swings.concat(added.swings);

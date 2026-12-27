@@ -7,18 +7,18 @@ export interface Palette {
   /** Anything you can crash into. */
   solid: string;
   accent: string;
-  hoop: string;
+  bright: string;
   cat: string;
 }
 
 /** One per room, repeating. */
 const PALETTES: Palette[] = [
-  { wall: '#ffd8b5', decor: '#ffc795', decor2: '#ffe6cd', floor: '#e76f51', solid: '#264653', accent: '#2a9d8f', hoop: '#e63946', cat: '#1d2b33' },
-  { wall: '#8fd9d1', decor: '#77cbc3', decor2: '#aee6df', floor: '#1f7a8c', solid: '#5a2a5e', accent: '#ff6b6b', hoop: '#fff07c', cat: '#3a1a3d' },
-  { wall: '#ffb3c1', decor: '#ff9fb1', decor2: '#ffcbd5', floor: '#a4133c', solid: '#3c1642', accent: '#ff7b00', hoop: '#1d7874', cat: '#240a29' },
-  { wall: '#ffe066', decor: '#ffd43b', decor2: '#ffec99', floor: '#f08c00', solid: '#364fc7', accent: '#e64980', hoop: '#e03131', cat: '#1b2a78' },
-  { wall: '#b8c0ff', decor: '#a3adfb', decor2: '#ced4ff', floor: '#5f3dc4', solid: '#2b1a5a', accent: '#f783ac', hoop: '#ffec99', cat: '#1a0f3a' },
-  { wall: '#23395b', decor: '#2d466d', decor2: '#365381', floor: '#0f1d33', solid: '#ff9f68', accent: '#f25f5c', hoop: '#70e4c4', cat: '#ffd6a5' },
+  { wall: '#ffd8b5', decor: '#ffc795', decor2: '#ffe6cd', floor: '#e76f51', solid: '#264653', accent: '#2a9d8f', bright: '#e63946', cat: '#1d2b33' },
+  { wall: '#8fd9d1', decor: '#77cbc3', decor2: '#aee6df', floor: '#1f7a8c', solid: '#5a2a5e', accent: '#ff6b6b', bright: '#fff07c', cat: '#3a1a3d' },
+  { wall: '#ffb3c1', decor: '#ff9fb1', decor2: '#ffcbd5', floor: '#a4133c', solid: '#3c1642', accent: '#ff7b00', bright: '#1d7874', cat: '#240a29' },
+  { wall: '#ffe066', decor: '#ffd43b', decor2: '#ffec99', floor: '#f08c00', solid: '#364fc7', accent: '#e64980', bright: '#e03131', cat: '#1b2a78' },
+  { wall: '#b8c0ff', decor: '#a3adfb', decor2: '#ced4ff', floor: '#5f3dc4', solid: '#2b1a5a', accent: '#f783ac', bright: '#ffec99', cat: '#1a0f3a' },
+  { wall: '#23395b', decor: '#2d466d', decor2: '#365381', floor: '#0f1d33', solid: '#ff9f68', accent: '#f25f5c', bright: '#70e4c4', cat: '#ffd6a5' },
 ];
 
 /** Blends two #rrggbb colours. */
@@ -30,7 +30,7 @@ export function blend(a: string, b: string, t: number): string {
 
 const NIGHT = '#1c2452';
 
-/** Lights off: near-black silhouettes, with only the hoops still bright. */
+/** Lights off: near-black silhouettes, with only the bugs still bright. */
 const DARK_PALETTES: Palette[] = PALETTES.map((p) => ({
   wall: blend(p.wall, NIGHT, 0.88),
   decor: blend(p.decor, '#141a40', 0.9),
@@ -38,7 +38,7 @@ const DARK_PALETTES: Palette[] = PALETTES.map((p) => ({
   floor: blend(p.floor, '#080a1c', 0.82),
   solid: '#070918',
   accent: blend(p.accent, '#0d1130', 0.76),
-  hoop: blend(p.hoop, '#ffffff', 0.35),
+  bright: blend(p.bright, '#ffffff', 0.35),
   cat: '#070918',
 }));
 

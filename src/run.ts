@@ -1,31 +1,40 @@
 import { bouncePlane, createPlane, stepPlane, type Plane } from './plane.ts';
-import { BED_KINDS, birdPose, CEILING, catPose, createWorld, difficulty, extendWorld } from './world.ts';
+import { BED_KINDS, birdPose, bugPose, type BugKind, CEILING, catPose, createWorld, difficulty, extendWorld } from './world.ts';
 import { flameHeight, FLOOR, personPose, roomAt, toastPoses } from './world.ts';
 import { stepWorld, SWING_RADIUS, swingPose, VACUUM_HEIGHT, VACUUM_WIDTH, vacuumX, windAt } from './world.ts';
 import type { World } from './world.ts';
 
-const HOOP_POINTS = 10;
-/** Hoops in a row multiply their points, up to this. */
+const BUG_POINTS = 10;
+/** Bugs in a row multiply their points, up to this. */
 export const MAX_STREAK = 5;
 /** Time itself speeds up by this much as difficulty approaches 1. */
 const SPEED_UP = 0.35;
 /** How far below a bed's top still counts as landing on it. */
 const BED_DEPTH = 34;
-const HOOP_BOOST = 70;
+const BUG_BOOST = 70;
 const UNITS_PER_POINT = 50;
 const HIT_RADIUS = 6;
-/** Points along the plane, from tail to nose, that can hit things. */
-const HIT_POINTS = [-18, 2, 22];
+/** Points that can hit things, as [along, above] the plane: tail, middle, nose and frog. */
+const HIT_POINTS = [[-18, 0], [2, 0], [22, 0], [0, 18]] as const;
+/** Room for the frog's head. */
+const CEILING_GAP = 34;
+
+export interface Catch {
+  x: number;
+  y: number;
+  points: number;
+  kind: BugKind;
+}
 
 /** One attempt, from launch to crash. */
 export interface Run {
   plane: Plane;
   world: World;
-  /** Points from hoops. */
+  /** Points from bugs. */
   bonus: number;
-  /** Hoops flown through since the last miss. */
+  /** Bugs eaten since the last miss. */
   streak: number;
-  lastHoop: { x: number; y: number; points: number } | null;
+  lastCatch: Catch | null;
   bounces: number;
   /** Times the lights were flipped. */
   flips: number;
@@ -40,7 +49,7 @@ export function createRun(seed: number): Run {
     world: createWorld(seed),
     bonus: 0,
     streak: 0,
-    lastHoop: null,
+    lastCatch: null,
     bounces: 0,
     flips: 0,
     caught: false,
@@ -48,6 +57,13 @@ export function createRun(seed: number): Run {
   };
   extendWorld(run.world, 3000);
   return run;
+}
+
+/** Where the tongue comes from. */
+export function mouthOf(p: Plane): { x: number; y: number } {
+  const cos = Math.cos(p.angle);
+  const sin = Math.sin(p.angle);
+  return { x: p.x + cos * 15 - sin * 23, y: p.y - sin * 15 - cos * 23 };
 }
 
 export const score = (run: Run) =>
@@ -61,23 +77,27 @@ export function stepRun(run: Run, hold: boolean, dt: number, padding = 0): void 
   stepPlane(plane, hold, windAt(world, plane.x, plane.y), dt);
   stepWorld(world, plane, dt);
 
-  if (plane.y < CEILING + 14) {
-    plane.y = CEILING + 14;
+  if (plane.y < CEILING + CEILING_GAP) {
+    plane.y = CEILING + CEILING_GAP;
     plane.angle = Math.min(plane.angle, 0);
     plane.spring = 0;
   }
 
-  for (const h of world.hoops) {
-    if (h.taken || lastX >= h.x || plane.x < h.x) continue;
-    if (Math.abs(plane.y - h.y) < h.r) {
-      h.taken = true;
+  const mouth = mouthOf(plane);
+  for (const b of world.bugs) {
+    if (b.state !== 'free' || b.x - plane.x > 400) continue;
+    const bug = bugPose(b, world.time);
+    if (Math.hypot(bug.x - mouth.x, bug.y - mouth.y) < b.reach) {
+      b.state = 'caught';
       run.streak++;
-      const lights = roomAt(world, h.x).dark ? 2 : 1;
-      const points = HOOP_POINTS * Math.min(run.streak, MAX_STREAK) * lights;
+      const lights = roomAt(world, b.x).dark ? 2 : 1;
+      const rarity = b.kind === 'dragonfly' ? 3 : 1;
+      const points = BUG_POINTS * Math.min(run.streak, MAX_STREAK) * lights * rarity;
       run.bonus += points;
-      run.lastHoop = { x: h.x, y: h.y, points };
-      plane.speed += HOOP_BOOST;
-    } else {
+      run.lastCatch = { ...bug, points, kind: b.kind };
+      plane.speed += BUG_BOOST;
+    } else if (plane.x > bug.x + b.reach) {
+      b.state = 'missed';
       run.streak = 0;
     }
   }
@@ -108,9 +128,9 @@ function hits(run: Run, radius: number): boolean {
   const { plane, world } = run;
   const cos = Math.cos(plane.angle);
   const sin = Math.sin(plane.angle);
-  for (const offset of HIT_POINTS) {
-    const x = plane.x + cos * offset;
-    const y = plane.y - sin * offset;
+  for (const [along, above] of HIT_POINTS) {
+    const x = plane.x + cos * along - sin * above;
+    const y = plane.y - sin * along - cos * above;
     if (y + radius > FLOOR) return true;
     for (const s of world.solids) {
       const dx = x - Math.max(s.x, Math.min(x, s.x + s.w));
@@ -136,9 +156,9 @@ function hits(run: Run, radius: number): boolean {
       const pose = personPose(p);
       const inHand = pose.phase === 'grab' && Math.hypot(x - pose.handX, y - pose.handY) < 20 + radius;
       const inFace = Math.hypot(x - p.x, y - (p.y - 95)) < 31 + radius;
-      const inLap = Math.abs(x - p.x) < 34 + radius && y > p.y - 62 && y < p.y;
+      const inLap = Math.abs(x - p.x) < 34 + radius && y > p.y - 62;
       if (inHand || inFace || inLap) {
-        run.caught = true;
+        run.caught = p.grabs;
         return true;
       }
     }

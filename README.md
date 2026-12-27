@@ -1,6 +1,6 @@
-# Game
+# Froggy Flight
 
-An endless paper plane game, drawn on canvas with Vite and TypeScript.
+An endless game about a frog riding a paper plane and catching bugs, drawn on canvas with Vite and TypeScript.
 Hold (touch, mouse, Space, Up or W) to climb; release to dive.
 
 - `npm run dev`: start the dev server
@@ -13,7 +13,7 @@ Hold (touch, mouse, Space, Up or W) to climb; release to dive.
 
 - `src/plane.ts`: flight physics; tune the feel here
 - `src/world.ts`: themed rooms, difficulty, wind, and everything that moves
-- `src/run.ts`: one attempt: collisions, hoops and score
+- `src/run.ts`: one attempt: collisions, catching bugs and score
 - `src/game.ts`: launching, crashing, restarting and saving the best score
 - `src/render.ts`, `src/palettes.ts`: all drawing and colours
 - `src/display.ts`: canvas sizing, pixel density and safe areas
