@@ -19,6 +19,10 @@ export type GadgetKind =
   | 'ghost' | 'bat' | 'spider' | 'knight'
   // Outside
   | 'dog' | 'umbrella' | 'mower' | 'pond' | 'pinwheel' | 'line' | 'bin' | 'owl' | 'hose' | 'tubeman'
+  // Hanging from ceilings
+  | 'chandelier' | 'lanterns' | 'flowers' | 'pinata' | 'hoist' | 'exitsign' | 'rings'
+  // Doorways
+  | 'catflap'
   // Elsewhere
   | 'fish' | 'chef' | 'drone' | 'skipper' | 'sheep';
 
@@ -42,7 +46,7 @@ export interface Gadget {
 }
 
 /** Only these wait for the plane, from this far away. */
-const NOTICES: Partial<Record<GadgetKind, number>> = { jackbox: 400, bat: 520, knight: 330, dog: 620, umbrella: 620, bin: 720, owl: 620, pond: 420 };
+const NOTICES: Partial<Record<GadgetKind, number>> = { jackbox: 400, bat: 520, knight: 330, dog: 620, umbrella: 620, bin: 720, owl: 620, pond: 420, catflap: 820 };
 
 /** Harmless: they pop and give the plane a nudge. */
 export const pops = (g: Gadget) => g.kind === 'balloon' || g.kind === 'bubble';
@@ -195,6 +199,23 @@ export function tubeMan(g: Gadget, time: number): TubeMan {
     return { elbow, hand: [elbow[0] + side * Math.cos(b) * 46, elbow[1] - Math.sin(b) * 46] as [number, number] };
   });
   return { curve, shoulder, arms };
+}
+
+/** A bunch of paper lanterns: how far along, how far up from the lowest, and how big. */
+export const LANTERNS = [{ dx: -76, up: 52, r: 33 }, { dx: 0, up: 0, r: 40 }, { dx: 74, up: 34, r: 30 }] as const;
+
+export const pinataAngle = (g: Gadget, time: number) => Math.sin(beat(g, time) * Math.PI * 2) * 0.3;
+
+/** Gymnastic rings: how far either side of the middle, and how big. */
+export const RING = { apart: 52, r: 33 };
+export const ringAngle = (g: Gadget, time: number) => Math.sin(beat(g, time) * Math.PI * 2) * 0.09;
+
+/** A cat flap swings when the plane pushes through. Before that, the cat has a look. */
+export function flapPose(g: Gadget, time: number): { angle: number; peek: number } {
+  const peek = g.t > 0 && g.t < 1 ? Math.min(1, Math.sin(g.t * Math.PI) * 1.6) : 0;
+  if (g.poppedAt < 0) return { angle: -0.42 * peek, peek };
+  const u = time - g.poppedAt;
+  return { angle: 1.5 * Math.min(1, u / 0.07) * Math.exp(-u * 1.5) * Math.cos(Math.max(0, u - 0.07) * 6), peek: 0 };
 }
 
 export const PUFF = 0.42;
@@ -408,7 +429,47 @@ export function shapesOf(g: Gadget, time: number): Shape[] {
       return [...person(g.x, g.y), [x - cos * 58, y - sin * 58, x + cos * 58, y + sin * 58, 14], circle(x + sin * 18, y - cos * 18, 20)];
     }
     case 'pond':
+    case 'catflap':
       return [];
+    case 'chandelier':
+      return [
+        [g.x, CEILING, g.x, g.y - 60, 4], [g.x - 70, g.y - 34, g.x + 70, g.y - 34, 20], circle(g.x, g.y - 23, 22),
+        ...[-80, -40, 0, 40, 80].map((dx): Shape => [g.x + dx, g.y - 90, g.x + dx, g.y - 58, 10]),
+      ];
+    case 'lanterns':
+      return LANTERNS.flatMap(({ dx, up, r }): Shape[] => [[g.x + dx, CEILING, g.x + dx, g.y - up - r, 3], circle(g.x + dx, g.y - up - r, r)]);
+    case 'flowers':
+      return ([[-62, 0], [62, 46]] as const).flatMap(([dx, up]): Shape[] => [
+        [g.x + dx, CEILING, g.x + dx, g.y - up - 100, 3],
+        [g.x + dx - 32, g.y - up - 60, g.x + dx + 32, g.y - up - 60, 22],
+        [g.x + dx - 16, g.y - up - 20, g.x + dx + 16, g.y - up - 20, 19],
+      ]);
+    case 'hoist':
+      return [
+        [g.x, CEILING, g.x, g.y - 130, 7], [g.x, g.y - 124, g.x - 40, g.y - 84, 4], [g.x, g.y - 124, g.x + 40, g.y - 84, 4],
+        ...[-14, -42, -70].map((dy): Shape => [g.x - 38, g.y + dy, g.x + 38, g.y + dy, 14]),
+      ];
+    case 'exitsign':
+      return [
+        ...[-59, 59].map((dx): Shape => [g.x + dx, CEILING, g.x + dx, g.y - 80, 3]),
+        ...[-16, -41, -66].map((dy): Shape => [g.x - 72, g.y + dy, g.x + 72, g.y + dy, 16]),
+      ];
+    case 'rings': {
+      const a = ringAngle(g, time);
+      const y = g.y - CEILING - RING.r;
+      return [-1, 1].flatMap((side): Shape[] => {
+        const top = g.x + side * RING.apart;
+        const [x1, y1] = [top + Math.sin(a) * y, CEILING + Math.cos(a) * y];
+        return [[top, CEILING, x1, y1, 6], circle(x1, y1, RING.r)];
+      });
+    }
+    case 'pinata': {
+      const a = pinataAngle(g, time);
+      const y = g.y - CEILING - 44;
+      const at = (dx: number, dy: number): [number, number] =>
+        [g.x + dx * Math.cos(a) + (y + dy) * Math.sin(a), CEILING - dx * Math.sin(a) + (y + dy) * Math.cos(a)];
+      return [[g.x, CEILING, ...at(0, 0), 3], [...at(-18, 0), ...at(18, 0), 24], [...at(-60, -43), ...at(-46, -40), 15], [...at(-29, 34), ...at(31, 34), 10]];
+    }
     case 'mower': {
       const { x, lean } = mowerPose(g, time);
       return [[x - 34, FLOOR - 28, x + 34, FLOOR - 28, 17], circle(x, FLOOR - 48, 20), [x - lean * 20, FLOOR - 32, x - lean * 84, FLOOR - 102, 6]];
@@ -583,7 +644,8 @@ export function gadgetWind(g: Gadget, time: number, x: number, y: number, wind: 
   }
 }
 
-export function stepGadget(g: Gadget, plane: Plane, dt: number): void {
+export function stepGadget(g: Gadget, plane: Plane, dt: number, time: number): void {
+  if (g.kind === 'catflap' && g.poppedAt < 0 && plane.x + 28 > g.x) g.poppedAt = time;
   if (g.t >= 0) g.t += dt;
   else {
     const notice = NOTICES[g.kind];

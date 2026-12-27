@@ -164,6 +164,10 @@ export class Listener {
         on('raise', g.t >= 0, 'creak', 1.3);
         on('fall', axeAngle(g) < -1.5, 'clang');
         break;
+      case 'catflap':
+        on('peek', g.t > 0.1, 'meow', 0.6);
+        on('push', g.poppedAt >= 0, 'lid');
+        break;
       case 'dog':
         each('bark', barksSoFar(g), 'bark');
         break;

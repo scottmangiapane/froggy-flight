@@ -31,10 +31,18 @@ Android TV remotes send key events with an empty `code`, so `src/input.ts` falls
 
 ## Placing bugs
 
-Each obstacle in `addChunk` (`src/world.ts`) puts its bugs at chosen spots. The frog's tongue reaches 80 to 100 units.
+Each obstacle in `addChunk` (`src/world.ts`) puts its bugs at chosen spots. The frog's tongue reaches 120 to 150 units.
 Catching one must leave room to survive: spots low down in front of something tall look tempting but are often impossible,
 as the plane can't climb out in time. Just past an obstacle works well.
+Don't put one in front of something that strikes as you approach, like the knight: a test player can time it, but people can't.
 `npm run check:levels` only proves that levels can be beaten, not that bugs can be caught.
+
+## Staying high
+
+Most furniture can be passed by hugging the ceiling: 72% of obstacles once could, 2 or 3 in a row. So `choosePattern` allows at
+most `HIGH_RUN` of those running before picking one from `LOW`, which must block the way over the top.
+Each room has something of its own that hangs down (`HANGINGS`), sometimes over furniture (`pairUp`).
+Add new patterns to `LOW` or `PAIRS` if they belong there. About 1 doorway in 4 between rooms is a cat flap near the floor.
 
 ## Outside
 

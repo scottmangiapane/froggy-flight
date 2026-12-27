@@ -5,6 +5,7 @@ import { blend, paletteFor, type Palette } from './palettes.ts';
 import { introPose, LAUNCH_SECONDS, LAUNCH_SPEED, SHELF, TERRARIUM } from './intro.ts';
 import { drawArm, drawChair, drawHead, drawPersonArm, drawPersonBody, drawSurprise, features, figure, GASP_SECONDS, TROUSERS } from './draw-people.ts';
 import { drawGadget, drawGadgetBehind } from './draw-gadgets.ts';
+import { drawOverheadSolid } from './draw-overhead.ts';
 import { drawRoomDecor, drawRoomSolid } from './draw-rooms.ts';
 import type { Plane } from './plane.ts';
 import { recoveryPose } from './recovery.ts';
@@ -2758,6 +2759,10 @@ function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: boolean, 
     case 'trunk':
       drawRoomSolid(ctx, s, p, dark, time);
       break;
+    case 'pipes':
+    case 'beam':
+      drawOverheadSolid(ctx, s, p, dark, time);
+      break;
     default:
       ctx.fillRect(s.x, s.y, s.w, s.h);
       if (s.kind === 'wall') {
@@ -2966,24 +2971,35 @@ function drawBug(ctx: Ctx, kind: BugKind, at: { x: number; y: number }, p: Palet
   }
   if (kind === 'dragonfly') {
     drawGlow(ctx, 0, 0, 54, dark ? p.bright : '#ffffff');
-    ctx.fillStyle = '#ffffff';
-    ctx.globalAlpha = 0.85;
-    for (const [wx, tilt] of [[-6, -0.5], [5, 0.2]] as const) {
-      for (const side of [-1, 1]) {
-        ctx.beginPath();
-        ctx.ellipse(wx, side * 16, 6, 19 + flap * 3, side * tilt, 0, Math.PI * 2);
-        ctx.fill();
+    // Four long wings: each pair beats in turn, and the far side shows beneath.
+    for (const [far, x, lean, beat] of [[true, -5, -2.1, 0], [true, 5, -1.05, 1.9], [false, -5, -1.95, 0], [false, 5, -0.9, 1.9]] as const) {
+      const lift = Math.sin(time * 24 + beat);
+      const length = far ? 27 : 36;
+      ctx.save();
+      ctx.translate(x, -5);
+      // Up, then down past the body.
+      ctx.rotate(far ? -lean + lift * 0.35 : lean + lift * 0.4 * (x < 0 ? -1 : 1));
+      for (const [color, grow] of [['#1b1b2f', 2], [far ? '#b9dcf5' : '#e8f7ff', 0]] as const) {
+        ctx.fillStyle = color;
+        polygon(ctx, [[0, -1.5 - grow], [length * 0.55, -6 - grow], [length * 0.9, -5 - grow], [length + grow, 0], [length * 0.85, 4 + grow], [0, 1.5 + grow]]);
       }
+      ctx.restore();
     }
-    ctx.globalAlpha = 1;
-    for (const [color, grow] of [['#1b1b2f', 2.5], [p.bright, 0]] as const) {
-      ctx.fillStyle = color;
-      box(ctx, -10 - grow, -4 - grow, 46 + grow * 2, 8 + grow * 2, 4 + grow);
-      ctx.fill();
-      circle(ctx, -8, 0, 8 + grow);
-    }
+    // A slim tail in segments, a round chest, and a head that's nearly all eyes.
+    const curl = Math.sin(time * 3 + at.x * 0.01) * 3;
     ctx.fillStyle = '#1b1b2f';
-    circle(ctx, -12, -2, 3);
+    polygon(ctx, [[4, -6.5], [48, -7.5 - curl], [52, -4 - curl], [48, -0.5 - curl], [4, 6.5]]);
+    circle(ctx, 0, 0, 11.5);
+    circle(ctx, -14, -1, 10);
+    ctx.fillStyle = p.bright;
+    polygon(ctx, [[4, -4], [47, -5.5 - curl], [49, -4 - curl], [47, -2.5 - curl], [4, 4]]);
+    circle(ctx, 0, 0, 9);
+    ctx.fillStyle = '#1b1b2f';
+    for (const u of [0.3, 0.52, 0.74]) ctx.fillRect(4 + 44 * u, -6 - curl * u - u, 3, 9 - u * 5);
+    ctx.fillStyle = '#ffffff';
+    circle(ctx, -15, -2, 7.5);
+    ctx.fillStyle = '#1b1b2f';
+    circle(ctx, -17, -2, 4);
     ctx.restore();
     return;
   }

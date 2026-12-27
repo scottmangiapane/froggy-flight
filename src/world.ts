@@ -1,4 +1,4 @@
-import { type Gadget, gadgetWind, type GadgetKind, stepGadget } from './gadgets.ts';
+import { type Gadget, gadgetWind, type GadgetKind, shapesOf, stepGadget } from './gadgets.ts';
 import { OUTSIDE_PALETTE, PALETTE_COUNT } from './palettes.ts';
 import type { Plane } from './plane.ts';
 
@@ -10,7 +10,7 @@ export const CEILING = 134;
 export const FLOOR = 672;
 
 export type SolidKind = 'table' | 'lamp' | 'cord' | 'bookcase' | 'wall' | 'blades' | 'fan' | 'cabinet' | 'crate' | 'counter' | 'stove' | 'toaster' | 'kettle' | 'fridge' | 'seat' | 'rack'
-  | 'duct' | 'hood' | 'pan' | 'plates' | 'media' | 'tv' | 'wardrobe' | 'shelf' | 'trinket' | 'toilet' | 'cistern'
+  | 'pipes' | 'beam' | 'duct' | 'hood' | 'pan' | 'plates' | 'media' | 'tv' | 'wardrobe' | 'shelf' | 'trinket' | 'toilet' | 'cistern'
   | 'monitor' | 'printer' | 'filing' | 'cooler' | 'post' | 'perch' | 'basin' | 'bin'
   | 'clock' | 'globe' | 'books' | 'piano' | 'speaker' | 'basket' | 'planter' | 'trunk';
 /** 'outside' is the way from one house to the next, rather than a room. */
@@ -330,6 +330,8 @@ export interface World {
   upcoming: Theme[];
   /** What's still to come outside, in a random order, before anything comes round again. */
   garden: { obstacles: GadgetKind[]; treats: Treat[] };
+  /** Obstacles in a row that could be passed by staying high. */
+  sinceLow: number;
   /** Rooms still to come before going outside. */
   roomsLeft: number;
   /** Whether each of the next few rooms is dark: one in every three is. */
@@ -422,6 +424,7 @@ export function createWorld(seed: number): World {
     // The first house is a small one, so it isn't long before the first trip outside.
     roomsLeft: 1 + Math.floor(rng() * 2),
     garden: { obstacles: [], treats: [] },
+    sinceLow: 0,
     lastPattern: '',
     hadVent: false,
     seen: new Set(),
@@ -1035,7 +1038,7 @@ export function stepWorld(w: World, plane: Plane, dt: number): void {
     if (p.t >= 0) p.t += dt;
     else if (p.x - planeX < DISH_NOTICE && p.x > planeX) p.t = 0;
   }
-  for (const g of w.gadgets) stepGadget(g, plane, dt);
+  for (const g of w.gadgets) stepGadget(g, plane, dt, w.time);
   for (const m of w.mice) {
     if (m.ranAt < 0 && m.x - planeX < 260) m.ranAt = w.time;
   }
@@ -1087,6 +1090,7 @@ interface Pattern {
 
 const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
   living: {
+    hanging: { weight: 3, from: 0 },
     table: { weight: 2, from: 0 },
     swarm: { weight: 1, from: 0 },
     lamp: { weight: 2, from: 0 },
@@ -1108,6 +1112,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
     squeeze: { weight: 1, from: 0.5 },
   },
   bedroom: {
+    hanging: { weight: 3, from: 0 },
     bed: { weight: 3, from: 0 },
     wardrobe: { weight: 3, from: 0 },
     jumper: { weight: 5, from: 0 },
@@ -1130,6 +1135,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
     cat: { weight: 1, from: 0.35 },
   },
   workshop: {
+    hanging: { weight: 3, from: 0 },
     headwind: { weight: 2, from: 0 },
     tailwind: { weight: 2, from: 0 },
     ceilingFan: { weight: 1, from: 0 },
@@ -1148,6 +1154,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
     birds: { weight: 1, from: 0.6, after: ['bird'] },
   },
   kitchen: {
+    hanging: { weight: 3, from: 0 },
     toaster: { weight: 3, from: 0 },
     pans: { weight: 3, from: 0 },
     dishes: { weight: 3, from: 0 },
@@ -1165,6 +1172,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
     cat: { weight: 1, from: 0.35 },
   },
   gym: {
+    hanging: { weight: 3, from: 0 },
     ball: { weight: 3, from: 0 },
     chinups: { weight: 3, from: 0 },
     bench: { weight: 3, from: 0 },
@@ -1178,6 +1186,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
     person: { weight: 1, from: 0.25 },
   },
   bathroom: {
+    hanging: { weight: 3, from: 0 },
     shower: { weight: 4, from: 0 },
     dryer: { weight: 4, from: 0 },
     bubbles: { weight: 3, from: 0 },
@@ -1191,6 +1200,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
     cat: { weight: 1, from: 0.35 },
   },
   office: {
+    hanging: { weight: 3, from: 0 },
     desk: { weight: 4, from: 0 },
     chairs: { weight: 3, from: 0 },
     tosser: { weight: 3, from: 0 },
@@ -1206,6 +1216,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
     squeeze: { weight: 1, from: 0.5 },
   },
   playroom: {
+    hanging: { weight: 3, from: 0 },
     train: { weight: 5, from: 0 },
     jackbox: { weight: 5, from: 0 },
     balloons: { weight: 5, from: 0 },
@@ -1218,6 +1229,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
     cat: { weight: 1, from: 0.35 },
   },
   music: {
+    hanging: { weight: 3, from: 0 },
     drums: { weight: 5, from: 0 },
     tuba: { weight: 5, from: 0 },
     trombone: { weight: 5, from: 0 },
@@ -1228,6 +1240,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
     cat: { weight: 1, from: 0.35 },
   },
   laundry: {
+    hanging: { weight: 3, from: 0 },
     washing: { weight: 5, from: 0 },
     washer: { weight: 5, from: 0 },
     socks: { weight: 4, from: 0 },
@@ -1238,6 +1251,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
     cat: { weight: 2, from: 0.3 },
   },
   greenhouse: {
+    hanging: { weight: 3, from: 0 },
     flytrap: { weight: 5, from: 0 },
     sprinkler: { weight: 4, from: 0 },
     beehive: { weight: 5, from: 0 },
@@ -1249,6 +1263,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
     person: { weight: 1, from: 0.25 },
   },
   attic: {
+    hanging: { weight: 3, from: 0 },
     ghost: { weight: 5, from: 0 },
     bats: { weight: 5, from: 0 },
     spider: { weight: 5, from: 0 },
@@ -1261,6 +1276,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
     storm: { weight: 1, from: 0.2 },
   },
   library: {
+    hanging: { weight: 3, from: 0 },
     dominoes: { weight: 5, from: 0 },
     bookcat: { weight: 4, from: 0 },
     cuckoo: { weight: 4, from: 0 },
@@ -1277,15 +1293,69 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
   },
 };
 
+/** These block the way over the top, so they can't be passed by staying high. */
+const LOW: ReadonlySet<string> = new Set([
+  'hanging', 'lamp', 'swing', 'bird', 'birds', 'tunnel', 'squeeze', 'pans', 'stove', 'chinups', 'bag', 'mobile', 'disco', 'beehive', 'spider',
+]);
+/** No more than this many others in a row. */
+const HIGH_RUN = 2;
+/** Low, still furniture, with room to hang something over it. */
+const PAIRS: ReadonlySet<string> = new Set([
+  'table', 'bookcase', 'tv', 'trunks', 'gnomes', 'planters', 'baskets', 'vanity', 'toilet', 'filing', 'cooler', 'desk', 'crates', 'blocks', 'stacks', 'globe',
+]);
+
+/** How far the frog's tongue reaches: further than a real frog's, as that's more fun. */
+const tongue = (d: number) => mix(150, 120, d);
+
+/** What hangs from each room's ceiling. */
+const HANGINGS: Record<Exclude<Theme, 'outside'>, 'pipes' | 'beam' | 'chandelier' | 'lanterns' | 'flowers' | 'pinata' | 'hoist' | 'exitsign' | 'rings'> = {
+  living: 'chandelier', library: 'chandelier', music: 'chandelier', bedroom: 'lanterns', workshop: 'hoist', office: 'exitsign', gym: 'rings',
+  kitchen: 'pipes', bathroom: 'pipes', laundry: 'pipes', playroom: 'pinata', greenhouse: 'flowers', attic: 'beam',
+};
+
+/** Hangs something as low as bottom. */
+function addHanging(w: World, centre: number, bottom: number): void {
+  const { theme } = w.rooms[w.rooms.length - 1]!;
+  if (theme === 'outside') return;
+  const kind = HANGINGS[theme];
+  if (kind === 'beam') {
+    w.solids.push({ kind, x: centre - 98, y: CEILING, w: 46, h: bottom - 34 - CEILING }, { kind, x: centre + 52, y: CEILING, w: 46, h: bottom - CEILING });
+  } else if (kind === 'pipes') {
+    w.solids.push({ kind, x: centre - 63, y: CEILING, w: 126, h: bottom - CEILING });
+  } else {
+    w.gadgets.push({ kind, x: centre, y: bottom, size: 0, period: 2.8, phase: w.rng(), look: Math.floor(w.rng() * LOOKS), t: -1, startledAt: -9, poppedAt: -9 });
+  }
+}
+
+/** Hangs something over furniture that was just added, if there's a fair way between them. */
+function pairUp(w: World, d: number, from: { solids: number; gadgets: number; bugs: number }): boolean {
+  const things = [
+    ...w.solids.slice(from.solids).map((s) => ({ kind: s.kind as string, x: s.x + s.w / 2, top: s.y })),
+    ...w.gadgets.slice(from.gadgets).map((g) => ({ kind: g.kind as string, x: g.x, top: Math.min(...shapesOf(g, 0).map(([, y0, , y1, r]) => Math.min(y0, y1) - r)) })),
+  ];
+  if (things.length === 0 || things.some((t) => t.kind === 'lamp')) return false;
+  const tallest = things.reduce((a, b) => (b.top < a.top ? b : a));
+  const gap = mix(255, 205, d);
+  const bottom = Math.min(mix(370, 400, d), tallest.top - gap);
+  if (bottom < 262) return false;
+  addHanging(w, tallest.x, bottom);
+  for (const b of w.bugs.slice(from.bugs)) if (Math.abs(b.x - tallest.x) < 170) b.y = Math.max(b.y, bottom + 65);
+  return true;
+}
+
 /** New things are this much likelier, so each run shows its variety early. */
 const UNSEEN_BONUS = 3;
 
 function choosePattern(w: World, d: number): string {
   const { theme } = w.rooms[w.rooms.length - 1]!;
   if (theme === 'outside') throw new Error('There are no obstacles outside');
-  const choices = Object.entries(PATTERNS[theme]).filter(
+  let choices = Object.entries(PATTERNS[theme]).filter(
     ([name, p]) => name !== w.lastPattern && d >= p.from && (p.after ?? []).every((n) => w.seen.has(n)),
   );
+  if (w.sinceLow >= HIGH_RUN) {
+    const low = choices.filter(([name]) => LOW.has(name));
+    if (low.length > 0) choices = low;
+  }
   const weigh = (name: string, p: Pattern) => p.weight * (w.seen.has(name) ? 1 : UNSEEN_BONUS);
   let pick = w.rng() * choices.reduce((sum, [name, p]) => sum + weigh(name, p), 0);
   for (const [name, p] of choices) {
@@ -1309,7 +1379,7 @@ function addChunk(w: World): void {
   const bug = (bx: number, y: number, kind: BugKind = 'fly') => {
     // Now and then a fly turns out to be a dragonfly.
     if (kind === 'fly' && d > 0.2 && rng() < 0.08) kind = 'dragonfly';
-    w.bugs.push({ kind, x: bx, y, phase: rng() * 7, reach: mix(100, 80, d), state: 'free' });
+    w.bugs.push({ kind, x: bx, y, phase: rng() * 7, reach: tongue(d), state: 'free' });
   };
   const bookcase = (bx: number, width: number, height: number) =>
     w.solids.push({ kind: 'bookcase', x: bx, y: FLOOR - height, w: width, h: height });
@@ -1346,14 +1416,29 @@ function addChunk(w: World): void {
       w.mirrors.push({ x: end + Math.max(20, space * 0.45 - 65), y: 200, w: 130, h: 300 });
     } else if (rng() < 0.6) {
       const kinds: PlantKind[] = ['fern', 'snake', 'rubber', 'hanging'];
-      const kind = kinds[Math.floor(rng() * kinds.length)]!;
+      let kind = kinds[Math.floor(rng() * kinds.length)]!;
+      // There's something hanging there already.
+      if (kind === 'hanging' && pattern === 'hanging') kind = 'fern';
       w.plants.push({ kind, x: end + Math.max(50, space * 0.45), size: range(0.85, 1.15) });
     }
     if (rng() < 0.08) w.mice.push({ x: end + space * 0.5 + 60, ranAt: -1 });
     w.cursor = end + space;
   };
 
+  const before = { solids: w.solids.length, gadgets: w.gadgets.length, bugs: w.bugs.length };
+  const cats = w.cats.length;
+
   switch (pattern) {
+    case 'hanging': {
+      // Room to duck after the vent's lift: more than for a lamp, as these are wider.
+      const x = vent(undefined, true) + 175;
+      const bottom = range(mix(290, 325, d), mix(345, 390, d));
+      addHanging(w, x + 95, bottom);
+      if (rng() < 0.5) bug(x + 95, bottom + range(75, 105));
+      else bug(x + 270, bottom + range(70, 110));
+      finish(x + 190, mix(190, 90, d));
+      break;
+    }
     case 'swarm': {
       const x = vent();
       const y = range(280, 380);
@@ -1774,11 +1859,15 @@ function addChunk(w: World): void {
       break;
     }
     case 'washing': {
-      const x = vent(230, true) + 50;
+      // Always a vent, or there's no getting over it.
+      const x = vent(230) + 50;
       const count = 4 + Math.floor(rng() * 2);
       const look = Math.floor(rng() * 5);
-      for (let i = 0; i < count; i++) gadget('washing', x + i * 98, CEILING + 46, range(76, mix(135, 185, d)), 1, look + i);
-      bug(x + ((count - 1) * 98) / 2, range(445, 510));
+      // Halfway up, so there's as much room above as below.
+      const y = range(335, 355);
+      for (let i = 0; i < count; i++) gadget('washing', x + i * 98, y, range(76, mix(112, 138, d)), 1, look + i);
+      if (rng() < 0.5) bug(x + ((count - 1) * 98) / 2, y - range(80, 100));
+      else bug(x + (count - 1) * 98 + 130, range(400, 450));
       finish(x + (count - 1) * 98 + 50, mix(250, 150, d));
       break;
     }
@@ -1901,7 +1990,8 @@ function addChunk(w: World): void {
     case 'knight': {
       const x = vent() + 190;
       gadget('knight', x, FLOOR, 0);
-      bug(x - 90, range(370, 430));
+      // Behind him: in front, the axe comes down just as you'd get there.
+      bug(x + 190, range(330, 400));
       finish(x + 50);
       break;
     }
@@ -1997,8 +2087,9 @@ function addChunk(w: World): void {
     }
     case 'globe': {
       const x = vent(undefined, true);
-      const y = range(490, 545);
-      w.solids.push({ kind: 'table', x, y, w: 170, h: 16 });
+      const y = range(530, 565);
+      // Not a table: its pale legs vanish against the shelves behind.
+      w.solids.push({ kind: 'cabinet', x, y, w: 170, h: FLOOR - y });
       w.solids.push({ kind: 'globe', x: x + 30, y: y - 126, w: 110, h: 110 });
       bug(x + 85, y - range(180, 205));
       finish(x + 170);
@@ -2308,6 +2399,8 @@ function addChunk(w: World): void {
       break;
     }
   }
+  const paired = PAIRS.has(pattern) && d > 0.12 && w.cats.length === cats && rng() < 0.6 && pairUp(w, d, before);
+  w.sinceLow = paired || LOW.has(pattern) ? 0 : w.sinceLow + 1;
 }
 
 /** Height of dining chairs. */
@@ -2389,7 +2482,7 @@ function addOutside(w: World): void {
   const start = addDoor(w, 1);
   w.rooms.push({ x0: house.x1, x1: Infinity, index: house.index + 1, palette: OUTSIDE_PALETTE, theme: 'outside', dark: false });
   const bug = (x: number, y: number) =>
-    w.bugs.push({ kind: rng() < 0.3 ? 'moth' : 'fly', x, y, phase: rng() * 7, reach: mix(100, 80, d), state: 'free' });
+    w.bugs.push({ kind: rng() < 0.3 ? 'moth' : 'fly', x, y, phase: rng() * 7, reach: tongue(d), state: 'free' });
   bug(start + 420, mix(300, 460, rng()));
   const gadget = (kind: GadgetKind, x: number, y: number, size: number, period = 1) =>
     w.gadgets.push({ kind, x, y, size, period, phase: rng(), look: Math.floor(rng() * LOOKS), t: -1, startledAt: -9, poppedAt: -9 });
@@ -2452,6 +2545,9 @@ function addRoom(w: World, x: number, last: Room): void {
   w.cursor = x + mix(260, 190, difficulty(w.cursor));
 }
 
+/** How often a doorway is a cat flap instead. */
+const CATFLAPS = 0.28;
+
 /** A wall with an opening, which leads to the next room. */
 function addWall(w: World): void {
   if (w.roomsLeft === 0) return addOutside(w);
@@ -2459,15 +2555,21 @@ function addWall(w: World): void {
   const d = difficulty(w.cursor);
   addVent(w, d);
   w.hadVent = true;
-  const gap = mix(310, 205, d);
-  const middle = mix(CEILING + 70 + gap / 2, FLOOR - 60 - gap / 2, w.rng());
+  // Now and then the door's shut, and the only way through is the cat's.
+  const flap = w.rooms.length > 1 && w.rng() < CATFLAPS;
+  const gap = flap ? mix(250, 205, d) : mix(310, 205, d);
+  const middle = flap ? FLOOR - 34 - gap / 2 : mix(CEILING + 70 + gap / 2, FLOOR - 60 - gap / 2, w.rng());
   // Low openings need more room to dive after the vent's lift.
-  w.cursor += mix(280, 220, d) + Math.max(0, middle - 410) * 1.5;
+  w.cursor += mix(280, 220, d) + Math.max(0, middle - 410) * (flap ? 2.4 : 1.5);
   const x = w.cursor;
   const top = middle - gap / 2;
   const bottom = middle + gap / 2;
   w.solids.push({ kind: 'wall', x, y: CEILING, w: WALL_WIDTH, h: top - CEILING });
   w.solids.push({ kind: 'wall', x, y: bottom, w: WALL_WIDTH, h: FLOOR - bottom });
+  if (flap) {
+    w.gadgets.push({ kind: 'catflap', x: x + WALL_WIDTH / 2, y: top, size: gap, period: 1, phase: 0, look: 0, t: -1, startledAt: -9, poppedAt: -9 });
+  }
+  if (top > 262) w.sinceLow = 0;
 
   const room = w.rooms[w.rooms.length - 1]!;
   room.x1 = x + WALL_WIDTH / 2;

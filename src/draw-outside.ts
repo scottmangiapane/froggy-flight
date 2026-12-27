@@ -91,6 +91,21 @@ export function drawDoor(ctx: Ctx, o: Door, world: World): void {
   polygon(ctx, [[edge, o.y], [at(300), FLOOR], [edge, FLOOR]]);
   ctx.globalAlpha = 1;
 
+  // The far side of the opening, as deep as the wall: a brick reveal inside a wooden frame.
+  const reveal = blend(house.solid, p.wall, 0.82);
+  ctx.fillStyle = reveal;
+  ctx.fillRect(o.x, o.y, WALL_WIDTH, FLOOR - o.y);
+  ctx.fillStyle = blend(reveal, '#ffffff', 0.08);
+  for (let y = o.y + 16, row = 0; y < FLOOR - 14; y += 18, row++) {
+    const wide = row % 2 === 0;
+    ctx.fillRect(o.x + 4, y, wide ? 16 : 7, 12);
+    ctx.fillRect(o.x + (wide ? 23 : 14), y, wide ? 7 : 16, 12);
+  }
+  // The doorstep runs under both.
+  ctx.fillStyle = blend(p.decor2, '#ffffff', 0.25);
+  box(ctx, Math.min(at(-WALL_WIDTH), at(142)), FLOOR - 4, WALL_WIDTH + 142, 14, 3);
+  ctx.fill();
+
   // The door itself, swung right back.
   const slab = (from: number, to: number, top: number, bottom: number): Point[] => {
     const slope = (away: number) => (away / 128) * 12;
@@ -107,6 +122,15 @@ export function drawDoor(ctx: Ctx, o: Door, world: World): void {
   ctx.fill();
   circle(ctx, at(116), o.y + 172, 7);
 
+  // Its frame, and the hinges that hold it there.
+  ctx.fillStyle = blend('#fff8e6', p.wall, 0.3);
+  ctx.fillRect(Math.min(at(-7), at(5)), o.y, 12, FLOOR - o.y);
+  ctx.fillStyle = p.solid;
+  for (const y of [o.y + 34, o.y + 165, FLOOR - 50]) {
+    box(ctx, Math.min(at(-5), at(19)), y, 24, 11, 4);
+    ctx.fill();
+  }
+
   // Doormat.
   ctx.fillStyle = blend(house.floor, p.wall, 0.3);
   box(ctx, Math.min(at(14), at(120)), FLOOR - 5, 106, 8, 3);
@@ -114,7 +138,7 @@ export function drawDoor(ctx: Ctx, o: Door, world: World): void {
 
   // Roof, and a lamp over the door.
   ctx.fillStyle = house.floor;
-  polygon(ctx, [[edge, CEILING - 40], [at(96), CEILING + 14], [at(96), CEILING + 26], [edge, CEILING + 26]]);
+  polygon(ctx, [[at(-WALL_WIDTH), CEILING - 54], [at(96), CEILING + 14], [at(96), CEILING + 28], [at(-WALL_WIDTH), CEILING + 28]]);
   const lamp = o.y - 40;
   drawGlow(ctx, at(20), lamp + 8, 105, '#ffe6a3');
   ctx.strokeStyle = p.solid;

@@ -1,4 +1,5 @@
 import { drawOwlTree, drawPond, GARDEN } from './draw-garden.ts';
+import { OVERHEAD } from './draw-overhead.ts';
 import { drawArm, drawHead, drawPersonBody, features, figure, GASP_SECONDS } from './draw-people.ts';
 import {
   AXE, axeAngle, axeGrip, balloonPose, BARK_REACH, barkFrom, barkPower, batPose, beePoses, BOWL, dronePose, fishPose, type Gadget, ghostPose, jackPose,
@@ -1481,6 +1482,7 @@ const drawUmbrella: Artist = (ctx, g, light) => {
 
 const ARTISTS: Record<Gadget['kind'], Artist> = {
   ...GARDEN,
+  ...OVERHEAD,
   dog: drawDog,
   umbrella: drawUmbrella,
   train: drawTrain,
