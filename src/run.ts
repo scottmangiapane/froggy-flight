@@ -6,6 +6,9 @@ import { startle, stepWorld, SWING_RADIUS, swingPose, VACUUM_HEIGHT, VACUUM_WIDT
 import { BOOK_RADIUS, CASE_WIDTH, catBookPose, CUCKOO_RADIUS, cuckooPose, type Domino, dominoPoses, flungBooks } from './world.ts';
 import type { Performer, Bed, PullCord, World } from './world.ts';
 
+/** Height each flight starts from. */
+export const FLIGHT_Y = 345;
+
 const BUG_POINTS = 10;
 /** Bugs in a row multiply their points, up to this. */
 export const MAX_STREAK = 5;
@@ -28,10 +31,10 @@ export interface Catch {
 }
 
 /** Passing this close to someone's head makes them gasp. */
-const NEAR_MISS = 190;
+const NEAR_MISS = 160;
 const NEAR_MISS_POINTS = 15;
 /** Further for anyone who just tried to grab the plane, as dodging takes it high. */
-const DODGED = 300;
+const DODGED = 245;
 
 /** One attempt, from launch to crash. */
 export interface Run {
@@ -53,7 +56,7 @@ export interface Run {
 
 export function createRun(seed: number): Run {
   const run: Run = {
-    plane: createPlane(0, 300),
+    plane: createPlane(0, FLIGHT_Y),
     world: createWorld(seed),
     bonus: 0,
     streak: 0,

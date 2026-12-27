@@ -2,8 +2,10 @@ import { PALETTE_COUNT } from './palettes.ts';
 import type { Plane } from './plane.ts';
 
 /** The house: data, cat behaviour and endless generation. No drawing here. */
-export const WORLD_HEIGHT = 720;
-export const CEILING = 36;
+/** The part of the world that has to fit on screen: a little of the ceiling, down to a little of the floor. */
+export const WORLD_TOP = 116;
+export const WORLD_HEIGHT = 576;
+export const CEILING = 134;
 export const FLOOR = 672;
 
 export type SolidKind = 'table' | 'lamp' | 'cord' | 'bookcase' | 'wall' | 'blades' | 'fan' | 'cabinet' | 'crate' | 'counter' | 'stove' | 'toaster' | 'kettle' | 'fridge' | 'seat' | 'rack'
@@ -407,7 +409,7 @@ export function createWorld(seed: number): World {
     cords: [],
     storms: [],
     plants: [],
-    bugs: [{ kind: 'fly', x: 360, y: mix(230, 350, rng()), phase: 0, reach: 100, state: 'free' }],
+    bugs: [{ kind: 'fly', x: 360, y: mix(290, 380, rng()), phase: 0, reach: 100, state: 'free' }],
     cats: [],
   };
   return world;
@@ -498,16 +500,16 @@ export function windAt(w: World, x: number, y: number): Wind {
   }
   for (const v of w.vents) {
     // Fades near the ceiling so the plane isn't pinned against it.
-    if (x > v.x && x < v.x + v.w) wind.up += v.strength * clamp01((y - CEILING) / 170);
+    if (x > v.x && x < v.x + v.w) wind.up += v.strength * clamp01((y - CEILING) / 140);
   }
   for (const v of w.vacuums) {
     if (Math.abs(x - vacuumX(v, w.time)) < VACUUM_DRAFT / 2) {
-      wind.up += 420 * clamp01((y - 170) / 160);
+      wind.up += 420 * clamp01((y - 250) / 130);
     }
   }
   for (const s of w.stoves) {
     if (Math.abs(x - s.x) < STOVE_DRAFT / 2 && flameHeight(s, w.time) === 0) {
-      wind.up += 400 * clamp01((y - 110) / 160);
+      wind.up += 400 * clamp01((y - 200) / 130);
     }
   }
   for (const f of w.fans) {
@@ -522,7 +524,7 @@ export function windAt(w: World, x: number, y: number): Wind {
 }
 
 /** Height the water starts from. */
-export const SHOWER_HEAD = 130;
+export const SHOWER_HEAD = 212;
 
 export const STOVE_DRAFT = 170;
 const FLAME_WARNING = 0.7;
@@ -536,7 +538,7 @@ const cycle = (o: { period: number; phase: number }, time: number) =>
 export function flameHeight(s: Stove, time: number): number {
   const t = cycle(s, time) - FLAME_WARNING;
   if (t < 0 || t > FLAME_SECONDS) return 0;
-  return 300 * Math.sin((t / FLAME_SECONDS) * Math.PI) ** 0.5;
+  return 250 * Math.sin((t / FLAME_SECONDS) * Math.PI) ** 0.5;
 }
 
 /** Rises from 0 to 1 while the skillet sizzles before a burst. */
@@ -574,8 +576,8 @@ export function stoveHeat(s: Stove, time: number): number {
 }
 
 const TOAST_WARNING = 0.7;
-const TOAST_FLIGHT = 1.5;
-const TOAST_HEIGHT = 420;
+const TOAST_FLIGHT = 1.35;
+const TOAST_HEIGHT = 335;
 
 /** Rises from 0 to 1 while the toaster rattles before popping. */
 export function toasterHeat(t: Toaster, time: number): number {
@@ -601,7 +603,7 @@ export function toastPoses(t: Toaster, time: number): { x: number; y: number; an
 
 const PERSON_NOTICE = 340;
 export const WALK_RATE = 1.1;
-const PERSON_REACH = 240;
+const PERSON_REACH = 210;
 const PERSON_WINDUP = 0.5;
 const PERSON_LUNGE = 0.22;
 const PERSON_HOLD = 0.14;
@@ -699,7 +701,7 @@ export function pillowPose(a: Performer, time: number): { x: number; y: number; 
   // Held for a moment, then thrown.
   const f = clamp01(((beat % 1) - 0.42) / 0.58);
   const reach = PILLOW_SPAN - 34;
-  const y = a.y - 118 - 190 * 4 * f * (1 - f);
+  const y = a.y - 118 - 160 * 4 * f * (1 - f);
   return { x: a.x + from * reach * (1 - 2 * f), y, angle: -from * f * Math.PI * 2, from, f };
 }
 
@@ -712,7 +714,7 @@ export function ballPose(a: Performer, time: number): { x: number; y: number; f:
   const c = cycle(a, time);
   const hold = a.period - 1.2;
   const f = clamp01((c - hold) / 1.15);
-  return { x: a.x - 52 - (TOSS - 52) * f, y: mix(a.y - 104, FLOOR - 58, f) - 1120 * f * (1 - f), f, windup: clamp01(c / hold) };
+  return { x: a.x - 52 - (TOSS - 52) * f, y: mix(a.y - 104, FLOOR - 58, f) - 930 * f * (1 - f), f, windup: clamp01(c / hold) };
 }
 
 export const DRYER_REACH = 340;
@@ -820,7 +822,7 @@ export function cuckooPose(a: Performer, time: number): { y: number; out: number
   if (t > 0 && t < 0.12) out = t / 0.12;
   else if (t >= 0.12 && t < 0.75) out = 1 + 0.14 * Math.sin((t - 0.12) * 28) * Math.exp((0.12 - t) * 6);
   else if (t >= 0.75) out = clamp01(1 - (t - 0.75) / 0.3);
-  return { y: a.y + 26 - out * 150, out, warning: t < 0 ? c / CUCKOO_WARNING : 0 };
+  return { y: a.y + 26 - out * 125, out, warning: t < 0 ? c / CUCKOO_WARNING : 0 };
 }
 
 export const PLATE_RADIUS = 44;
@@ -836,10 +838,10 @@ export function performerPose(a: Performer, time: number): { u: number; y: numbe
   if (a.kind === 'jumper') {
     // Feet: a quick hop up, and down again.
     const hop = (((time / a.period + a.phase) % 1) + 1) % 1;
-    return { u: 4 * hop * (1 - hop), y: a.y - 215 * 4 * hop * (1 - hop) };
+    return { u: 4 * hop * (1 - hop), y: a.y - 165 * 4 * hop * (1 - hop) };
   }
-  if (a.kind === 'painter') return { u, y: mix(285, 95, u) };
-  if (a.kind === 'chinups') return { u, y: a.y + mix(168, 78, u) };
+  if (a.kind === 'painter') return { u, y: mix(318, 192, u) };
+  if (a.kind === 'chinups') return { u, y: a.y + mix(152, 82, u) };
   return { u, y: a.y };
 }
 
@@ -1135,15 +1137,15 @@ function addChunk(w: World): void {
     const ventX = w.cursor;
     addVent(w, d);
     // A low lamp stops you riding a vent all the way up.
-    if (d > 0.4 && rng() < 0.3) addLamp(w, ventX + 70, range(130, 180));
+    if (d > 0.4 && rng() < 0.3) addLamp(w, ventX + 70, range(208, 236));
     w.cursor += room;
     w.hadVent = true;
     return w.cursor;
   };
   /** Sometimes a cat sits up here, though never so high that there's no way over. */
   const maybeCat = (cx: number, y: number, chance = 0.35) => {
-    if (d < 0.15 || y < 400 || rng() > chance) return;
-    w.cats.push({ x: cx, y, jump: Math.min(range(70, 130), y - 300), t: -1 });
+    if (d < 0.15 || y < 440 || rng() > chance) return;
+    w.cats.push({ x: cx, y, jump: Math.min(range(70, 120), y - 350), t: -1 });
   };
   const counter = (cx: number, width: number) =>
     w.solids.push({ kind: 'counter', x: cx, y: COUNTER, w: width, h: FLOOR - COUNTER });
@@ -1153,7 +1155,7 @@ function addChunk(w: World): void {
     // Often a plant or a mirror in the gap that follows.
     const { theme } = w.rooms[w.rooms.length - 1]!;
     if (MIRRORED.includes(theme) && rng() < 0.22) {
-      w.mirrors.push({ x: end + Math.max(20, space * 0.45 - 65), y: 130, w: 130, h: 330 });
+      w.mirrors.push({ x: end + Math.max(20, space * 0.45 - 65), y: 200, w: 130, h: 300 });
     } else if (rng() < 0.6) {
       const kinds: PlantKind[] = ['fern', 'snake', 'rubber', 'hanging'];
       const kind = kinds[Math.floor(rng() * kinds.length)]!;
@@ -1165,10 +1167,10 @@ function addChunk(w: World): void {
   switch (pattern) {
     case 'swarm': {
       const x = vent();
-      const y = range(220, 360);
+      const y = range(280, 380);
       const count = 3 + Math.floor(rng() * 2);
       // Falls away along a natural dive.
-      const drop = range(20, 50);
+      const drop = range(15, 38);
       for (let i = 0; i < count; i++) bug(x + i * 170, y + i * drop);
       finish(x + (count - 1) * 170, 200);
       break;
@@ -1189,7 +1191,7 @@ function addChunk(w: World): void {
     case 'lamp': {
       // Room to duck after the vent's lift, then a shorter wait for the next one.
       const x = vent(undefined, true) + 100;
-      const bottom = range(mix(230, 300, d), mix(330, 410, d));
+      const bottom = range(mix(285, 335, d), mix(355, 415, d));
       addLamp(w, x + 55, bottom);
       // A pull cord for the lights: always on the first lamp, then on most.
       if (isNew || rng() < 0.7) {
@@ -1203,7 +1205,7 @@ function addChunk(w: World): void {
     }
     case 'bookcase': {
       const x = vent();
-      const height = range(mix(170, 230, d), mix(260, 360, d));
+      const height = range(mix(160, 205, d), mix(230, 295, d));
       const width = range(100, 150);
       bookcase(x, width, height);
       maybeCat(x + width / 2, FLOOR - height);
@@ -1215,24 +1217,24 @@ function addChunk(w: World): void {
       const x = vent(undefined, true);
       if (rng() < 0.65) {
         // Up a cat tree, where it's much harder to ignore.
-        const y = FLOOR - range(120, 220);
+        const y = FLOOR - range(110, 180);
         w.solids.push({ kind: 'post', x: x + 48, y: y + 14, w: 24, h: FLOOR - y - 14 });
         w.solids.push({ kind: 'perch', x, y, w: 120, h: 16 });
-        w.cats.push({ x: x + 60, y, jump: range(80, 130), t: -1 });
-        bug(x + 60, y - range(170, 210));
+        w.cats.push({ x: x + 60, y, jump: range(75, 115), t: -1 });
+        bug(x + 60, y - range(155, 185));
         finish(x + 120);
         break;
       }
-      w.cats.push({ x: x + 60, y: FLOOR, jump: range(150, mix(200, 290, d)), t: -1 });
+      w.cats.push({ x: x + 60, y: FLOOR, jump: range(140, mix(180, 235, d)), t: -1 });
       // Either safely high, or right where the cat is batting at it.
-      bug(x + 20, rng() < 0.5 ? range(200, 270) : FLOOR - range(150, 210));
+      bug(x + 20, rng() < 0.5 ? range(265, 315) : FLOOR - range(150, 210));
       finish(x + 120);
       break;
     }
     case 'squeeze': {
-      const gap = mix(300, 205, d);
-      const middle = range(270, 430);
-      const x = vent(mix(190, 130, d) + Math.max(0, middle - 370) * 1.2);
+      const gap = mix(270, 200, d);
+      const middle = range(350, 440);
+      const x = vent(mix(190, 130, d) + Math.max(0, middle - 400) * 1.2);
       const top = middle + gap / 2;
       bookcase(x, 120, FLOOR - top);
       addLamp(w, x + 60, middle - gap / 2);
@@ -1248,7 +1250,7 @@ function addChunk(w: World): void {
       const width = addBed(w, pattern, x, pattern === 'pouf' ? 230 : range(300, 380));
       // At the far end, so there's still room to land.
       if (pattern !== 'pouf') maybeCat(x + width - 50, FLOOR - BED_KINDS[pattern].height, 0.3);
-      bug(x + width + 90, range(330, 400));
+      bug(x + width + 90, range(365, 420));
       finish(x + width + 90, 170);
       break;
     }
@@ -1262,7 +1264,7 @@ function addChunk(w: World): void {
       let x = w.cursor + 60;
       for (let i = 0; i < count; i++) {
         addBed(w, kind, x, width);
-        bug(x + width + (step - width) / 2, range(400, 450));
+        bug(x + width + (step - width) / 2, range(420, 460));
         x += step;
       }
       finish(x - step + width, 220);
@@ -1271,22 +1273,22 @@ function addChunk(w: World): void {
     case 'bird':
     case 'birds': {
       const x = vent(0, true) + 480;
-      const perch = range(170, 260);
+      const perch = range(245, 315);
       w.birds.push({ x, y: perch, offset: 0, t: -1, targetY: 0, fledAt: -1 });
       // The second one covers the obvious way out.
       if (pattern === 'birds') {
         const offset = rng() < 0.5 ? -120 : 120;
         w.birds.push({ x: x + 150, y: perch + 40, offset, t: -1, targetY: 0, fledAt: -1 });
       }
-      bug(x - 120, range(280, 440));
+      bug(x - 120, range(325, 455));
       finish(x, pattern === 'birds' ? 190 : 60);
       break;
     }
     case 'birdSofa': {
       const x = w.cursor + 60;
       const width = addBed(w, 'sofa', x, 340);
-      w.birds.push({ x: x + width + 260, y: range(170, 260), offset: 0, t: -1, targetY: 0, fledAt: -1 });
-      bug(x + width + 90, range(330, 400));
+      w.birds.push({ x: x + width + 260, y: range(245, 315), offset: 0, t: -1, targetY: 0, fledAt: -1 });
+      bug(x + width + 90, range(365, 420));
       finish(x + width + 260, 60);
       break;
     }
@@ -1297,7 +1299,7 @@ function addChunk(w: World): void {
       const count = d > 0.4 && rng() < 0.6 ? 2 : 1;
       for (let i = 0; i < count; i++) {
         addBed(w, 'ball', x + i * step, size);
-        bug(x + i * step + size + 100, range(300, 380));
+        bug(x + i * step + size + 100, range(340, 405));
       }
       finish(x + (count - 1) * step + size + 90, 150);
       break;
@@ -1306,7 +1308,7 @@ function addChunk(w: World): void {
       // Down and under, so no vent straight before it when that can be helped.
       const x = vent(260, true) + 70;
       const count = !isNew && d > 0.35 && rng() < 0.6 ? 2 : 1;
-      const bar = CEILING + mix(60, 105, d);
+      const bar = CEILING + mix(34, 50, d);
       const look = Math.floor(rng() * LOOKS);
       for (let i = 0; i < count; i++) {
         const period = mix(3.2, 2.5, d);
@@ -1321,8 +1323,8 @@ function addChunk(w: World): void {
       const period = mix(3, 2.3, d);
       w.performers.push({ kind: 'bench', x, y: FLOOR - 96, period, phase: rng(), look: Math.floor(rng() * LOOKS), startledAt: -9 });
       // Later on, something overhead means timing the bar instead of clearing it.
-      if (!isNew && rng() < d) addLamp(w, x, range(120, 170));
-      else bug(x, range(240, 300));
+      if (!isNew && rng() < d) addLamp(w, x, range(198, 215));
+      else bug(x, range(295, 340));
       finish(x + 120);
       break;
     }
@@ -1330,8 +1332,8 @@ function addChunk(w: World): void {
       // Over or under them, or bounce off the free end.
       const x = vent(undefined, true) + 20;
       const width = addBed(w, 'bed', x, 400);
-      busy('jumper', x + 85, FLOOR - BED_KINDS.bed.height, mix(1.45, 1.25, d));
-      bug(x + width + 60, range(320, 400));
+      busy('jumper', x + 85, FLOOR - BED_KINDS.bed.height, mix(1.32, 1.14, d));
+      bug(x + width + 60, range(360, 420));
       finish(x + width + 60, 170);
       break;
     }
@@ -1341,21 +1343,21 @@ function addChunk(w: World): void {
       const width = addBed(w, 'sofa', x, 420);
       busy('pillows', x + width / 2, FLOOR - BED_KINDS.sofa.height, mix(3.2, 2.6, d));
       // Any lower and there is no getting out again.
-      bug(x + width / 2, range(385, 405));
+      bug(x + width / 2, range(410, 425));
       finish(x + width);
       break;
     }
     case 'painter': {
       const x = vent() + 80;
       busy('painter', x, FLOOR - 215, mix(3, 2.4, d));
-      bug(x + 190, range(260, 360));
+      bug(x + 190, range(310, 390));
       finish(x + 130);
       break;
     }
     case 'dryer': {
       const x = vent() + 90;
       busy('dryer', x, FLOOR - 167, mix(3.6, 2.8, d));
-      bug(x - 40, range(180, 250));
+      bug(x - 40, range(250, 305));
       finish(x + 80);
       break;
     }
@@ -1366,14 +1368,14 @@ function addChunk(w: World): void {
       w.solids.push({ kind: 'seat', x: px - 42, y: SEAT, w: 84, h: FLOOR - SEAT, look: 1 });
       busy('tosser', px, 512, mix(2.5, 2, d));
       // Under the arc, for anyone brave enough.
-      bug(x + 190, range(430, 500));
+      bug(x + 190, range(445, 500));
       finish(px + 60);
       break;
     }
     case 'runner': {
       const x = vent() + 120;
       w.performers.push({ kind: 'runner', x, y: FLOOR - 197, period: 1, phase: 0, look: Math.floor(rng() * LOOKS), startledAt: -9 });
-      bug(x + 200, range(300, 400));
+      bug(x + 200, range(340, 420));
       finish(x + 120);
       break;
     }
@@ -1389,7 +1391,7 @@ function addChunk(w: World): void {
     }
     case 'bag': {
       const x = vent(230, true);
-      const length = range(230, 290);
+      const length = range(150, 200);
       w.swings.push({ kind: 'bag', x, length, swing: mix(0.35, 0.6, d), period: mix(3.4, 2.7, d), phase: rng() });
       bug(x, CEILING + length + 130);
       finish(x + 120, 130);
@@ -1397,7 +1399,7 @@ function addChunk(w: World): void {
     }
     case 'swing': {
       const x = vent(230, true);
-      const length = range(260, 330);
+      const length = range(190, 245);
       w.swings.push({ kind: 'lamp', x, length, swing: mix(0.5, 0.75, d), period: mix(3.4, 2.7, d), phase: rng() });
       bug(x, CEILING + length + 95);
       finish(x + 120, 110);
@@ -1407,7 +1409,7 @@ function addChunk(w: World): void {
       const x = vent(undefined, true);
       counter(x, 220);
       addToaster(w, x + 110, d);
-      bug(x + 110, range(220, 340));
+      bug(x + 110, range(280, 375));
       finish(x + 220);
       break;
     }
@@ -1416,7 +1418,7 @@ function addChunk(w: World): void {
       const x = vent(undefined, true);
       addStove(w, x + 100, d);
       addHood(w, x + 100);
-      bug(x + 330, range(250, 350));
+      bug(x + 330, range(305, 380));
       finish(x + 330, 110);
       break;
     }
@@ -1426,7 +1428,7 @@ function addChunk(w: World): void {
       addToaster(w, x + 110, d);
       addStove(w, x + 320, d);
       counter(x + 420, 120);
-      bug(x + 215, range(230, 330));
+      bug(x + 215, range(285, 365));
       finish(x + 540, 150);
       break;
     }
@@ -1436,13 +1438,13 @@ function addChunk(w: World): void {
       w.solids.push({ kind: 'duct', x: x - 12, y: CEILING, w: (count - 1) * 92 + 92, h: 12 });
       for (let i = 0; i < count; i++) {
         const size = 58 + Math.floor(rng() * 3) * 9;
-        const drop = range(70, mix(150, 210, d));
+        const drop = range(54, mix(110, 150, d));
         const centre = x + 34 + i * 92;
         w.solids.push({ kind: 'cord', x: centre - 4, y: CEILING, w: 8, h: drop + 6 });
         w.solids.push({ kind: 'pan', x: centre - size / 2, y: CEILING + drop, w: size, h: size, look: i });
       }
       const end = x + (count - 1) * 92 + 68;
-      bug((x + end) / 2, range(430, 500));
+      bug((x + end) / 2, range(445, 500));
       finish(end, mix(250, 140, d));
       break;
     }
@@ -1451,7 +1453,7 @@ function addChunk(w: World): void {
       counter(x, 270);
       w.solids.push({ kind: 'plates', x: x + 196, y: COUNTER - 44, w: 56, h: 44 });
       w.dishwashers.push({ x: x + 120, y: FLOOR - 167, look: Math.floor(rng() * LOOKS), t: -1 });
-      bug(x + 330, range(300, 380));
+      bug(x + 330, range(340, 405));
       finish(x + 290, 170);
       break;
     }
@@ -1467,15 +1469,15 @@ function addChunk(w: World): void {
     case 'dominoes': {
       const x = vent() + 50;
       const count = isNew || d < 0.3 || rng() < 0.5 ? 3 : 4;
-      const height = range(300, mix(320, 350, d));
+      const height = range(265, mix(280, 300, d));
       const o: Domino = {
-        x, y: FLOOR - 167 - range(70, 100), look: Math.floor(rng() * LOOKS), count, height, t: -1, startledAt: -9,
+        x, y: FLOOR - 167 - range(36, 50), look: Math.floor(rng() * LOOKS), count, height, t: -1, startledAt: -9,
       };
       w.dominoes.push(o);
       // Low down, for anyone who dives in behind the falling shelves.
-      bug(x + 330, range(400, 440));
+      bug(x + 330, range(420, 455));
       const end = dominoEnd(o);
-      bug(end - 130, range(430, 490));
+      bug(end - 130, range(445, 490));
       // It's a long way since the last vent.
       w.hadVent = false;
       finish(end, 110);
@@ -1484,7 +1486,7 @@ function addChunk(w: World): void {
     case 'bookcat': {
       const x = vent(undefined, true) + 150;
       // Low enough to see the cat below the score.
-      const y = range(255, 290);
+      const y = range(300, 325);
       w.solids.push({ kind: 'shelf', x: x - 110, y, w: 230, h: 14 });
       busy('bookcat', x, y, mix(2.7, 2.1, d));
       bug(x + 10, y + range(110, 170));
@@ -1493,10 +1495,10 @@ function addChunk(w: World): void {
     }
     case 'cuckoo': {
       const x = vent();
-      const height = range(240, mix(270, 310, d));
+      const height = range(215, mix(235, 265, d));
       w.solids.push({ kind: 'clock', x, y: FLOOR - height, w: 96, h: height });
       busy('cuckoo', x + 48, FLOOR - height, mix(3.1, 2.5, d));
-      bug(x + 48, FLOOR - height - range(120, 150));
+      bug(x + 48, FLOOR - height - range(105, 130));
       finish(x + 96);
       break;
     }
@@ -1505,7 +1507,7 @@ function addChunk(w: World): void {
       const y = range(490, 545);
       w.solids.push({ kind: 'table', x, y, w: 170, h: 16 });
       w.solids.push({ kind: 'globe', x: x + 30, y: y - 126, w: 110, h: 110 });
-      bug(x + 85, y - range(200, 230));
+      bug(x + 85, y - range(180, 205));
       finish(x + 170);
       break;
     }
@@ -1517,14 +1519,14 @@ function addChunk(w: World): void {
         const h = 26 * Math.round(range(3, 5) + (i === tallest ? mix(2, 4, d) : 0));
         w.solids.push({ kind: 'books', x: x + i * step, y: FLOOR - h, w: 92, h, look: Math.floor(rng() * 9) });
       }
-      bug(x + step * 0.7, range(400, 470));
-      bug(x + step * 1.7, range(400, 470));
+      bug(x + step * 0.7, range(420, 475));
+      bug(x + step * 1.7, range(420, 475));
       finish(x + step * 2 + 92);
       break;
     }
     case 'wardrobe': {
       const x = vent();
-      const height = range(250, mix(290, 350, d));
+      const height = range(215, mix(245, 290, d));
       w.solids.push({ kind: 'wardrobe', x, y: FLOOR - height, w: 190, h: height });
       // Where there are clothes, there are moths.
       bug(x + 95, FLOOR - height - 80, 'moth');
@@ -1538,7 +1540,7 @@ function addChunk(w: World): void {
       for (let i = 0; i < count; i++) {
         const left = x + i * (width + mix(230, 190, d));
         // The second one swaps between high and low.
-        const y = i === 0 ? range(330, 460) : range(300, 440);
+        const y = i === 0 ? range(370, 470) : range(350, 450);
         w.solids.push({ kind: 'shelf', x: left, y, w: width, h: 14 });
         let at = left + 12;
         let look = Math.floor(rng() * TRINKETS.length);
@@ -1557,7 +1559,7 @@ function addChunk(w: World): void {
     case 'shower': {
       const x = w.cursor + 40;
       w.showers.push({ x, w: 190 });
-      bug(x + 95, range(260, 380));
+      bug(x + 95, range(310, 405));
       // Wet paper sinks fast, so lift (which also dries it) always follows.
       w.cursor = x + 190 + 50;
       addVent(w, d);
@@ -1568,7 +1570,7 @@ function addChunk(w: World): void {
     case 'tub': {
       const x = w.cursor + 60;
       const width = addBed(w, 'tub', x, 320);
-      bug(x + width + 90, range(330, 400));
+      bug(x + width + 90, range(365, 420));
       finish(x + width + 90, 170);
       break;
     }
@@ -1576,8 +1578,8 @@ function addChunk(w: World): void {
       const x = vent(undefined, true);
       counter(x, 210);
       w.solids.push({ kind: 'basin', x: x + 50, y: COUNTER - 30, w: 110, h: 30 });
-      w.mirrors.push({ x: x + 20, y: 190, w: 170, h: 250 });
-      bug(x + 105, range(260, 400));
+      w.mirrors.push({ x: x + 20, y: 250, w: 170, h: 230 });
+      bug(x + 105, range(310, 420));
       finish(x + 210);
       break;
     }
@@ -1605,7 +1607,7 @@ function addChunk(w: World): void {
       const chairX = x + width + mix(150, 190, d);
       if (!worker) addBed(w, 'chair', chairX, 130);
       const end = worker ? x + width : chairX + 130;
-      bug(end + 70, range(250, 340));
+      bug(end + 70, range(305, 375));
       finish(end + 70, 130);
       break;
     }
@@ -1614,7 +1616,7 @@ function addChunk(w: World): void {
       const step = 130 + mix(230, 260, d);
       for (const i of [0, 1]) {
         addBed(w, 'chair', x + i * step, 130);
-        bug(x + i * step + 230, range(330, 400));
+        bug(x + i * step + 230, range(365, 420));
       }
       finish(x + step + 220, 150);
       break;
@@ -1625,7 +1627,7 @@ function addChunk(w: World): void {
       counter(x, 200);
       w.solids.push({ kind: 'printer', x: x + 40, y, w: 120, h: 46 });
       w.toasters.push({ kind: 'paper', x: x + 100, y, period: mix(3.4, 2.7, d), phase: rng() });
-      bug(x + 100, range(220, 340));
+      bug(x + 100, range(280, 375));
       finish(x + 200);
       break;
     }
@@ -1653,14 +1655,14 @@ function addChunk(w: World): void {
       const x = w.cursor + 60;
       counter(x, 180);
       w.solids.push({ kind: 'kettle', x: x + 40, y: COUNTER - 56, w: 72, h: 56 });
-      w.fans.push({ x: x + 110, y: 120, w: 240, h: 400, up: 350, push: 60, period: 0 });
-      bug(x + 400, range(230, 320));
+      w.fans.push({ x: x + 110, y: 200, w: 240, h: 320, up: 320, push: 60, period: 0 });
+      bug(x + 400, range(285, 360));
       finish(x + 400, 110);
       break;
     }
     case 'fridge': {
       const x = vent();
-      const height = range(230, mix(280, 340, d));
+      const height = range(210, mix(240, 285, d));
       w.solids.push({ kind: 'fridge', x, y: FLOOR - height, w: 136, h: height });
       if (rng() < 0.6) bug(x + 68, FLOOR - height - 80);
       finish(x + 136);
@@ -1680,7 +1682,7 @@ function addChunk(w: World): void {
         w.solids.push({ kind: 'seat', x: px - 42, y: SEAT, w: 84, h: FLOOR - SEAT });
         addPerson(w, px, y, look, { standing: false, grabs: true, walk: 0 });
       }
-      bug(x + width + 70, range(230, 330));
+      bug(x + width + 70, range(285, 365));
       finish(x + width + 70, 130);
       break;
     }
@@ -1690,7 +1692,7 @@ function addChunk(w: World): void {
       const px = x + 40 + walk;
       const look = Math.floor(rng() * LOOKS);
       addPerson(w, px, FLOOR - 167, look, { standing: true, grabs: rng() < 0.55, walk });
-      bug(px + walk + 120, range(240, 340));
+      bug(px + walk + 120, range(295, 375));
       finish(px + walk + 120, 130);
       break;
     }
@@ -1708,14 +1710,14 @@ function addChunk(w: World): void {
         period: mix(4, 3.3, d),
         phase: rng(),
       });
-      bug(x + 250, range(230, 360));
+      bug(x + 250, range(285, 390));
       if (!isNew && rng() < 0.5) bookcase(x + 340, 110, range(130, 190));
       finish(x + width, 100);
       break;
     }
     case 'crates': {
       const x = vent();
-      const size = mix(66, 84, d);
+      const size = mix(62, 76, d);
       const up = rng() < 0.6;
       const most = 3;
       for (let i = 0; i < most; i++) {
@@ -1730,8 +1732,8 @@ function addChunk(w: World): void {
     }
     case 'tunnel': {
       const gap = mix(270, 200, d);
-      const middle = range(290, 430);
-      const x = vent(mix(190, 130, d) + Math.max(0, middle - 370) * 1.2);
+      const middle = range(335, 450);
+      const x = vent(mix(190, 130, d) + Math.max(0, middle - 400) * 1.2);
       const top = middle - gap / 2;
       const bottom = middle + gap / 2;
       w.solids.push({ kind: 'cabinet', x, y: CEILING, w: 220, h: top - CEILING });
@@ -1744,7 +1746,7 @@ function addChunk(w: World): void {
       const x = w.cursor + 60;
       const width = addBed(w, 'bed', x, range(320, 380));
       const caseX = x + width + 150;
-      const height = range(180, mix(210, 255, d));
+      const height = range(165, mix(190, 225, d));
       bookcase(caseX, 100, height);
       bug(caseX + 50, FLOOR - height - 75);
       finish(caseX + 100, 170);
@@ -1754,14 +1756,14 @@ function addChunk(w: World): void {
       const x = vent(110);
       const width = addBed(w, 'bed', x, range(340, 400));
       addCeilingFan(w, x + width * 0.45, d);
-      bug(x + width + 110, range(330, 400));
+      bug(x + width + 110, range(365, 420));
       finish(x + width + 110, 170);
       break;
     }
     case 'ceilingFan': {
       const x = vent(120);
       addCeilingFan(w, x + 110, d);
-      bug(x + 110, range(300, 420));
+      bug(x + 110, range(340, 435));
       finish(x + 220, 130);
       break;
     }
@@ -1780,7 +1782,7 @@ function addChunk(w: World): void {
       const reach = 360;
       const against = pattern === 'headwind';
       const fanX = against ? x + reach : x;
-      const y = range(390, 460);
+      const y = range(415, 470);
       const r = 46;
       w.solids.push({ kind: 'fan', x: fanX, y: y - r, w: r * 2, h: r * 2 });
       w.solids.push({ kind: 'table', x: fanX - 24, y: y + r + 12, w: r * 2 + 48, h: 16 });
@@ -1808,7 +1810,7 @@ function addChunk(w: World): void {
         const y = FLOOR - VACUUM_HEIGHT;
         w.cats.push({ x: x + 130, y, jump: range(90, 150), t: -1, ride: vacuum });
       }
-      bug(x + 330, range(300, 400));
+      bug(x + 330, range(340, 420));
       finish(x + 330, 110);
       break;
     }
@@ -1834,8 +1836,8 @@ function addStove(w: World, centre: number, d: number): void {
 
 /** An extractor over the hob: no more sailing over the top of the flame. */
 function addHood(w: World, centre: number): void {
-  w.solids.push({ kind: 'duct', x: centre - 32, y: CEILING, w: 64, h: 96 });
-  w.solids.push({ kind: 'hood', x: centre - 85, y: CEILING + 96, w: 170, h: 44 });
+  w.solids.push({ kind: 'duct', x: centre - 32, y: CEILING, w: 64, h: 62 });
+  w.solids.push({ kind: 'hood', x: centre - 85, y: CEILING + 62, w: 170, h: 40 });
 }
 
 function addPerson(
@@ -1857,7 +1859,7 @@ function addCeilingFan(w: World, centre: number, d: number): void {
   const y = CEILING + 46;
   w.solids.push({ kind: 'cord', x: centre - 5, y: CEILING, w: 10, h: 46 });
   w.solids.push({ kind: 'blades', x: centre - 100, y, w: 200, h: 16 });
-  w.fans.push({ x: centre - 110, y: y + 16, w: 220, h: 470, up: -mix(230, 300, d), push: 0, period: 0 });
+  w.fans.push({ x: centre - 110, y: y + 16, w: 220, h: FLOOR - y - 40, up: -mix(200, 260, d), push: 0, period: 0 });
 }
 
 function addLamp(w: World, centre: number, bottom: number): void {
@@ -1871,10 +1873,10 @@ function addWall(w: World): void {
   const d = difficulty(w.cursor);
   addVent(w, d);
   w.hadVent = true;
-  const gap = mix(330, 205, d);
-  const middle = mix(CEILING + 120 + gap / 2, FLOOR - 60 - gap / 2, w.rng());
+  const gap = mix(310, 205, d);
+  const middle = mix(CEILING + 70 + gap / 2, FLOOR - 60 - gap / 2, w.rng());
   // Low openings need more room to dive after the vent's lift.
-  w.cursor += mix(280, 220, d) + Math.max(0, middle - 390) * 1.5;
+  w.cursor += mix(280, 220, d) + Math.max(0, middle - 410) * 1.5;
   const x = w.cursor;
   const top = middle - gap / 2;
   const bottom = middle + gap / 2;

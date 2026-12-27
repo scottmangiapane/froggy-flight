@@ -1,13 +1,13 @@
 import type { Display } from './display.ts';
 import { blend, paletteFor, type Palette } from './palettes.ts';
-import { introPose, LAUNCH_SECONDS, SHELF, TERRARIUM } from './intro.ts';
+import { introPose, LAUNCH_SECONDS, LAUNCH_SPEED, SHELF, TERRARIUM } from './intro.ts';
 import type { Plane } from './plane.ts';
 import { type Catch, MAX_STREAK, mouthOf, type Run } from './run.ts';
 import { flameHeight, personPose, roomAt, sizzle, STOVE_DRAFT, toasterHeat, toastPoses } from './world.ts';
 import { gustPower, gustWarning, lightning, SEAT, stoveHeat } from './world.ts';
 import type { Person, PullCord, Storm, Stove, Toaster } from './world.ts';
 import { birdPose, type BugKind, bugPose, CEILING, catPose, fanPower, FLOOR, VACUUM_DRAFT, VACUUM_HEIGHT } from './world.ts';
-import { SWING_RADIUS, swingPose, VACUUM_WIDTH, vacuumX, WORLD_HEIGHT } from './world.ts';
+import { SWING_RADIUS, swingPose, VACUUM_WIDTH, vacuumX, WORLD_HEIGHT, WORLD_TOP } from './world.ts';
 import { BALL_RADIUS, ballPose, CHILD, DRYER_REACH, dryerPose, LOOKS, PILLOW_RADIUS, PILLOW_SPAN, pillowPose, TOSS } from './world.ts';
 import { DISH_RADIUS, dishPose, SHOWER_HEAD } from './world.ts';
 import type { Dishwasher, Mirror, Shower } from './world.ts';
@@ -21,27 +21,11 @@ type Ctx = CanvasRenderingContext2D;
 type Wake = (x: number, y: number) => number;
 
 /** Always show at least this much of the world sideways, even in portrait. */
-const MIN_VIEW_WIDTH = 760;
+/** Always shows at least this much, so a squarer screen sees as far ahead as a phone does. */
+const MIN_VIEW_WIDTH = 1200;
+/** Held upright there isn't the width for that. */
+const MIN_VIEW_WIDTH_UPRIGHT = 760;
 const PLANE_SCREEN_X = 0.26;
-/** How much closer the camera is on a phone, where everything would be tiny otherwise. */
-const PHONE_ZOOM = 1.25;
-
-/** Phones get the closer camera and big screens don't, going by the height in CSS pixels. */
-function zoomFor(height: number): number {
-  const u = Math.min(1, Math.max(0, (700 - height) / 200));
-  return 1 + (PHONE_ZOOM - 1) * u;
-}
-
-/**
- * The top of the view. When the whole room doesn't fit, the camera drifts up and
- * down with the plane, always slower than it, and gives up the floor and ceiling first.
- */
-function cameraTop(viewH: number, planeY: number): number {
-  const hidden = WORLD_HEIGHT - viewH;
-  if (hidden <= 0) return hidden / 2;
-  const u = Math.min(1, Math.max(0, (planeY - 110) / 470));
-  return hidden * (0.15 + 0.62 * u);
-}
 const FONT = 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
 
 export interface Scene {
@@ -66,15 +50,21 @@ export function render(display: Display, scene: Scene): void {
   const { ctx, width, height } = display;
   const { run, time } = scene;
   const { world, plane } = run;
-  const scale = Math.min((height / WORLD_HEIGHT) * zoomFor(height), width / MIN_VIEW_WIDTH);
+  const scale = Math.min(height / WORLD_HEIGHT, width / (width > height ? MIN_VIEW_WIDTH : MIN_VIEW_WIDTH_UPRIGHT));
   const viewW = width / scale;
   const viewH = height / scale;
-  // On a narrow screen, starts far enough back to show the whole shelf.
-  const start = scene.intro === null ? 0 : 1 - (scene.intro / LAUNCH_SECONDS) ** 2;
+  // Starts further back, then gets up to speed just as the flight begins.
   const usual = plane.x - viewW * PLANE_SCREEN_X;
-  const left = usual + Math.min(0, SHELF.x - 24 - usual) * start;
+  let left = usual;
+  if (scene.intro !== null) {
+    const back = Math.max(110, usual - (SHELF.x - 24));
+    const seconds = Math.min(LAUNCH_SECONDS, (2 * back) / LAUNCH_SPEED);
+    const u = Math.max(0, 1 - (LAUNCH_SECONDS - scene.intro) / seconds);
+    left -= back * (1 - u * u);
+  }
   const right = left + viewW;
-  const top = cameraTop(viewH, plane.y);
+  // The whole room is always in view. Any height to spare becomes more floor and ceiling.
+  const top = WORLD_TOP - (viewH - WORLD_HEIGHT) / 2;
   const visible = (x0: number, x1: number) => x1 > left - 80 && x0 < right + 80;
 
   let shake = 0;
@@ -277,7 +267,12 @@ function drawRoom(ctx: Ctx, room: Room, dark: boolean, left: number, right: numb
   const first = Math.floor((left - shift) / spacing) - 1;
   const last = Math.ceil((right - shift) / spacing) + 1;
   for (let i = first; i <= last; i++) {
-    drawDecor(ctx, i * spacing + shift, decorFor(room.theme, i), p, dark, time);
+    const kind = decorFor(room.theme, i);
+    // Whatever hangs on the wall was drawn for a taller one.
+    const drop = ON_FLOOR.includes(kind) ? 0 : 66;
+    ctx.translate(0, drop);
+    drawDecor(ctx, i * spacing + shift, kind, p, dark, time);
+    ctx.translate(0, -drop);
   }
 
   ctx.fillStyle = p.floor;
@@ -285,6 +280,9 @@ function drawRoom(ctx: Ctx, room: Room, dark: boolean, left: number, right: numb
   ctx.fillRect(x0, FLOOR, x1 - x0 + 1, y1 - FLOOR);
   ctx.restore();
 }
+
+/** Background shapes that stand on the floor: the arch, bookshelves and fireplace. */
+const ON_FLOOR = [4, 16, 17];
 
 /** Each theme has its own background shapes. */
 function decorFor(theme: Theme, i: number): number {
@@ -436,7 +434,7 @@ function drawDecor(ctx: Ctx, x: number, kind: number, p: Palette, dark: boolean,
       circle(ctx, x + 216, 280, 26);
       break;
     case 16: { // Shelves of books, almost to the ceiling.
-      const [top, width] = [104, 410];
+      const [top, width] = [196, 410];
       box(ctx, x, top, width, FLOOR - top, [12, 12, 0, 0]);
       ctx.fill();
       ctx.fillStyle = p.wall;
@@ -463,19 +461,19 @@ function drawDecor(ctx: Ctx, x: number, kind: number, p: Palette, dark: boolean,
     }
     case 17: { // A lit fireplace, with somebody's portrait over it.
       const middle = x + 200;
-      box(ctx, middle - 118, 330, 236, FLOOR - 330, [6, 6, 0, 0]);
+      box(ctx, middle - 118, 376, 236, FLOOR - 376, [6, 6, 0, 0]);
       ctx.fill();
-      box(ctx, middle - 140, 318, 280, 24, 6);
+      box(ctx, middle - 140, 364, 280, 24, 6);
       ctx.fill();
       ctx.fillStyle = p.decor2;
       for (let r = 0; r < 4; r++) {
         for (const side of [-1, 1]) {
-          box(ctx, middle + side * 95 - 17 + (r % 2) * 4, 362 + r * 76, 30, 50, 4);
+          box(ctx, middle + side * 95 - 17 + (r % 2) * 4, 404 + r * 66, 30, 44, 4);
           ctx.fill();
         }
       }
       ctx.fillStyle = blend(p.decor, dark ? '#080a1c' : '#5a3a3a', dark ? 0.6 : 0.3);
-      box(ctx, middle - 70, 440, 140, FLOOR - 440, [70, 70, 0, 0]);
+      box(ctx, middle - 70, 464, 140, FLOOR - 464, [70, 70, 0, 0]);
       ctx.fill();
       // Pale by day, so it doesn't look like something to dodge.
       const layers = [['#ff7b00', 1, 40], ['#ffb703', 0.72, 28], ['#fff3bf', 0.42, 16]] as const;
@@ -497,6 +495,7 @@ function drawDecor(ctx: Ctx, x: number, kind: number, p: Palette, dark: boolean,
       line(ctx, [[middle - 46, FLOOR - 11], [middle + 42, FLOOR - 22]]);
       line(ctx, [[middle - 42, FLOOR - 22], [middle + 46, FLOOR - 11]]);
       // The frog's great-grandfather.
+      ctx.translate(0, 50);
       ctx.fillStyle = p.decor;
       box(ctx, middle - 66, 118, 132, 164, 8);
       ctx.fill();
@@ -526,6 +525,7 @@ function drawDecor(ctx: Ctx, x: number, kind: number, p: Palette, dark: boolean,
       ctx.stroke();
       circle(ctx, middle, 252, 5);
       ctx.restore();
+      ctx.translate(0, -50);
       break;
     }
     case 9: // Dumbbells on a rack.
@@ -843,12 +843,12 @@ function drawStove(ctx: Ctx, s: Stove, p: Palette, worldTime: number, time: numb
   const rising = dark ? 0 : stoveHeat(s, worldTime);
   if (rising > 0) {
     ctx.fillStyle = '#ffffff';
-    softAir(ctx, [s.x - STOVE_DRAFT / 2, 100, STOVE_DRAFT, s.y - 100], 0.22 * rising, RISING);
+    softAir(ctx, [s.x - STOVE_DRAFT / 2, CEILING + 70, STOVE_DRAFT, s.y - CEILING - 70], 0.22 * rising, RISING);
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 5;
     for (let i = 0; i < 5; i++) {
       const u = (time * 0.7 + i * 0.381) % 1;
-      const y = s.y - 20 - u * (s.y - 230);
+      const y = s.y - 20 - u * (s.y - 310);
       ctx.globalAlpha = 0.75 * rising * Math.sin(u * Math.PI);
       ctx.beginPath();
       for (let k = 0; k <= 6; k++) {
@@ -1112,7 +1112,7 @@ function figure(of: Pick<Person, 'x' | 'y' | 'look' | 'startledAt'> & Partial<Pe
 function drawFreshPaint(ctx: Ctx, a: Performer, p: Palette): void {
   ctx.fillStyle = blend(p.wall, p.accent, 0.3);
   for (const [i, drop] of [[0, 0], [1, 14], [2, 4]] as const) {
-    box(ctx, a.x - 50 + i * 94, 78, 100, 232 + drop, 7);
+    box(ctx, a.x - 50 + i * 94, 176, 100, 164 + drop, 7);
     ctx.fill();
   }
 }
@@ -2216,7 +2216,7 @@ function drawShower(ctx: Ctx, s: Shower, p: Palette, time: number): void {
   for (let i = 0; i < 6; i++) {
     const u = (time * 0.22 + i * 0.381) % 1;
     ctx.globalAlpha = 0.28 * Math.sin(u * Math.PI);
-    circle(ctx, s.x + ((i * 0.618) % 1) * s.w + Math.sin(time + i) * 14, FLOOR - 60 - u * 420, 18 + u * 26);
+    circle(ctx, s.x + ((i * 0.618) % 1) * s.w + Math.sin(time + i) * 14, FLOOR - 60 - u * 370, 18 + u * 26);
   }
   ctx.restore();
 }
@@ -2962,7 +2962,7 @@ function drawDominoes(ctx: Ctx, o: Domino, p: Palette, dark: boolean, plane: Pla
   const wave = Math.sin(worldTime * 19) * 20 * flail;
   // One arm stretches for the top shelf until there's no longer a shelf there.
   const letGo = falling < 0 ? 0 : Math.min(1, falling / 0.2);
-  const reach: Point = [o.x + 86 - letGo * 14, FLOOR - o.height + 34 - letGo * 50 + wave * letGo];
+  const reach: Point = [o.x + 86 - letGo * 14, FLOOR - o.height + 12 - letGo * 30 + wave * letGo];
   const settled = falling < 0 ? 0 : 1 - flail;
   const near = (from: number, to: number) => from + (to - from) * settled;
   drawArm(ctx, [o.x + 27, o.y - 47], [near(reach[0], o.x + 31), near(reach[1], o.y - 74)], -8, 0.8 * (1 - settled), p.solid, sleeve, hand);
@@ -3325,22 +3325,30 @@ function drawCat(
   ctx.restore();
 }
 
-function drawPlane(ctx: Ctx, scene: Scene, bob: number, rider = true): void {
+const SEATED = { angle: 0, squash: 1 };
+
+function drawPlane(ctx: Ctx, scene: Scene, bob: number, rider: { angle: number; squash: number } | null = SEATED): void {
   const { time } = scene;
   const { plane } = scene.run;
   const sinceCatch = time - (scene.popups.filter((p) => p.kind !== null).at(-1)?.t ?? -9);
   ctx.save();
   ctx.translate(plane.x, plane.y + bob);
   ctx.rotate(-plane.angle + (plane.stalled ? Math.sin(time * 40) * 0.07 : 0));
-  if (rider) drawFrog(ctx, {
-    lean: Math.max(-1, Math.min(1, plane.angle * 1.8)),
-    scared: plane.stalled,
-    // Frogs love the rain, whatever it does to the plane.
-    blissful: plane.wet > 0.25,
-    full: sinceCatch > TONGUE_SECONDS ? Math.max(0, 1 - (sinceCatch - TONGUE_SECONDS) / 0.5) : 0,
-    open: sinceCatch < TONGUE_SECONDS,
-    time,
-  });
+  if (rider) {
+    ctx.save();
+    ctx.rotate(rider.angle);
+    ctx.scale(2 - rider.squash, rider.squash);
+    drawFrog(ctx, {
+      lean: Math.max(-1, Math.min(1, plane.angle * 1.8)),
+      scared: plane.stalled,
+      // Frogs love the rain, whatever it does to the plane.
+      blissful: plane.wet > 0.25,
+      full: sinceCatch > TONGUE_SECONDS ? Math.max(0, 1 - (sinceCatch - TONGUE_SECONDS) / 0.5) : 0,
+      open: sinceCatch < TONGUE_SECONDS,
+      time,
+    });
+    ctx.restore();
+  }
   ctx.lineJoin = 'round';
   // A thin dark edge keeps white paper readable on every wall colour.
   ctx.strokeStyle = '#26324a';
@@ -3507,7 +3515,7 @@ function drawShelf(ctx: Ctx, scene: Scene, p: Palette, wake: Wake): void {
   ctx.save();
   ctx.translate(x - 2, y - 5);
   // Overshoots, then falls back.
-  ctx.rotate(-1.95 * (1 - (1 - pose.lid) ** 3));
+  ctx.rotate(-2.7 * (1 - (1 - pose.lid) ** 3));
   ctx.fillStyle = p.accent;
   box(ctx, 0, -7, w + 4, 12, 5);
   ctx.fill();
@@ -3589,7 +3597,7 @@ function drawEscape(ctx: Ctx, scene: Scene, p: Palette): void {
     ctx.fillRect(-24, SHELF.y - 2, 50, 4);
     ctx.globalAlpha = 1;
   }
-  drawPlane(ctx, scene, 0, frog.phase === 'aboard');
+  drawPlane(ctx, scene, 0, frog.phase === 'aboard' ? frog : null);
   ctx.restore();
   if (frog.phase !== 'jump') return;
   ctx.save();
@@ -3606,7 +3614,7 @@ function temptingPose(from: { x: number; y: number }, t: number, time: number): 
   const u = Math.min(1, t / LAUNCH_SECONDS);
   const away = u * u * (3 - 2 * u);
   const x = -72 + Math.sin(time * 1.7) * 42;
-  const y = 212 + Math.sin(time * 3.4) * 15;
+  const y = SHELF.y - 103 + Math.sin(time * 3.4) * 15;
   return { x: x + (from.x - x) * away, y: y + (from.y - y) * away };
 }
 
