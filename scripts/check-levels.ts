@@ -5,7 +5,7 @@
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker } from 'node:worker_threads';
 import { createRun, stepRun, type Run } from '../src/run.ts';
-import { extendWorld, trimWorld } from '../src/world.ts';
+import { dominoEnd, extendWorld, trimWorld } from '../src/world.ts';
 
 const RUNS = Number(process.argv[2] ?? 60);
 const DISTANCE = Number(process.argv[3] ?? 40000);
@@ -41,7 +41,10 @@ function clone(run: Run): Run {
       // A light switch can scare off birds anywhere in the room.
       birds: copy(world.birds, Infinity),
       people: copy(world.people),
+      cords: copy(world.cords),
       dishwashers: copy(world.dishwashers),
+      // Long enough to outlast the usual cut-off.
+      dominoes: world.dominoes.filter((o) => dominoEnd(o) > x - 60).map((o) => (o.x < x + REACTS_WITHIN ? { ...o } : o)),
       performers: copy(world.performers, Infinity),
     },
   };
@@ -69,6 +72,7 @@ function solve(seed: number, maxStates: number): number {
       people: inside(level.people),
       performers: inside(level.performers),
       dishwashers: inside(level.dishwashers),
+      dominoes: inside(level.dominoes),
       showers: inside(level.showers),
       storms: inside(level.storms),
     };
@@ -102,6 +106,7 @@ function solve(seed: number, maxStates: number): number {
         w.stoves = w.stoves.concat(added.stoves);
         w.showers = w.showers.concat(added.showers);
         w.dishwashers = w.dishwashers.concat(added.dishwashers.map((p) => ({ ...p })));
+        w.dominoes = w.dominoes.concat(added.dominoes.map((o) => ({ ...o })));
         w.performers = w.performers.concat(added.performers.map((a) => ({ ...a })));
         w.storms = w.storms.concat(added.storms);
         w.people = w.people.concat(added.people.map((p) => ({ ...p })));

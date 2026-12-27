@@ -8,8 +8,9 @@ export const FLOOR = 672;
 
 export type SolidKind = 'table' | 'lamp' | 'cord' | 'bookcase' | 'wall' | 'blades' | 'fan' | 'cabinet' | 'crate' | 'counter' | 'stove' | 'toaster' | 'kettle' | 'fridge' | 'seat' | 'rack'
   | 'duct' | 'hood' | 'pan' | 'plates' | 'media' | 'tv' | 'wardrobe' | 'shelf' | 'trinket' | 'toilet' | 'cistern'
-  | 'monitor' | 'printer' | 'filing' | 'cooler' | 'post' | 'perch' | 'basin' | 'bin';
-export type Theme = 'living' | 'bedroom' | 'workshop' | 'kitchen' | 'gym' | 'bathroom' | 'office';
+  | 'monitor' | 'printer' | 'filing' | 'cooler' | 'post' | 'perch' | 'basin' | 'bin'
+  | 'clock' | 'globe' | 'books';
+export type Theme = 'living' | 'bedroom' | 'workshop' | 'kitchen' | 'gym' | 'bathroom' | 'office' | 'library';
 
 export interface Solid {
   kind: SolidKind;
@@ -228,7 +229,7 @@ export interface Mirror {
  * jumping on the bed. They never go for the plane.
  */
 export interface Performer {
-  kind: 'bench' | 'chinups' | 'runner' | 'jumper' | 'pillows' | 'painter' | 'dryer' | 'tosser';
+  kind: 'bench' | 'chinups' | 'runner' | 'jumper' | 'pillows' | 'painter' | 'dryer' | 'tosser' | 'bookcat' | 'cuckoo';
   x: number;
   /** The bench, the bar they hang from, what children stand on, or else chest height. */
   y: number;
@@ -236,6 +237,23 @@ export interface Performer {
   phase: number;
   /** See LOOKS. */
   look: number;
+  /** World time they last got a fright, or -9. */
+  startledAt: number;
+}
+
+/** Someone on a stepladder who loses their balance and knocks over a row of bookcases. */
+export interface Domino {
+  /** Where they stand, just before the first bookcase. */
+  x: number;
+  /** Chest height. */
+  y: number;
+  /** See LOOKS. */
+  look: number;
+  /** How many bookcases, and how tall they are. */
+  count: number;
+  height: number;
+  /** Seconds since they noticed the plane, or -1. */
+  t: number;
   /** World time they last got a fright, or -9. */
   startledAt: number;
 }
@@ -299,6 +317,7 @@ export interface World {
   people: Person[];
   performers: Performer[];
   dishwashers: Dishwasher[];
+  dominoes: Domino[];
   showers: Shower[];
   mirrors: Mirror[];
   cords: PullCord[];
@@ -334,7 +353,7 @@ export const difficulty = (x: number) => Math.max(0, x) / (Math.max(0, x) + 6000
 
 /** Each batch of rooms holds all of these, so speciality rooms come up half as often. */
 const THEMES: readonly Theme[] = [
-  'living', 'living', 'bedroom', 'bedroom', 'workshop', 'office', 'kitchen', 'gym', 'bathroom',
+  'living', 'living', 'bedroom', 'bedroom', 'workshop', 'office', 'kitchen', 'gym', 'bathroom', 'library',
 ];
 
 function shuffle<T>(list: readonly T[], rng: () => number): T[] {
@@ -382,6 +401,7 @@ export function createWorld(seed: number): World {
     people: [],
     performers: [],
     dishwashers: [],
+    dominoes: [],
     showers: [],
     mirrors: [],
     cords: [],
@@ -420,6 +440,7 @@ export function trimWorld(w: World, x: number): void {
   w.toasters = w.toasters.filter((t) => t.x + 60 > x);
   w.stoves = w.stoves.filter((s) => s.x + 100 > x);
   w.dishwashers = w.dishwashers.filter((p) => p.x + 300 > x);
+  w.dominoes = w.dominoes.filter((o) => dominoEnd(o) > x);
   w.showers = w.showers.filter((s) => s.x + s.w > x);
   w.mirrors = w.mirrors.filter((m) => m.x + m.w > x);
   w.performers = w.performers.filter((a) => a.x + 260 > x);
@@ -723,6 +744,85 @@ export function dishPose(p: Dishwasher): { x: number; y: number; angle: number; 
 
 export const DISH_RADIUS = 24;
 
+const DOMINO_NOTICE = 500;
+/** How long they wobble before the first bookcase goes. */
+export const DOMINO_WOBBLE = 0.55;
+/** Thickness of each bookcase, and the distance from one to the next. */
+export const CASE_WIDTH = 70;
+const CASE_STEP = 170;
+/** How long each takes to fall, and how soon it hits the next one. */
+const CASE_FALL = 0.75;
+const CASE_KNOCK = 0.41;
+
+/** Which way up each bookcase is: the bottom right corner it tips over, and its angle from upright. */
+export function dominoPoses(o: Domino): { x: number; angle: number }[] {
+  const poses: { x: number; angle: number }[] = [];
+  // Backwards, as each can only fall as far as the next one lets it.
+  for (let i = o.count - 1; i >= 0; i--) {
+    const x = o.x + 75 + i * CASE_STEP + CASE_WIDTH;
+    const u = Math.max(0, (o.t - DOMINO_WOBBLE - i * CASE_KNOCK) / CASE_FALL);
+    const settle = u < 1 ? 0 : 0.06 * Math.abs(Math.sin((u - 1) * 9)) * Math.exp((1 - u) * 5);
+    const free = (Math.PI / 2) * (Math.min(1, u ** 2.2) - settle);
+    const next = poses[0];
+    poses.unshift({ x, angle: next ? Math.min(free, leaningOn(next.angle, o.height)) : free });
+  }
+  return poses;
+}
+
+/** The furthest a bookcase can tip before it meets the next one, itself at this angle. */
+function leaningOn(next: number, height: number): number {
+  const gap = CASE_STEP * Math.cos(next) - CASE_WIDTH;
+  // Its top corner against the other's side, or its side against the other's bottom corner.
+  if (gap > 0) return next + Math.asin(Math.min(1, gap / height));
+  return Math.atan2(CASE_STEP - CASE_WIDTH * Math.cos(next), CASE_WIDTH * Math.sin(next));
+}
+
+/** Just past the end of the last bookcase, once it has fallen. */
+export const dominoEnd = (o: Domino) => o.x + 75 + (o.count - 1) * CASE_STEP + CASE_WIDTH + o.height;
+
+export const BOOK_RADIUS = 15;
+const BOOK_GRAVITY = 900;
+
+/** Books flung from the tops of the bookcases as they go. Landed ones are left out. */
+export function flungBooks(o: Domino): { x: number; y: number; angle: number; look: number }[] {
+  const books = [];
+  for (let i = 0; i < o.count; i++) {
+    const t = o.t - DOMINO_WOBBLE - i * CASE_KNOCK - 0.12;
+    if (t < 0) continue;
+    const y = FLOOR - o.height - 12 - (430 + (i % 2) * 90) * t + (BOOK_GRAVITY / 2) * t * t;
+    if (y > FLOOR - 8) continue;
+    books.push({ x: o.x + 100 + i * CASE_STEP + (120 + (i % 3) * 45) * t, y, angle: t * (5 + i), look: i });
+  }
+  return books;
+}
+
+const BOOK_DROP = 1.05;
+
+/** The book a cat is pushing off its shelf. f goes from 0 to 1 as it falls. */
+export function catBookPose(a: Performer, time: number): { x: number; y: number; angle: number; f: number; push: number } {
+  const c = cycle(a, time);
+  const hold = a.period - BOOK_DROP;
+  const push = clamp01(c / hold);
+  const f = clamp01((c - hold) / BOOK_DROP);
+  const x = a.x - 66 - 50 * push * push - 26 * f;
+  return { x, y: a.y - 9 + (FLOOR - a.y) * f * f, angle: -f * 5.5, f, push };
+}
+
+export const CUCKOO_RADIUS = 20;
+const CUCKOO_WARNING = 0.7;
+
+/** How far a cuckoo has sprung out of its clock, and how close it is to doing so. */
+export function cuckooPose(a: Performer, time: number): { y: number; out: number; warning: number } {
+  const c = cycle(a, time);
+  const t = c - CUCKOO_WARNING;
+  // Out in a flash with a bit of a bounce, then slowly back in.
+  let out = 0;
+  if (t > 0 && t < 0.12) out = t / 0.12;
+  else if (t >= 0.12 && t < 0.75) out = 1 + 0.14 * Math.sin((t - 0.12) * 28) * Math.exp((0.12 - t) * 6);
+  else if (t >= 0.75) out = clamp01(1 - (t - 0.75) / 0.3);
+  return { y: a.y + 26 - out * 150, out, warning: t < 0 ? c / CUCKOO_WARNING : 0 };
+}
+
 export const PLATE_RADIUS = 44;
 /** From an athlete's chest to their feet, tucked up behind them on the bar. */
 export const TUCKED = 148;
@@ -813,6 +913,14 @@ export function stepWorld(w: World, plane: Plane, dt: number): void {
   for (const p of w.dishwashers) {
     if (p.t >= 0) p.t += dt;
     else if (p.x - planeX < DISH_NOTICE && p.x > planeX) p.t = 0;
+  }
+  for (const o of w.dominoes) {
+    if (o.t < 0) {
+      if (o.x - planeX < DOMINO_NOTICE && o.x > planeX) o.t = 0;
+      continue;
+    }
+    if (o.t < DOMINO_WOBBLE && o.t + dt >= DOMINO_WOBBLE) o.startledAt = w.time;
+    o.t += dt;
   }
   for (const b of w.birds) {
     if (b.fledAt >= 0) continue;
@@ -963,6 +1071,21 @@ const PATTERNS: Record<Theme, Record<string, Pattern>> = {
     lamp: { weight: 1, from: 0 },
     person: { weight: 2, from: 0.25 },
     storm: { weight: 1, from: 0.2 },
+    squeeze: { weight: 1, from: 0.5 },
+  },
+  library: {
+    dominoes: { weight: 5, from: 0 },
+    bookcat: { weight: 4, from: 0 },
+    cuckoo: { weight: 4, from: 0 },
+    globe: { weight: 4, from: 0 },
+    stacks: { weight: 3, from: 0 },
+    lamp: { weight: 2, from: 0 },
+    swarm: { weight: 1, from: 0 },
+    shelf: { weight: 1, from: 0 },
+    sofa: { weight: 1, from: 0 },
+    armchairs: { weight: 2, from: 0.3, after: ['sofa'] },
+    person: { weight: 1, from: 0.25 },
+    cat: { weight: 1, from: 0.35 },
     squeeze: { weight: 1, from: 0.5 },
   },
 };
@@ -1339,6 +1462,64 @@ function addChunk(w: World): void {
       maybeCat(x + 135, FLOOR - 212, 0.4);
       bug(x + 135, FLOOR - 212 - range(75, 130));
       finish(x + 270);
+      break;
+    }
+    case 'dominoes': {
+      const x = vent() + 50;
+      const count = isNew || d < 0.3 || rng() < 0.5 ? 3 : 4;
+      const height = range(300, mix(320, 350, d));
+      const o: Domino = {
+        x, y: FLOOR - 167 - range(70, 100), look: Math.floor(rng() * LOOKS), count, height, t: -1, startledAt: -9,
+      };
+      w.dominoes.push(o);
+      // Low down, for anyone who dives in behind the falling shelves.
+      bug(x + 330, range(400, 440));
+      const end = dominoEnd(o);
+      bug(end - 130, range(430, 490));
+      // It's a long way since the last vent.
+      w.hadVent = false;
+      finish(end, 110);
+      break;
+    }
+    case 'bookcat': {
+      const x = vent(undefined, true) + 150;
+      // Low enough to see the cat below the score.
+      const y = range(255, 290);
+      w.solids.push({ kind: 'shelf', x: x - 110, y, w: 230, h: 14 });
+      busy('bookcat', x, y, mix(2.7, 2.1, d));
+      bug(x + 10, y + range(110, 170));
+      finish(x + 120);
+      break;
+    }
+    case 'cuckoo': {
+      const x = vent();
+      const height = range(240, mix(270, 310, d));
+      w.solids.push({ kind: 'clock', x, y: FLOOR - height, w: 96, h: height });
+      busy('cuckoo', x + 48, FLOOR - height, mix(3.1, 2.5, d));
+      bug(x + 48, FLOOR - height - range(120, 150));
+      finish(x + 96);
+      break;
+    }
+    case 'globe': {
+      const x = vent(undefined, true);
+      const y = range(490, 545);
+      w.solids.push({ kind: 'table', x, y, w: 170, h: 16 });
+      w.solids.push({ kind: 'globe', x: x + 30, y: y - 126, w: 110, h: 110 });
+      bug(x + 85, y - range(200, 230));
+      finish(x + 170);
+      break;
+    }
+    case 'stacks': {
+      const x = vent();
+      const step = mix(260, 220, d);
+      const tallest = Math.floor(rng() * 3);
+      for (const i of [0, 1, 2]) {
+        const h = 26 * Math.round(range(3, 5) + (i === tallest ? mix(2, 4, d) : 0));
+        w.solids.push({ kind: 'books', x: x + i * step, y: FLOOR - h, w: 92, h, look: Math.floor(rng() * 9) });
+      }
+      bug(x + step * 0.7, range(400, 470));
+      bug(x + step * 1.7, range(400, 470));
+      finish(x + step * 2 + 92);
       break;
     }
     case 'wardrobe': {

@@ -3,7 +3,8 @@ import { BALL_RADIUS, ballPose, CHILD, PILLOW_RADIUS, PILLOW_SPAN, pillowPose } 
 import { performerPose, BAG, BED_KINDS, bedTop, birdPose, DISH_RADIUS, dishPose, bugPose, type BugKind, CEILING, catPose, createWorld, difficulty, extendWorld } from './world.ts';
 import { flameHeight, flipLights, FLOOR, personPose, PLATE_RADIUS, roomAt, TUCKED, toastPoses } from './world.ts';
 import { startle, stepWorld, SWING_RADIUS, swingPose, VACUUM_HEIGHT, VACUUM_WIDTH, vacuumX, windAt } from './world.ts';
-import type { Performer, Bed, World } from './world.ts';
+import { BOOK_RADIUS, CASE_WIDTH, catBookPose, CUCKOO_RADIUS, cuckooPose, type Domino, dominoPoses, flungBooks } from './world.ts';
+import type { Performer, Bed, PullCord, World } from './world.ts';
 
 const BUG_POINTS = 10;
 /** Bugs in a row multiply their points, up to this. */
@@ -110,10 +111,10 @@ export function stepRun(run: Run, hold: boolean, dt: number, padding = 0): void 
     }
   }
   for (const c of world.cords) {
-    const nose = plane.x + 22;
-    if (lastX + 22 < c.x && nose >= c.x && plane.y > c.top - 8 && plane.y < c.bottom + 14) {
-      const room = roomAt(world, c.x);
-      flipLights(world, room);
+    // Once per pass, however long it takes to brush by.
+    if (Math.abs(c.x - plane.x) > 80 || world.time - c.pulledAt < 1.5) continue;
+    if (touchesCord(plane, c)) {
+      flipLights(world, roomAt(world, c.x));
       c.pulledAt = world.time;
       run.flips++;
     }
@@ -125,6 +126,13 @@ export function stepRun(run: Run, hold: boolean, dt: number, padding = 0): void 
       startle(p, world.time);
       run.bonus += NEAR_MISS_POINTS;
       run.lastScare = { x: p.x, y: head, points: NEAR_MISS_POINTS, kind: null };
+    }
+  }
+  for (const o of world.dominoes) {
+    if (lastX < o.x && plane.x >= o.x && Math.abs(plane.y - (o.y - 95)) < NEAR_MISS) {
+      o.startledAt = world.time;
+      run.bonus += NEAR_MISS_POINTS;
+      run.lastScare = { x: o.x, y: o.y - 95, points: NEAR_MISS_POINTS, kind: null };
     }
   }
   for (const a of world.performers) {
@@ -148,6 +156,19 @@ export function stepRun(run: Run, hold: boolean, dt: number, padding = 0): void 
   run.crashed = hits(run, HIT_RADIUS + padding);
 }
 
+/** Whether any part of the plane or the frog brushes a pull cord. */
+function touchesCord(plane: Plane, c: PullCord): boolean {
+  const cos = Math.cos(plane.angle);
+  const sin = Math.sin(plane.angle);
+  // Tail, middle, nose, then the frog up to its eyes.
+  for (const [along, above] of [[-20, 4], [5, 0], [28, 0], [4, 14], [9, 26], [9, 36]] as const) {
+    const x = plane.x + cos * along - sin * above;
+    const y = plane.y - sin * along - cos * above;
+    if (Math.abs(x - c.x) < 14 && y > c.top - 8 && y < c.bottom + 14) return true;
+  }
+  return false;
+}
+
 /** Whether passing a performer at this height is close enough to alarm them. */
 function skims(a: Performer, time: number, y: number): boolean {
   const pose = performerPose(a, time);
@@ -156,6 +177,8 @@ function skims(a: Performer, time: number, y: number): boolean {
   if (a.kind === 'jumper') return y > pose.y ? y - pose.y < 90 : pose.y - 288 * CHILD - y < 75;
   if (a.kind === 'pillows') return Math.abs(y - pillowPose(a, time).y) < 130;
   if (a.kind === 'painter') return Math.abs(y - pose.y) < 90 || a.y - 128 - y < 75;
+  if (a.kind === 'bookcat') return y - a.y < 90;
+  if (a.kind === 'cuckoo') return a.y - y < 110 || cuckooPose(a, time).y - y < 75;
   return Math.abs(y - (pose.y - 95)) < NEAR_MISS;
 }
 
@@ -169,6 +192,20 @@ function hitsChild(dx: number, y: number, feet: number, radius: number): boolean
 /** Someone at full height, standing or sitting. y is their chest. */
 function hitsGrownUp(dx: number, y: number, chest: number, radius: number): boolean {
   return Math.hypot(dx, y - (chest - 95)) < 31 + radius || (Math.abs(dx) < 34 + radius && y > chest - 62);
+}
+
+function hitsDominoes(o: Domino, x: number, y: number, radius: number): boolean {
+  if (hitsGrownUp(x - o.x, y, o.y, radius)) return true;
+  for (const pose of dominoPoses(o)) {
+    // Measured along and across the bookcase, whichever way it's leaning.
+    const [dx, up] = [x - pose.x, FLOOR - y];
+    const along = dx * Math.sin(pose.angle) + up * Math.cos(pose.angle);
+    const across = up * Math.sin(pose.angle) - dx * Math.cos(pose.angle);
+    const outAlong = along - Math.max(0, Math.min(along, o.height));
+    const outAcross = across - Math.max(0, Math.min(across, CASE_WIDTH));
+    if (Math.hypot(outAlong, outAcross) < radius) return true;
+  }
+  return flungBooks(o).some((b) => Math.hypot(x - b.x, y - b.y) < BOOK_RADIUS + radius);
 }
 
 function hitsPerformer(a: Performer, time: number, x: number, y: number, radius: number): boolean {
@@ -202,6 +239,17 @@ function hitsPerformer(a: Performer, time: number, x: number, y: number, radius:
       const ball = ballPose(a, time);
       return hitsGrownUp(across, y, a.y, radius) || (ball.f < 1 && Math.hypot(x - ball.x, y - ball.y) < BALL_RADIUS + radius);
     }
+    case 'bookcat': {
+      const book = catBookPose(a, time);
+      return (
+        (across > -62 - radius && across < 112 + radius && y + radius > a.y - 74 && y < a.y) ||
+        (book.f < 1 && Math.hypot(x - book.x, y - book.y) < BOOK_RADIUS + radius)
+      );
+    }
+    case 'cuckoo': {
+      const { y: beak, out } = cuckooPose(a, time);
+      return out > 0.15 && (Math.hypot(across, y - beak) < CUCKOO_RADIUS + radius || (side < 7 + radius && y > beak));
+    }
     case 'runner':
       return (
         hitsGrownUp(across, y, pose.y, radius) ||
@@ -232,7 +280,7 @@ function hits(run: Run, radius: number): boolean {
     const y = plane.y - sin * along - cos * above;
     if (y + radius > FLOOR) return true;
     for (const s of world.solids) {
-      if (s.kind === 'pan' || s.kind === 'fan') {
+      if (s.kind === 'pan' || s.kind === 'fan' || s.kind === 'globe') {
         if (Math.hypot(x - s.x - s.w / 2, y - s.y - s.h / 2) < s.w / 2 + radius) return true;
         continue;
       }
@@ -282,6 +330,9 @@ function hits(run: Run, radius: number): boolean {
     }
     for (const a of world.performers) {
       if (Math.abs(a.x - x) < 370 && hitsPerformer(a, world.time, x, y, radius)) return true;
+    }
+    for (const o of world.dominoes) {
+      if (x > o.x - 100 && hitsDominoes(o, x, y, radius)) return true;
     }
     for (const s of world.swings) {
       if (Math.abs(s.x - x) > 330) continue;

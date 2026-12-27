@@ -14,6 +14,8 @@ import type { Dishwasher, Mirror, Shower } from './world.ts';
 import { performerPose, BAG, bedTop, PLATE_RADIUS, TUCKED } from './world.ts';
 import type { Performer, Bed, Bird, Bug, Plant, Cat, Swing, Fan, Room, Solid, Theme, Vacuum, Vent } from './world.ts';
 
+import { BOOK_RADIUS, CASE_WIDTH, catBookPose, cuckooPose, type Domino, DOMINO_WOBBLE, dominoEnd, dominoPoses, flungBooks } from './world.ts';
+
 type Ctx = CanvasRenderingContext2D;
 /** How far something at this spot is swaying, -1 to 1. */
 type Wake = (x: number, y: number) => number;
@@ -104,7 +106,7 @@ export function render(display: Display, scene: Scene): void {
     return Math.exp(-past / 210) * Math.sin(past / 27) * closeness;
   };
   for (const room of world.rooms) {
-    if (visible(room.x0, room.x1)) drawRoom(ctx, room, isDark(room), left, right, top, viewH);
+    if (visible(room.x0, room.x1)) drawRoom(ctx, room, isDark(room), left, right, top, viewH, time);
   }
   for (const s of world.storms) {
     if (visible(s.x, s.x + s.w)) drawWindow(ctx, s, paletteAt(s.x), world.time, time, darkAt(s.x), wake);
@@ -157,6 +159,9 @@ export function render(display: Display, scene: Scene): void {
   for (const p of world.people) {
     if (visible(p.x, p.x)) drawPersonBody(ctx, p, darkAt(p.x), plane, world.time);
   }
+  for (const o of world.dominoes) {
+    if (visible(o.x - 60, dominoEnd(o))) drawDominoes(ctx, o, paletteAt(o.x), darkAt(o.x), plane, world.time);
+  }
   for (const a of world.performers) {
     if (visible(a.x - 430, a.x + 260)) drawPerformer(ctx, a, paletteAt(a.x), darkAt(a.x), plane, world.time);
   }
@@ -165,6 +170,7 @@ export function render(display: Display, scene: Scene): void {
   }
   for (const s of world.solids) {
     if (s.kind !== 'seat' && visible(s.x, s.x + s.w)) drawSolid(ctx, s, paletteAt(s.x), time, darkAt(s.x), wake);
+    if (s.kind === 'globe' && visible(s.x, s.x + s.w)) drawGlobe(ctx, s, paletteAt(s.x), darkAt(s.x), plane.x);
   }
   for (const t of world.toasters) {
     if (visible(t.x, t.x)) drawToasterGlow(ctx, t, world.time);
@@ -235,7 +241,7 @@ export function render(display: Display, scene: Scene): void {
   else if (scene.crashTime === null && scene.intro === null) drawPauseButton(display, palette);
 }
 
-function drawRoom(ctx: Ctx, room: Room, dark: boolean, left: number, right: number, top: number, viewH: number): void {
+function drawRoom(ctx: Ctx, room: Room, dark: boolean, left: number, right: number, top: number, viewH: number, time: number): void {
   const p = paletteFor(room.palette, dark);
   const x0 = Math.max(room.x0, left - 20);
   const x1 = Math.min(room.x1, right + 20);
@@ -271,7 +277,7 @@ function drawRoom(ctx: Ctx, room: Room, dark: boolean, left: number, right: numb
   const first = Math.floor((left - shift) / spacing) - 1;
   const last = Math.ceil((right - shift) / spacing) + 1;
   for (let i = first; i <= last; i++) {
-    drawDecor(ctx, i * spacing + shift, decorFor(room.theme, i), p);
+    drawDecor(ctx, i * spacing + shift, decorFor(room.theme, i), p, dark, time);
   }
 
   ctx.fillStyle = p.floor;
@@ -286,11 +292,12 @@ function decorFor(theme: Theme, i: number): number {
     gym: [9, 3, 10],
     bathroom: [13, 14, 1],
     office: [15, 3, 0, 5],
+    library: [16, 17, 16, 0],
   }[theme];
   return kinds[((i % kinds.length) + kinds.length) % kinds.length]!;
 }
 
-function drawDecor(ctx: Ctx, x: number, kind: number, p: Palette): void {
+function drawDecor(ctx: Ctx, x: number, kind: number, p: Palette, dark: boolean, time: number): void {
   ctx.fillStyle = p.decor;
   switch (kind) {
     case 0: // Window with a sun and a hill.
@@ -428,6 +435,99 @@ function drawDecor(ctx: Ctx, x: number, kind: number, p: Palette): void {
       line(ctx, [[x + 178, 226], [x + 232, 226]]);
       circle(ctx, x + 216, 280, 26);
       break;
+    case 16: { // Shelves of books, almost to the ceiling.
+      const [top, width] = [104, 410];
+      box(ctx, x, top, width, FLOOR - top, [12, 12, 0, 0]);
+      ctx.fill();
+      ctx.fillStyle = p.wall;
+      const row = 80;
+      for (const side of [0, 1]) {
+        for (let y = top + 16; y + row <= FLOOR; y += row) ctx.fillRect(x + 12 + side * 198, y, 188, row - 12);
+      }
+      // One colour at a time is much quicker.
+      for (const shade of [0, 1]) {
+        ctx.fillStyle = shade === 0 ? p.decor : p.decor2;
+        for (const side of [0, 1]) {
+          for (let y = top + 16, r = 0; y + row <= FLOOR; y += row, r++) {
+            for (let i = 0; i < 11; i++) {
+              const pick = (i * 7 + r * 5 + side * 3) % 10;
+              // Gaps here and there.
+              if (pick % 2 !== shade || pick === 9) continue;
+              const h = 40 + ((i * 5 + r * 3 + side) % 4) * 6;
+              ctx.fillRect(x + 16 + side * 198 + i * 16.5, y + row - 12 - h, 14, h);
+            }
+          }
+        }
+      }
+      break;
+    }
+    case 17: { // A lit fireplace, with somebody's portrait over it.
+      const middle = x + 200;
+      box(ctx, middle - 118, 330, 236, FLOOR - 330, [6, 6, 0, 0]);
+      ctx.fill();
+      box(ctx, middle - 140, 318, 280, 24, 6);
+      ctx.fill();
+      ctx.fillStyle = p.decor2;
+      for (let r = 0; r < 4; r++) {
+        for (const side of [-1, 1]) {
+          box(ctx, middle + side * 95 - 17 + (r % 2) * 4, 362 + r * 76, 30, 50, 4);
+          ctx.fill();
+        }
+      }
+      ctx.fillStyle = blend(p.decor, dark ? '#080a1c' : '#5a3a3a', dark ? 0.6 : 0.3);
+      box(ctx, middle - 70, 440, 140, FLOOR - 440, [70, 70, 0, 0]);
+      ctx.fill();
+      // Pale by day, so it doesn't look like something to dodge.
+      const layers = [['#ff7b00', 1, 40], ['#ffb703', 0.72, 28], ['#fff3bf', 0.42, 16]] as const;
+      if (dark) drawGlow(ctx, middle, 590, 230, '#ff9f43');
+      for (const [color, tall, wide] of layers) {
+        const h = (118 + Math.sin(time * 7 + wide) * 9 + Math.sin(time * 11.3) * 6) * tall;
+        const tip = middle + Math.sin(time * 5 + wide) * 9;
+        const base = FLOOR - 22;
+        ctx.fillStyle = dark ? blend(color, p.wall, 0.15) : blend(color, p.decor2, 0.52);
+        ctx.beginPath();
+        ctx.moveTo(middle - wide * 0.8, base);
+        ctx.bezierCurveTo(middle - wide * 1.6, base - h * 0.5, tip - wide * 0.3, base - h * 0.6, tip, base - h);
+        ctx.bezierCurveTo(tip + wide * 0.3, base - h * 0.6, middle + wide * 1.6, base - h * 0.5, middle + wide * 0.8, base);
+        ctx.fill();
+      }
+      ctx.strokeStyle = p.decor;
+      ctx.lineWidth = 15;
+      ctx.lineCap = 'round';
+      line(ctx, [[middle - 46, FLOOR - 11], [middle + 42, FLOOR - 22]]);
+      line(ctx, [[middle - 42, FLOOR - 22], [middle + 46, FLOOR - 11]]);
+      // The frog's great-grandfather.
+      ctx.fillStyle = p.decor;
+      box(ctx, middle - 66, 118, 132, 164, 8);
+      ctx.fill();
+      ctx.fillStyle = p.decor2;
+      box(ctx, middle - 54, 130, 108, 140, 4);
+      ctx.fill();
+      ctx.fillStyle = p.decor;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(middle - 54, 130, 108, 140);
+      ctx.clip();
+      ctx.beginPath();
+      ctx.ellipse(middle, 278, 44, 48, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(middle, 214, 34, 25, 0, 0, Math.PI * 2);
+      ctx.fill();
+      for (const side of [-1, 1]) circle(ctx, middle + side * 17, 191, 15);
+      ctx.fillRect(middle - 21, 144, 42, 32);
+      ctx.fillRect(middle - 32, 170, 64, 7);
+      ctx.fillStyle = p.decor2;
+      for (const side of [-1, 1]) circle(ctx, middle + side * 17, 191, 7);
+      ctx.strokeStyle = p.decor2;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(middle, 208, 17, 0.4, Math.PI - 0.4);
+      ctx.stroke();
+      circle(ctx, middle, 252, 5);
+      ctx.restore();
+      break;
+    }
     case 9: // Dumbbells on a rack.
       for (const y of [230, 310]) {
         ctx.fillStyle = p.decor;
@@ -1171,6 +1271,86 @@ function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane:
       ctx.fill();
       ctx.restore();
       arm(a.look, [a.x - 27, a.y - 47], grip, -16);
+      break;
+    }
+    case 'bookcat': {
+      const book = catBookPose(a, worldTime);
+      // Next in line, stacked behind the cat.
+      const colors = [p.accent, p.bright, p.accent, p.bright];
+      const turn = Math.floor(worldTime / a.period + a.phase);
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = p.solid;
+        box(ctx, a.x + 34 + (i % 2) * 5, a.y - 17 * (i + 1), 68, 17, 4);
+        ctx.fill();
+        ctx.fillStyle = colors[i]!;
+        box(ctx, a.x + 36.5 + (i % 2) * 5, a.y - 17 * (i + 1) + 2.5, 63, 12, 3);
+        ctx.fill();
+        ctx.fillStyle = dark ? '#3a4270' : '#fff8e6';
+        ctx.fillRect(a.x + 90 + (i % 2) * 5, a.y - 17 * (i + 1) + 5, 10, 7);
+      }
+      const color = colors[Math.abs(turn) % 2]!;
+      if (book.f > 0 && book.f < 1) drawFlyingBook(ctx, book, color, dark);
+      else if (book.f === 0) {
+        ctx.save();
+        ctx.translate(book.x, book.y);
+        // Tips as it reaches the edge.
+        ctx.rotate(-0.3 * Math.max(0, book.push - 0.8) * 5);
+        ctx.fillStyle = '#26324a';
+        box(ctx, -23, -9, 46, 18, 4);
+        ctx.fill();
+        ctx.fillStyle = color;
+        box(ctx, -20.5, -6.5, 41, 13, 3);
+        ctx.fill();
+        ctx.restore();
+      }
+      const annoyed = startledAt >= 0;
+      drawCat(ctx, { x: a.x - 6, y: a.y, jump: 0, t: -1 }, p, worldTime, worldTime, annoyed ? { x: 0, y: 140 } : null);
+      // The paw doing the pushing.
+      ctx.strokeStyle = p.cat;
+      ctx.lineWidth = 12;
+      const paw = book.f > 0 ? Math.max(0, 1 - book.f * 3) : 1;
+      line(ctx, [[a.x - 22, a.y - 30], [a.x - 30 + (book.x + 30 - a.x + 30) * paw, a.y - 14]]);
+      break;
+    }
+    case 'cuckoo': {
+      const { y, out, warning } = cuckooPose(a, worldTime);
+      const shake = warning > 0 ? Math.sin(worldTime * 60) * 3 * warning : 0;
+      if (warning > 0) {
+        // The hatch rattles as it's about to go.
+        ctx.fillStyle = p.accent;
+        box(ctx, a.x - 24 + shake, a.y - 5 - warning * 7, 48, 9, 4);
+        ctx.fill();
+      }
+      if (out <= 0) break;
+      ctx.strokeStyle = p.solid;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      const length = a.y + 10 - y;
+      for (let i = 0; i <= 30; i++) ctx.lineTo(a.x + Math.sin((i / 30) * Math.PI * 9) * 11, a.y + 10 - (length * i) / 30);
+      ctx.stroke();
+      if (dark) drawGlow(ctx, a.x, y, 46, p.bright);
+      // Facing whoever is coming.
+      for (const [color, grow] of [['#26324a', 3.5], [p.bright, 0]] as const) {
+        ctx.fillStyle = color;
+        circle(ctx, a.x, y - 3, 17 + grow);
+        ctx.beginPath();
+        ctx.ellipse(a.x + 5, y + 9, 21 + grow, 14 + grow, 0, 0, Math.PI * 2);
+        ctx.fill();
+        polygon(ctx, [[a.x + 18, y - 2 - grow], [a.x + 36 + grow, y - 10 - grow], [a.x + 34 + grow, y + 8 + grow], [a.x + 18, y + 14 + grow]]);
+      }
+      const open = out > 0.9 ? 7 : 2;
+      ctx.fillStyle = '#ff7b00';
+      ctx.strokeStyle = '#26324a';
+      ctx.lineWidth = 3;
+      for (const side of [-1, 1]) {
+        const beak: Point[] = [[a.x - 14, y - 2 + side * 2], [a.x - 33, y - 2 + side * open], [a.x - 14, y - 2 + side * 9]];
+        outline(ctx, beak);
+        polygon(ctx, beak);
+      }
+      ctx.fillStyle = '#ffffff';
+      circle(ctx, a.x - 5, y - 9, 6);
+      ctx.fillStyle = '#1b1b2f';
+      circle(ctx, a.x - 7, y - 9, 3);
       break;
     }
     case 'tosser': {
@@ -2604,22 +2784,60 @@ function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: boolean, 
       circle(ctx, x, y, 7);
       break;
     }
-    case 'bookcase': {
-      box(ctx, s.x, s.y, s.w, s.h, [10, 10, 0, 0]);
-      ctx.fill();
-      const colors = [p.accent, p.bright, p.wall];
-      for (let y = s.y + 14, row = 0; y + 62 < FLOOR; y += 72, row++) {
-        for (let x = s.x + 14, i = 0; x + 13 <= s.x + s.w - 12; x += 17, i++) {
-          const h = 38 + ((i * 5 + row * 3) % 4) * 6;
-          ctx.fillStyle = colors[(i + row) % 3]!;
-          // Books rock on their shelf, each a little differently.
-          ctx.save();
-          ctx.translate(x + 6.5, y + 58);
-          ctx.rotate(wake(s.x + i * 9, s.y - 40) * (0.12 + ((i * 3 + row) % 4) * 0.06));
-          ctx.fillRect(-6.5, -h, 13, h);
-          ctx.restore();
-        }
+    case 'bookcase':
+      drawBookcase(ctx, s, p, wake);
+      break;
+    case 'globe':
+      // Drawn apart, as it needs to know where the plane is.
+      break;
+    case 'books': {
+      const colors = [p.accent, p.bright, p.solid];
+      const count = Math.round(s.h / 26);
+      for (let i = 0; i < count; i++) {
+        // From the bottom up, swaying more towards the top.
+        const y = FLOOR - (i + 1) * 26;
+        const lean = (i / count) ** 2 * (Math.sin(time * 1.6 + s.x) * 5 + wake(s.x + s.w / 2, s.y) * 34);
+        const inset = scatter(i + s.look!) * 14;
+        const x = s.x + inset / 2 + (scatter(i * 3 + s.look!) - 0.5) * 8 + lean;
+        const color = colors[(i + s.look!) % 3]!;
+        ctx.fillStyle = p.solid;
+        box(ctx, x, y, s.w - inset, 26, 6);
+        ctx.fill();
+        ctx.fillStyle = color === p.solid ? blend(p.solid, '#ffffff', dark ? 0.06 : 0.22) : color;
+        box(ctx, x + 3, y + 3, s.w - inset - 6, 20, 4);
+        ctx.fill();
+        ctx.fillStyle = dark ? '#3a4270' : '#fff8e6';
+        ctx.fillRect(x + s.w - inset - 14, y + 7, 14, 12);
       }
+      break;
+    }
+    case 'clock': {
+      const middle = s.x + s.w / 2;
+      box(ctx, s.x, s.y + 24, s.w, s.h - 24, [8, 8, 4, 4]);
+      ctx.fill();
+      polygon(ctx, [[s.x - 6, s.y + 30], [middle - 26, s.y], [middle + 26, s.y], [s.x + s.w + 6, s.y + 30]]);
+      ctx.fillStyle = dark ? p.accent : '#fff8e6';
+      circle(ctx, middle, s.y + 72, 33);
+      // It tells the right time.
+      const now = new Date();
+      const minutes = now.getMinutes() + now.getSeconds() / 60;
+      ctx.strokeStyle = dark ? '#c9d2ff' : p.solid;
+      ctx.lineCap = 'round';
+      for (const [turn, length, width] of [[(now.getHours() % 12) / 12 + minutes / 720, 16, 6], [minutes / 60, 25, 4]] as const) {
+        ctx.lineWidth = width;
+        line(ctx, [[middle, s.y + 72], [middle + Math.sin(turn * Math.PI * 2) * length, s.y + 72 - Math.cos(turn * Math.PI * 2) * length]]);
+      }
+      // The pendulum, behind glass.
+      const glass = s.h - 160;
+      ctx.fillStyle = blend(p.solid, '#ffffff', dark ? 0.06 : 0.2);
+      box(ctx, s.x + 16, s.y + 120, s.w - 32, glass, 8);
+      ctx.fill();
+      const swing = Math.sin(time * 3.2) * 0.17;
+      const drop = glass - 34;
+      ctx.strokeStyle = ctx.fillStyle = p.accent;
+      ctx.lineWidth = 5;
+      line(ctx, [[middle, s.y + 124], [middle + Math.sin(swing) * drop, s.y + 124 + Math.cos(swing) * drop]]);
+      circle(ctx, middle + Math.sin(swing) * drop, s.y + 124 + Math.cos(swing) * drop, 14);
       break;
     }
     default:
@@ -2631,6 +2849,177 @@ function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: boolean, 
         ctx.fillRect(s.x, y, s.w, 12);
       }
   }
+}
+
+/** Rows of books, standing on the floor unless it's been knocked over. */
+function drawBookcase(ctx: Ctx, s: Pick<Solid, 'x' | 'y' | 'w' | 'h'>, p: Palette, wake: Wake): void {
+  ctx.fillStyle = p.solid;
+  box(ctx, s.x, s.y, s.w, s.h, [10, 10, 0, 0]);
+  ctx.fill();
+  const colors = [p.accent, p.bright, p.wall];
+  for (let y = s.y + 14, row = 0; y + 62 < s.y + s.h; y += 72, row++) {
+    for (let x = s.x + 14, i = 0; x + 13 <= s.x + s.w - 12; x += 17, i++) {
+      const h = 38 + ((i * 5 + row * 3) % 4) * 6;
+      ctx.fillStyle = colors[(i + row) % 3]!;
+      // Books rock on their shelf, each a little differently.
+      ctx.save();
+      ctx.translate(x + 6.5, y + 58);
+      ctx.rotate(wake(s.x + i * 9, s.y - 40) * (0.12 + ((i * 3 + row) % 4) * 0.06));
+      ctx.fillRect(-6.5, -h, 13, h);
+      ctx.restore();
+    }
+  }
+}
+
+const STILL: Wake = () => 0;
+
+/** A book in the air, flapping open. */
+function drawFlyingBook(ctx: Ctx, at: { x: number; y: number; angle: number }, color: string, dark: boolean): void {
+  if (dark) drawGlow(ctx, at.x, at.y, 40, '#ffffff');
+  const flap = 0.35 + 0.3 * Math.sin(at.angle * 3);
+  ctx.save();
+  ctx.translate(at.x, at.y);
+  ctx.rotate(at.angle);
+  const r = BOOK_RADIUS;
+  ctx.lineJoin = 'round';
+  for (const side of [-1, 1]) {
+    const tip: Point = [side * r * 1.35, -r * flap - 4];
+    const cover: Point[] = [[0, -r + 5], [tip[0], tip[1] - r + 5], [tip[0], tip[1] + r + 3], [0, r + 3]];
+    ctx.strokeStyle = '#26324a';
+    ctx.lineWidth = 5;
+    outline(ctx, cover);
+    ctx.fillStyle = color;
+    polygon(ctx, cover);
+    ctx.fillStyle = '#fff8e6';
+    polygon(ctx, [[0, -r + 2], [tip[0] * 0.86, tip[1] - r + 4], [tip[0] * 0.86, tip[1] + r - 3], [0, r - 3]]);
+  }
+  ctx.restore();
+}
+
+/** Someone who should have used a taller ladder. */
+function drawDominoes(ctx: Ctx, o: Domino, p: Palette, dark: boolean, plane: Plane, worldTime: number): void {
+  const poses = dominoPoses(o);
+  const falling = o.t - DOMINO_WOBBLE;
+  // Those behind lean on the ones in front, so they go on top.
+  for (let i = poses.length - 1; i >= 0; i--) {
+    const { x, angle } = poses[i]!;
+    const rattle = i === 0 && o.t > 0 && falling < 0 ? Math.sin(o.t * 45) * 0.012 : 0;
+    ctx.save();
+    ctx.translate(x, FLOOR);
+    ctx.rotate(angle + rattle);
+    drawBookcase(ctx, { x: -CASE_WIDTH, y: -o.height, w: CASE_WIDTH, h: o.height }, p, STILL);
+    ctx.restore();
+  }
+  // Dust, as the last one lands.
+  const last = poses.at(-1)!;
+  const dust = falling - (o.count - 1) * 0.41 - 0.75;
+  if (dust > 0 && dust < 0.7) {
+    ctx.save();
+    ctx.fillStyle = p.decor2;
+    ctx.globalAlpha = 0.9 * (1 - dust / 0.7);
+    for (let i = 0; i < 9; i++) {
+      circle(ctx, last.x + 30 + i * (o.height / 8), FLOOR - 8 - dust * (50 + scatter(i) * 70), 9 + dust * 30 * (0.5 + scatter(i + 9)));
+    }
+    ctx.restore();
+  }
+  const colors = [p.accent, p.bright, p.accent];
+  for (const b of flungBooks(o)) drawFlyingBook(ctx, b, colors[b.look % 3]!, dark);
+
+  // The stepladder, and whoever is on it.
+  const step = FLOOR - 167 - o.y;
+  const top = FLOOR - step;
+  ctx.save();
+  ctx.lineCap = 'round';
+  // Teeters more and more, lunges for the shelf, then slowly gets their balance back.
+  let sway = Math.sin(worldTime * 1.8) * 0.015;
+  if (o.t >= 0 && falling < 0) sway = Math.sin(o.t * 21) * 0.13 * (o.t / DOMINO_WOBBLE);
+  else if (falling >= 0) sway = Math.sin(falling * 11 + 0.6) * 0.17 * Math.exp(-falling * 1.3);
+  ctx.translate(o.x, FLOOR);
+  ctx.rotate(sway * 0.35);
+  ctx.translate(-o.x, -FLOOR);
+  ctx.strokeStyle = p.solid;
+  ctx.lineWidth = 9;
+  for (const side of [-1, 1]) line(ctx, [[o.x + side * 30, top + 6], [o.x + side * 44, FLOOR - 5]]);
+  for (let y = top + 34; y < FLOOR - 14; y += 30) {
+    const half = 30 + (14 * (y - top)) / step;
+    line(ctx, [[o.x - half, y], [o.x + half, y]]);
+  }
+  ctx.fillStyle = p.solid;
+  box(ctx, o.x - 39, top, 78, 11, 5);
+  ctx.fill();
+  ctx.translate(o.x, top);
+  ctx.rotate(sway);
+  ctx.translate(-o.x, -top);
+  const startledAt = worldTime - o.startledAt < GASP_SECONDS ? o.startledAt : -1;
+  ctx.save();
+  ctx.translate(0, -step);
+  drawPersonBody(ctx, figure({ x: o.x, y: o.y + step, look: o.look, startledAt }), dark, plane, worldTime);
+  ctx.restore();
+  const { shirt, skin } = features(o.look);
+  const sleeve = dark ? blend(shirt, '#0a0d22', 0.84) : shirt;
+  const hand = dark ? blend(skin, '#0a0d22', 0.55) : skin;
+  const flail = o.t < 0 ? 0 : falling < 0 ? o.t / DOMINO_WOBBLE : Math.max(0, 1 - Math.max(0, falling - 0.9) / 0.6);
+  const wave = Math.sin(worldTime * 19) * 20 * flail;
+  // One arm stretches for the top shelf until there's no longer a shelf there.
+  const letGo = falling < 0 ? 0 : Math.min(1, falling / 0.2);
+  const reach: Point = [o.x + 86 - letGo * 14, FLOOR - o.height + 34 - letGo * 50 + wave * letGo];
+  const settled = falling < 0 ? 0 : 1 - flail;
+  const near = (from: number, to: number) => from + (to - from) * settled;
+  drawArm(ctx, [o.x + 27, o.y - 47], [near(reach[0], o.x + 31), near(reach[1], o.y - 74)], -8, 0.8 * (1 - settled), p.solid, sleeve, hand);
+  drawArm(
+    ctx, [o.x - 27, o.y - 47],
+    [near(o.x - 42 - flail * 34, o.x - 31), near(o.y + 40 - flail * 105 - wave, o.y - 74)],
+    -12, flail * (1 - settled), p.solid, sleeve, hand,
+  );
+  ctx.restore();
+}
+
+/** Continents, as [longitude, latitude, width, height] in turns and fractions of the radius. */
+const CONTINENTS = [
+  [0.02, -0.42, 0.95, 0.62], [0.09, 0.02, 0.5, 0.4], [0.15, 0.46, 0.55, 0.62], [0.36, -0.5, 0.6, 0.4], [0.47, -0.3, 1.05, 0.66],
+  [0.45, 0.28, 0.62, 0.72], [0.62, -0.42, 0.9, 0.5], [0.74, 0.44, 0.66, 0.42], [0.86, -0.12, 0.3, 0.24],
+] as const;
+
+/** Spins as the plane goes by. Its angle depends only on where the plane is. */
+function drawGlobe(ctx: Ctx, s: Solid, p: Palette, dark: boolean, planeX: number): void {
+  const r = s.w / 2;
+  const [x, y] = [s.x + r, s.y + r];
+  const past = planeX - x + 280;
+  const turn = past < 0 ? 0 : 3.5 * (1 - Math.exp(-((past / 420) ** 2)));
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = ctx.fillStyle = p.solid;
+  box(ctx, x - 34, y + r + 6, 68, 12, 6);
+  ctx.fill();
+  // The arm that holds it, from pole to pole.
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.arc(x, y, r + 7, -1.15, 1.99);
+  ctx.stroke();
+  ctx.translate(x, y);
+  ctx.rotate(0.41);
+  circle(ctx, 0, 0, r);
+  ctx.beginPath();
+  ctx.arc(0, 0, r - 4, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = dark ? '#1c2f5c' : '#5bb8f0';
+  ctx.fillRect(-r, -r, r * 2, r * 2);
+  ctx.fillStyle = dark ? '#1d4a3c' : '#6cc56b';
+  for (const [lon, lat, w, h] of CONTINENTS) {
+    const a = ((((lon + turn) % 1) + 1) % 1) * Math.PI * 2;
+    // Only the near side shows, narrowing towards the edges.
+    if (Math.cos(a) < -0.25) continue;
+    const across = Math.sqrt(1 - lat * lat);
+    ctx.beginPath();
+    ctx.ellipse(Math.sin(a) * r * across, lat * r, Math.max(1, (w / 2) * r * (0.25 + 0.75 * Math.max(0, Math.cos(a)))), (h / 2) * r, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.globalAlpha = dark ? 0.05 : 0.22;
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.35, -r * 0.45, r * 0.3, r * 0.2, -0.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 function drawBug(ctx: Ctx, kind: BugKind, at: { x: number; y: number }, p: Palette, dark: boolean, time: number): void {
