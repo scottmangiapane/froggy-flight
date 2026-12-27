@@ -888,7 +888,8 @@ export function performerPose(a: Performer, time: number): { u: number; y: numbe
   }
   // Stays well above their head, so there's always a way between.
   if (a.kind === 'painter') return { u, y: mix(238, 176, u) };
-  if (a.kind === 'chinups') return { u, y: a.y + mix(152, 82, u) };
+  // High enough at the top for their chin to clear the bar.
+  if (a.kind === 'chinups') return { u, y: a.y + mix(140, 56, u) };
   return { u, y: a.y };
 }
 
@@ -1424,7 +1425,7 @@ function addChunk(w: World): void {
       // Down and under, so no vent straight before it when that can be helped.
       const x = vent(260, true) + 70;
       const count = !isNew && d > 0.35 && rng() < 0.6 ? 2 : 1;
-      const bar = CEILING + mix(34, 50, d);
+      const bar = CEILING + mix(52, 62, d);
       const look = Math.floor(rng() * LOOKS);
       for (let i = 0; i < count; i++) {
         const period = mix(3.2, 2.5, d);

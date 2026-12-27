@@ -1,3 +1,4 @@
+import { backdrop } from './backdrop.ts';
 import type { Display } from './display.ts';
 import { blend, paletteFor, type Palette } from './palettes.ts';
 import { introPose, LAUNCH_SECONDS, LAUNCH_SPEED, SHELF, TERRARIUM } from './intro.ts';
@@ -9,7 +10,7 @@ import { recoveryPose } from './recovery.ts';
 import { box, circle, type Ctx, drawGlow, line, outline, type Point, polygon } from './shapes.ts';
 import { softAir, softSpray } from './soft.ts';
 import { type Catch, MAX_STREAK, mouthOf, type Run } from './run.ts';
-import { flameHeight, roomAt, sizzle, STOVE_DRAFT, toasterHeat, toastPoses } from './world.ts';
+import { flameHeight, roomAt, sizzle, STOVE_DRAFT, toasterHeat, toastPoses, type World } from './world.ts';
 import { gustPower, gustWarning, lightning, stoveHeat } from './world.ts';
 import type { PullCord, Storm, Stove, Toaster } from './world.ts';
 import { birdPose, type BugKind, bugPose, CEILING, catPose, fanPower, FLOOR, VACUUM_DRAFT, VACUUM_HEIGHT } from './world.ts';
@@ -18,7 +19,7 @@ import { BALL_RADIUS, ballPose, CHILD, DRYER_REACH, dryerPose, LOOKS, PILLOW_RAD
 import { DISH_RADIUS, dishPose, SHOWER_HEAD } from './world.ts';
 import type { Dishwasher, Mirror, Mouse, Shower } from './world.ts';
 import { performerPose, BAG, bedTop, PLATE_RADIUS, TUCKED } from './world.ts';
-import type { Performer, Bed, Bird, Bug, Plant, Cat, Swing, Fan, Room, Solid, Theme, Vacuum, Vent } from './world.ts';
+import type { Performer, Bed, Bird, Bug, Plant, Cat, Swing, Fan, Room, Solid, Vacuum, Vent } from './world.ts';
 
 import { BOOK_RADIUS, CASE_WIDTH, catBookPose, cuckooPose, type Domino, DOMINO_WOBBLE, dominoEnd, dominoPoses, dominoSway, flungBooks } from './world.ts';
 
@@ -104,7 +105,7 @@ export function render(display: Display, scene: Scene): void {
     return Math.exp(-past / 210) * Math.sin(past / 27) * closeness;
   };
   for (const room of world.rooms) {
-    if (visible(room.x0, room.x1)) drawRoom(ctx, room, isDark(room), left, right, top, viewH, time);
+    if (visible(room.x0, room.x1)) drawRoom(ctx, world, room, isDark(room), left, right, top, viewH, time);
   }
   for (const s of world.storms) {
     if (visible(s.x, s.x + s.w)) drawWindow(ctx, s, paletteAt(s.x), world.time, time, darkAt(s.x), wake);
@@ -255,7 +256,7 @@ export function render(display: Display, scene: Scene): void {
   }
 }
 
-function drawRoom(ctx: Ctx, room: Room, dark: boolean, left: number, right: number, top: number, viewH: number, time: number): void {
+function drawRoom(ctx: Ctx, world: World, room: Room, dark: boolean, left: number, right: number, top: number, viewH: number, time: number): void {
   const p = paletteFor(room.palette, dark);
   const x0 = Math.max(room.x0, left - 20);
   const x1 = Math.min(room.x1, right + 20);
@@ -310,18 +311,11 @@ function drawRoom(ctx: Ctx, room: Room, dark: boolean, left: number, right: numb
     }
   }
 
-  // Background shapes scroll slightly slower than the room for depth.
-  const shift = left * 0.25;
-  const spacing = 430;
-  const first = Math.floor((left - shift) / spacing) - 1;
-  const last = Math.ceil((right - shift) / spacing) + 1;
-  for (let i = first; i <= last; i++) {
-    const kind = decorFor(room.theme, i);
-    // Whatever hangs on the wall was drawn for a taller one.
-    const drop = ON_FLOOR.includes(kind) ? 0 : 66;
+  for (const { kind, x, drop } of backdrop(world, room, x0, x1)) {
+    ctx.save();
     ctx.translate(0, drop);
-    drawDecor(ctx, i * spacing + shift, kind, p, dark, time);
-    ctx.translate(0, -drop);
+    drawDecor(ctx, x, kind, p, dark, time);
+    ctx.restore();
   }
 
   ctx.fillStyle = p.floor;
@@ -369,25 +363,6 @@ function drawMouse(ctx: Ctx, m: Mouse, p: Palette, now: number): void {
   circle(ctx, 14, -20 - up * 9 + nibble, 2.2);
   circle(ctx, 21, -17 - up * 9 + nibble, 2.4);
   ctx.restore();
-}
-
-/** Background shapes that stand on the floor. */
-const ON_FLOOR = [4, 16, 17, 20, 27, 30, 32];
-
-/** Each theme has its own background shapes. */
-function decorFor(theme: Theme, i: number): number {
-  const kinds = { living: [0, 1, 4, 3], bedroom: [6, 1, 0, 3], workshop: [5, 3, 7], kitchen: [11, 8, 0, 12, 3],
-    gym: [9, 3, 10],
-    bathroom: [13, 14, 1],
-    office: [15, 3, 0, 5],
-    library: [16, 17, 16, 0],
-    playroom: [18, 19, 20, 0],
-    music: [21, 22, 23, 1],
-    laundry: [24, 25, 13],
-    greenhouse: [26, 27, 28],
-    attic: [29, 30, 31, 29, 32],
-  }[theme];
-  return kinds[((i % kinds.length) + kinds.length) % kinds.length]!;
 }
 
 function drawDecor(ctx: Ctx, x: number, kind: number, p: Palette, dark: boolean, time: number): void {
@@ -1255,9 +1230,6 @@ function drawAthlete(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane: P
       drawArm(ctx, [a.x + side * 27, person.y - 47], hand, side * 16, 0, p.solid, shirt, skin);
     }
   } else if (a.kind === 'chinups') {
-    ctx.strokeStyle = p.solid;
-    ctx.lineWidth = 11;
-    line(ctx, [[a.x - 60, CEILING], [a.x - 60, a.y], [a.x + 60, a.y], [a.x + 60, CEILING]]);
     // Legs tucked back, with the soles showing.
     for (const side of [-1, 1]) {
       const kick = Math.sin(worldTime * 5 + side) * 3;
@@ -1293,6 +1265,10 @@ function drawAthlete(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane: P
     });
     if (startled) drawSurprise(ctx, -95, fright, dark);
     ctx.restore();
+    // The bar goes in front, so their chin comes up over it.
+    ctx.strokeStyle = p.solid;
+    ctx.lineWidth = 11;
+    line(ctx, [[a.x - 60, CEILING], [a.x - 60, a.y], [a.x + 60, a.y], [a.x + 60, CEILING]]);
     for (const side of [-1, 1]) {
       drawArm(ctx, [a.x + side * 27, y - 47], [a.x + side * 46, a.y], side * (6 + u * 26), 0, p.solid, shirt, skin);
     }
