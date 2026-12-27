@@ -21,6 +21,25 @@ type Wake = (x: number, y: number) => number;
 /** Always show at least this much of the world sideways, even in portrait. */
 const MIN_VIEW_WIDTH = 760;
 const PLANE_SCREEN_X = 0.26;
+/** How much closer the camera is on a phone, where everything would be tiny otherwise. */
+const PHONE_ZOOM = 1.25;
+
+/** Phones get the closer camera and big screens don't, going by the height in CSS pixels. */
+function zoomFor(height: number): number {
+  const u = Math.min(1, Math.max(0, (700 - height) / 200));
+  return 1 + (PHONE_ZOOM - 1) * u;
+}
+
+/**
+ * The top of the view. When the whole room doesn't fit, the camera drifts up and
+ * down with the plane, always slower than it, and gives up the floor and ceiling first.
+ */
+function cameraTop(viewH: number, planeY: number): number {
+  const hidden = WORLD_HEIGHT - viewH;
+  if (hidden <= 0) return hidden / 2;
+  const u = Math.min(1, Math.max(0, (planeY - 110) / 470));
+  return hidden * (0.15 + 0.62 * u);
+}
 const FONT = 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
 
 export interface Scene {
@@ -45,7 +64,7 @@ export function render(display: Display, scene: Scene): void {
   const { ctx, width, height } = display;
   const { run, time } = scene;
   const { world, plane } = run;
-  const scale = Math.min(height / WORLD_HEIGHT, width / MIN_VIEW_WIDTH);
+  const scale = Math.min((height / WORLD_HEIGHT) * zoomFor(height), width / MIN_VIEW_WIDTH);
   const viewW = width / scale;
   const viewH = height / scale;
   // On a narrow screen, starts far enough back to show the whole shelf.
@@ -53,7 +72,7 @@ export function render(display: Display, scene: Scene): void {
   const usual = plane.x - viewW * PLANE_SCREEN_X;
   const left = usual + Math.min(0, SHELF.x - 24 - usual) * start;
   const right = left + viewW;
-  const top = (WORLD_HEIGHT - viewH) / 2;
+  const top = cameraTop(viewH, plane.y);
   const visible = (x0: number, x1: number) => x1 > left - 80 && x0 < right + 80;
 
   let shake = 0;
