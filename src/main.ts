@@ -3,12 +3,14 @@ import { Game } from './game.ts';
 import { Input } from './input.ts';
 import { Loop } from './loop.ts';
 import { platform } from './platform.ts';
+import { Sound } from './sound.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Missing #game canvas');
 
 const best = Number(await platform.load('best')) || 0;
-const game = new Game(new Display(canvas), new Input(canvas), best);
+const sound = new Sound((await platform.load('sound')) !== 'off');
+const game = new Game(new Display(canvas), new Input(canvas), sound, best);
 
 window.addEventListener('blur', () => game.pause());
 platform.onBack(() => game.back());
@@ -24,9 +26,10 @@ platform.onActiveChange((active) => {
   } else {
     game.pause();
     loop.stop();
+    sound.sleep(true);
   }
 });
 loop.start();
 
 // Lets you inspect the running game from the browser console during development.
-if (import.meta.env.DEV) Object.assign(window, { game });
+if (import.meta.env.DEV) Object.assign(window, { game, sound });

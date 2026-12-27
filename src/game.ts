@@ -2,9 +2,11 @@ import type { Display } from './display.ts';
 import type { Input } from './input.ts';
 import { LANDED, LAUNCH_SECONDS } from './intro.ts';
 import { platform } from './platform.ts';
-import { onPauseButton, render } from './render.ts';
+import { onPauseButton, onSoundButton, render } from './render.ts';
 import { type Catch, createRun, score, stepRun, type Run } from './run.ts';
-import { extendWorld, FLOOR, stepWorld, type Theme, trimWorld } from './world.ts';
+import type { Sound } from './sound.ts';
+import type { SoundName } from './synth.ts';
+import { extendWorld, FLOOR, stepWorld, type BedKind, type Theme, trimWorld } from './world.ts';
 
 /** Physics runs in steps no longer than this, so it feels the same at any refresh rate. */
 const MAX_PHYSICS_STEP = 1 / 120;
@@ -30,17 +32,36 @@ export class Game {
   constructor(
     private readonly display: Display,
     private readonly input: Input,
+    private readonly sound: Sound,
     private best: number,
   ) {
     input.onTap = (x, y) => {
+      if (this.showsSound && onSoundButton(display, x, y)) {
+        this.toggleSound();
+        return true;
+      }
       if (!this.canPause || !onPauseButton(display, x, y)) return false;
       this.pause();
       return true;
     };
+    input.onSoundKey = () => this.toggleSound();
     input.onPauseKey = () => {
       if (this.paused) this.paused = false;
       else this.pause();
     };
+  }
+
+  /** The sound button is only there when nothing's happening. */
+  private get showsSound(): boolean {
+    return this.paused || this.state === 'waiting';
+  }
+
+  toggleSound(): void {
+    // Lets it be heard, even while paused.
+    this.sound.sleep(false);
+    if (this.paused) this.sound.hush();
+    this.sound.toggle();
+    void platform.save('sound', this.sound.enabled ? 'on' : 'off');
   }
 
   private get canPause(): boolean {
@@ -50,7 +71,9 @@ export class Game {
   /** Freezes everything until the next press, e.g. after switching apps. */
   pause(): void {
     this.input.release();
-    if (this.canPause) this.paused = true;
+    if (!this.canPause) return;
+    this.paused = true;
+    this.sound.sleep(true);
   }
 
   /** The back button pauses a flight. Otherwise it's left to close the app. */
@@ -66,6 +89,7 @@ export class Game {
       if (!this.input.consumePress()) return;
       this.paused = false;
     }
+    this.sound.sleep(false);
     this.time += dt;
     this.wipe = Math.max(0, this.wipe - dt / WIPE_SECONDS);
     this.popups = this.popups.filter((p) => this.time - p.t < 0.9);
@@ -74,15 +98,22 @@ export class Game {
     if (this.state === 'waiting' && pressed) {
       this.state = 'launching';
       this.launchTime = 0;
+      this.sound.play('lid');
+      this.sound.play('ribbit');
+      this.sound.play('leap', { volume: 0.7 });
     } else if (this.state === 'launching') {
       const landed = this.launchTime >= LANDED;
       this.launchTime += dt;
-      if (!landed && this.launchTime >= LANDED) platform.haptic();
+      if (!landed && this.launchTime >= LANDED) {
+        platform.haptic();
+        this.sound.play('paper');
+      }
       if (this.launchTime >= LAUNCH_SECONDS) this.state = 'flying';
     } else if (this.state === 'crashed') {
       this.crashTime += dt;
       this.fall(dt);
       stepWorld(this.run.world, this.run.plane, dt);
+      this.sound.update(this.run.world, this.run.plane, false);
       if (pressed && this.crashTime > RESTART_DELAY) this.restart();
     }
     if (this.state === 'flying') this.fly(dt);
@@ -98,6 +129,7 @@ export class Game {
       best: this.best,
       intro: this.state === 'waiting' ? 0 : this.state === 'launching' ? this.launchTime : null,
       paused: this.paused,
+      sound: this.sound.enabled,
       crashTime: this.state === 'crashed' ? this.crashTime : null,
       crashPose: this.crash,
       wipe: this.wipe,
@@ -105,7 +137,7 @@ export class Game {
   }
 
   private fly(dt: number): void {
-    const { run } = this;
+    const { run, sound } = this;
     const { lastCatch, lastScare, bounces, flips, pops } = run;
     const steps = Math.ceil(dt / MAX_PHYSICS_STEP);
     for (let i = 0; i < steps && !run.crashed; i++) stepRun(run, this.input.down, dt / steps);
@@ -121,8 +153,18 @@ export class Game {
     if (run.lastCatch && run.lastCatch !== lastCatch) {
       this.popups.push({ ...run.lastCatch, t: this.time });
       platform.haptic();
+      const step = Math.min(run.streak, 9) - 1;
+      sound.play('gulp', { step });
+      if (run.lastCatch.kind === 'dragonfly' || run.lastCatch.kind === 'butterfly') sound.play('treat', { step });
     }
+    if (run.bounces > bounces) {
+      const bed = world.beds.find((b) => b.hitAt === world.time) ?? world.beds.reduce((a, b) => (b.hitAt > a.hitAt ? b : a));
+      for (const name of BOUNCES[bed.kind]) sound.play(name);
+    }
+    if (run.flips > flips) sound.play('click');
+    if (run.pops === pops && run.lastScare !== lastScare) sound.play('nearMiss');
     if (run.bounces > bounces || run.flips > flips || run.pops > pops) platform.haptic();
+    sound.update(world, plane, true);
     if (run.crashed) this.end();
   }
 
@@ -134,10 +176,14 @@ export class Game {
     const [vx, vy] = this.run.caught ? [-190, -480] : [-70, -160];
     this.crash = { x: plane.x, y: plane.y, vx, vy, angle: -plane.angle };
     platform.haptic('heavy');
+    this.sound.play('crumple');
     const final = score(this.run);
     if (final > this.best) {
+      this.sound.play('fanfare', { delay: 0.55 });
       this.best = final;
       void platform.save('best', String(final));
+    } else {
+      this.sound.play('sadRibbit', { delay: 0.5 });
     }
   }
 
@@ -164,9 +210,24 @@ export class Game {
     this.trail = [];
     this.popups = [];
     this.wipe = 1;
+    this.sound.play('swoosh');
     this.state = 'flying';
   }
 }
+
+/** What each soft thing sounds like. */
+const BOUNCES: Record<BedKind, SoundName[]> = {
+  bed: ['puff', 'boing'],
+  sofa: ['puff'],
+  armchair: ['puff'],
+  beanbag: ['puff'],
+  pouf: ['boing'],
+  chair: ['boing', 'creak'],
+  ball: ['boing'],
+  toadstool: ['boing'],
+  drum: ['drum'],
+  tub: ['splash', 'quack'],
+};
 
 /** A random course that opens in a different kind of room from the last one. */
 function newRun(lastOpening?: Theme): Run {

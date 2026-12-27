@@ -1,0 +1,235 @@
+import {
+  axeAngle, beat, fishPose, type Gadget, ghostPose, jackPose, metronomeAngle, pancakePose, sheepPoses, spiderY, trainX, TRAIN,
+  trapPose, tubaPower,
+} from './gadgets.ts';
+import type { Plane } from './plane.ts';
+import type { HumName, SoundName } from './synth.ts';
+import {
+  ballPose, birdPose, catBookPose, catPose, cuckooPose, difficulty, dishPose, DOMINO_WOBBLE, dominoPoses, fanPower,
+  flameHeight, gustPower, lightning, performerPose, personPose, pillowPose, sizzle, swingPose, toastPoses, vacuumX, windAt,
+  type World,
+} from './world.ts';
+
+export interface Cue {
+  name: SoundName;
+  /** Where it's coming from. */
+  x: number;
+  volume: number;
+  /** Chooses the note of anything musical. */
+  step: number;
+}
+
+export type Hums = Partial<Record<HumName, { x: number; volume: number }>>;
+
+/** How far away things can be heard: further ahead, where they can be seen coming. */
+const AHEAD = 950;
+const BEHIND = 420;
+
+/** From 1 beside the plane to 0 out of earshot. */
+export function loudness(dx: number): number {
+  const u = Math.max(0, 1 - Math.abs(dx) / (dx > 0 ? AHEAD : BEHIND));
+  return Math.min(1, u * 1.5);
+}
+
+/**
+ * Works out what's making a noise by watching for changes, so nothing in the
+ * simulation has to know about sound.
+ */
+export class Listener {
+  private was = new WeakMap<object, Map<string, number | boolean>>();
+  private cues: Cue[] = [];
+
+  /** Call once a frame. Returns whatever just started. */
+  hear(world: World, plane: Plane): Cue[] {
+    this.cues = [];
+    const now = world.time;
+    const near = <T extends { x: number }>(things: T[], width = 0) =>
+      things.filter((o) => o.x - plane.x < AHEAD && plane.x - o.x - width < BEHIND);
+
+    for (const c of near(world.cats)) this.on(c, 'leap', catPose(c, now).phase === 'leap', 'meow', c.x);
+    for (const b of near(world.birds)) this.on(b, 'off', birdPose(b, now).phase !== 'perch', 'chirp', b.x);
+    for (const m of near(world.mice)) this.on(m, 'ran', m.ranAt >= 0, 'squeak', m.x, 0.7);
+    for (const p of near(world.people)) {
+      this.on(p, 'grab', personPose(p).phase === 'grab', 'flick', p.x);
+      this.on(p, 'gasp', p.startledAt >= 0, 'gasp', p.x);
+      this.on(p, 'phone', !p.grabs && p.startledAt >= 0 && now - p.startledAt > 0.6, 'clatter', p.x);
+    }
+    for (const p of near(world.dishwashers)) {
+      const { phase } = dishPose(p);
+      this.on(p, 'air', phase === 'air', 'gasp', p.x);
+      this.on(p, 'smash', phase === 'smashed', 'smash', p.x - 90);
+    }
+    for (const t of near(world.toasters)) {
+      this.on(t, 'up', toastPoses(t, now).length > 0, t.kind === 'toast' ? 'toast' : t.kind === 'sock' ? 'pop' : 'flick', t.x, 0.8);
+    }
+    for (const s of near(world.stoves)) {
+      this.on(s, 'fire', flameHeight(s, now) > 0, 'whoosh', s.x);
+      this.on(s, 'sizzle', sizzle(s, now) > 0, 'sizzle', s.x);
+    }
+    for (const s of near(world.storms, 400)) this.on(s, 'flash', lightning(s, now) > 0, 'thunder', s.x + s.w / 2, 0.8);
+    for (const s of near(world.swings)) this.each(s, 'way', Math.sign(swingPose(s, now).angle), 'creak', s.x, 0.4);
+    for (const o of near(world.dominoes, 900)) {
+      this.on(o, 'gasp', o.t > 0, 'gasp', o.x);
+      this.on(o, 'go', o.t > DOMINO_WOBBLE, 'creak', o.x + 100);
+      dominoPoses(o).forEach((pose, i) => this.on(o, `case${i}`, pose.angle > 0.4, 'thud', pose.x));
+    }
+    for (const s of near(world.solids)) {
+      if (s.kind === 'clock') this.each(s, 'second', Math.floor(now * 2), Math.floor(now * 2) % 2 ? 'tick' : 'tock', s.x, 0.6);
+      else if (s.kind === 'piano') this.each(s, 'key', Math.floor(now * 4.2), 'piano', s.x + s.w / 2, 0.9);
+      // In time with its cones.
+      else if (s.kind === 'speaker') this.each(s, 'beat', Math.floor((now * 9) / (Math.PI * 2) + 0.8), 'thump', s.x, 0.6);
+    }
+    this.performers(near(world.performers), now);
+    for (const g of near(world.gadgets, 300)) this.gadget(g, now);
+    return this.cues;
+  }
+
+  private performers(performers: World['performers'], now: number): void {
+    for (const a of performers) {
+      const turn = Math.floor(now / a.period + a.phase);
+      if (a.kind !== 'bookcat' && a.kind !== 'cuckoo') {
+        this.on(a, 'gasp', a.startledAt >= 0 && now - a.startledAt < 1, 'gasp', a.x);
+      }
+      if (a.kind === 'jumper') this.each(a, 'hop', turn, 'puff', a.x, 0.55);
+      else if (a.kind === 'bench') this.on(a, 'top', performerPose(a, now).u > 0.98, 'clink', a.x, 0.7);
+      else if (a.kind === 'pillows') {
+        const { f, from } = pillowPose(a, now);
+        this.on(a, 'throw', f > 0, 'flick', a.x + from * 120, 0.7);
+        this.each(a, 'catch', from, 'puff', a.x + from * 120, 0.5);
+      } else if (a.kind === 'tosser') this.on(a, 'throw', ballPose(a, now).f > 0, 'flick', a.x, 0.7);
+      else if (a.kind === 'cuckoo') this.on(a, 'out', cuckooPose(a, now).out > 0.3, 'cuckoo', a.x);
+      else if (a.kind === 'bookcat') this.on(a, 'down', catBookPose(a, now).f > 0.94, 'thud', a.x - 90, 0.8);
+    }
+  }
+
+  private gadget(g: Gadget, now: number): void {
+    const b = beat(g, now);
+    const on = (key: string, is: boolean, name: SoundName, volume = 1, x = g.x) => this.on(g, key, is, name, x, volume);
+    const each = (key: string, value: number, name: SoundName, volume = 1) => this.each(g, key, value, name, g.x, volume);
+    switch (g.kind) {
+      case 'train': {
+        const front = trainX(g, now);
+        const out = front < g.x + TRAIN.half && front + TRAIN.length > g.x - TRAIN.half;
+        on('out', out, 'whistle', 0.8, g.x + TRAIN.half);
+        if (out) this.each(g, 'chug', Math.floor(now * 7), 'chug', front, 0.8);
+        break;
+      }
+      case 'jackbox':
+        on('wind', g.t >= 0, 'windup');
+        on('out', jackPose(g).out > 0, 'spring');
+        break;
+      case 'balloon':
+      case 'bubble':
+        on('pop', g.poppedAt >= 0, g.kind === 'balloon' ? 'pop' : 'bubble');
+        break;
+      case 'mobile':
+        each('turn', Math.floor(now * 2.2), 'musicBox', 0.8);
+        break;
+      case 'tuba':
+        this.on(g, 'puff', tubaPower(g, now) > 0, 'tuba', g.x, 0.9, Math.floor(now / g.period + g.phase));
+        break;
+      case 'trombone':
+        on('up', b < 0.5, 'tromboneUp', 0.9);
+        on('down', b >= 0.5, 'tromboneDown', 0.9);
+        break;
+      case 'metronome':
+        each('tick', Math.sign(metronomeAngle(g, now)), metronomeAngle(g, now) > 0 ? 'tick' : 'tock', 1.6);
+        break;
+      case 'flytrap': {
+        const { ready, shut } = trapPose(g, now);
+        on('ready', ready > 0, 'creak');
+        on('shut', shut > 0.5, 'chomp');
+        break;
+      }
+      case 'ghost':
+        on('there', ghostPose(g, now).there > 0.75, 'boo', 0.8);
+        break;
+      case 'bat':
+        on('wake', g.t >= 0, 'squeak');
+        on('fly', g.t > 0.42, 'flutter');
+        break;
+      case 'spider': {
+        const y = spiderY(g, now) - g.y;
+        on('down', b < 0.35 && y > 4, 'slideDown');
+        on('up', b > 0.55 && y < g.size - 4 && y > 0, 'slideUp');
+        break;
+      }
+      case 'knight':
+        on('raise', g.t >= 0, 'creak', 1.3);
+        on('fall', axeAngle(g) < -1.5, 'clang');
+        break;
+      case 'fish': {
+        const { f } = fishPose(g, now);
+        on('leap', f > 0 && f < 1, 'plip');
+        on('home', f === 0, 'plop');
+        break;
+      }
+      case 'chef': {
+        const { f } = pancakePose(g, now);
+        on('flip', f > 0, 'flick');
+        on('land', f === 0, 'sizzle');
+        break;
+      }
+      case 'skipper':
+        // As the rope passes under their feet.
+        each('turn', Math.floor(now / g.period + g.phase + 0.5), 'slap');
+        break;
+      case 'sheep':
+        sheepPoses(g, now).forEach((s, i) => on(`sheep${i}`, s.there > 0 && s.x < g.x + 170, 'baa', 0.8));
+        break;
+      default:
+    }
+  }
+
+  /** Makes the sound when something becomes true. */
+  private on(thing: object, key: string, is: boolean, name: SoundName, x: number, volume = 1, step = 0): void {
+    if (this.changed(thing, key, is) && is) this.cues.push({ name, x, volume, step });
+  }
+
+  /** Makes the sound whenever a number changes. */
+  private each(thing: object, key: string, value: number, name: SoundName, x: number, volume = 1): void {
+    if (this.changed(thing, key, value)) this.cues.push({ name, x, volume, step: Math.abs(value) });
+  }
+
+  /** The first look at something never counts as a change. */
+  private changed(thing: object, key: string, value: number | boolean): boolean {
+    let seen = this.was.get(thing);
+    if (!seen) this.was.set(thing, (seen = new Map()));
+    const before = seen.get(key);
+    seen.set(key, value);
+    return before !== undefined && before !== value;
+  }
+}
+
+/** Steady sounds, and how loud each is. The loudest of each kind wins. */
+export function humsAround(world: World, plane: Plane, flying: boolean): Hums {
+  const hums: Hums = {};
+  const now = world.time;
+  const add = (name: HumName, x: number, volume = 1) => {
+    const heard = volume * loudness(x - plane.x);
+    if (heard > (hums[name]?.volume ?? 0)) hums[name] = { x, volume: heard };
+  };
+  if (flying) {
+    const wind = windAt(world, plane.x, plane.y);
+    const stream = Math.min(1, Math.abs(wind.up) / 500);
+    hums.air = { x: plane.x, volume: 0.35 + 0.65 * stream + 0.1 * difficulty(plane.x) };
+  }
+  for (const v of world.vacuums) add('vacuum', vacuumX(v, now));
+  for (const f of world.fans) if (f.push !== 0 || f.up < 0) add('fan', f.x + f.w / 2, fanPower(f, now));
+  for (const s of world.showers) add('water', s.x + s.w / 2);
+  for (const s of world.storms) {
+    add('rain', s.x + s.w / 2);
+    add('gust', s.x + s.w / 2, gustPower(s, now));
+  }
+  for (const a of world.performers) {
+    if (a.kind === 'dryer') add('dryer', a.x);
+    else if (a.kind === 'runner') add('treadmill', a.x);
+  }
+  for (const g of world.gadgets) {
+    if (g.kind === 'beehive') add('bees', g.x);
+    else if (g.kind === 'washer') add('washer', g.x);
+    else if (g.kind === 'sprinkler') add('water', g.x, 0.7);
+    else if (g.kind === 'drone') add('drone', g.x);
+  }
+  return hums;
+}

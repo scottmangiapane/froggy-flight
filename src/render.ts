@@ -42,6 +42,8 @@ export interface Scene {
   /** Seconds into the frog's escape: 0 until the first press, and null once flying. */
   intro: number | null;
   paused: boolean;
+  /** Whether sound is on. */
+  sound: boolean;
   /** Seconds since the crash, or null while flying. */
   crashTime: number | null;
   crashPose: { x: number; y: number; angle: number };
@@ -243,6 +245,7 @@ export function render(display: Display, scene: Scene): void {
   }
   if (scene.paused) drawPaused(display);
   else if (scene.crashTime === null && scene.intro === null) drawPauseButton(display, palette);
+  if (scene.paused || scene.intro === 0) drawSoundButton(display, palette, scene.sound);
 }
 
 function drawRoom(ctx: Ctx, room: Room, dark: boolean, left: number, right: number, top: number, viewH: number, time: number): void {
@@ -3562,6 +3565,39 @@ export function onPauseButton(display: Display, x: number, y: number): boolean {
   const button = pauseButton(display);
   // Easier to hit than it looks.
   return Math.hypot(x - button.x, y - button.y) < button.r + 17;
+}
+
+const soundButton = ({ safe, width }: Display) => ({ x: width - safe.right - 38, y: safe.top + 38, r: 21 });
+
+export function onSoundButton(display: Display, x: number, y: number): boolean {
+  const button = soundButton(display);
+  return Math.hypot(x - button.x, y - button.y) < button.r + 17;
+}
+
+/** A loudspeaker, with waves coming out of it or a line through it. */
+function drawSoundButton(display: Display, p: Palette, on: boolean): void {
+  const { ctx } = display;
+  const { x, y, r } = soundButton(display);
+  ctx.save();
+  ctx.globalAlpha = 0.55;
+  ctx.fillStyle = p.solid;
+  circle(ctx, x, y, r);
+  ctx.globalAlpha = 0.95;
+  ctx.fillStyle = ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = ctx.lineJoin = 'round';
+  polygon(ctx, [[x - 11, y - 3.5], [x - 6.5, y - 3.5], [x - 1, y - 8.5], [x - 1, y + 8.5], [x - 6.5, y + 3.5], [x - 11, y + 3.5]]);
+  if (on) {
+    for (const reach of [5, 9.5]) {
+      ctx.beginPath();
+      ctx.arc(x + 0.5, y, reach, -0.8, 0.8);
+      ctx.stroke();
+    }
+  } else {
+    line(ctx, [[x + 4, y - 4], [x + 11, y + 4]]);
+    line(ctx, [[x + 11, y - 4], [x + 4, y + 4]]);
+  }
+  ctx.restore();
 }
 
 function drawPauseButton(display: Display, p: Palette): void {

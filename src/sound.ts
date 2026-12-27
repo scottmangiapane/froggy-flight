@@ -1,0 +1,153 @@
+import { type Hums, Listener, loudness, humsAround } from './listen.ts';
+import type { Plane } from './plane.ts';
+import { HUMS, type Hum, type HumName, noiseBuffer, SOUNDS, type SoundName, Voice } from './synth.ts';
+import type { World } from './world.ts';
+
+const VOLUME = 1.3;
+/** The house is quieter than the frog. */
+const HOUSE = 0.75;
+/** More than this at once is only noise, so the extras are dropped. */
+const MOST_VOICES = 18;
+
+interface Playing {
+  gain: GainNode;
+  pan: StereoPannerNode;
+}
+
+/** Plays everything. Silent until the first touch or key, as browsers insist. */
+export class Sound {
+  private ctx: BaseAudioContext | null = null;
+  private master: GainNode | null = null;
+  private hums = new Map<HumName, Playing>();
+  private ends: number[] = [];
+  private listener = new Listener();
+  private asleep = false;
+
+  constructor(private on: boolean) {
+    for (const event of ['pointerdown', 'pointerup', 'keydown'] as const) {
+      window.addEventListener(event, () => this.wake(), { capture: true });
+    }
+  }
+
+  get enabled(): boolean {
+    return this.on;
+  }
+
+  toggle(): void {
+    this.on = !this.on;
+    if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.on ? VOLUME : 0, this.ctx.currentTime, 0.02);
+    if (this.on) this.play('ribbit');
+  }
+
+  /** Stops everything at once, for a pause or when the app is in the background. */
+  sleep(asleep: boolean): void {
+    if (asleep === this.asleep) return;
+    this.asleep = asleep;
+    if (!(this.ctx instanceof AudioContext)) return;
+    if (asleep) void this.ctx.suspend();
+    else void this.ctx.resume();
+  }
+
+  private wake(): void {
+    if (!this.ctx) this.connect(new AudioContext({ latencyHint: 'interactive' }));
+    if (this.ctx instanceof AudioContext && this.ctx.state !== 'running' && !this.asleep) void this.ctx.resume();
+  }
+
+  /** Also lets a recording be made without any speakers. */
+  connect(ctx: BaseAudioContext): void {
+    this.ctx = ctx;
+    this.master = ctx.createGain();
+    this.master.gain.value = this.on ? VOLUME : 0;
+    // Evens out pile-ups, so a busy room never distorts.
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -14;
+    limiter.ratio.value = 8;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.16;
+    this.master.connect(limiter).connect(ctx.destination);
+  }
+
+  /** dx is how far it is ahead of the plane, for things around the house. */
+  play(name: SoundName, { step = 0, volume = 1, dx = 0, pitch = 1, delay = 0, at = this.ctx?.currentTime ?? 0 } = {}): void {
+    if (!this.ctx || !this.master || !this.on) return;
+    this.ends = this.ends.filter((end) => end > at);
+    if (volume < 0.02 || this.ends.length >= MOST_VOICES) return;
+    const gain = this.ctx.createGain();
+    gain.gain.value = volume;
+    const pan = this.ctx.createStereoPanner();
+    pan.pan.value = panOf(dx);
+    gain.connect(pan).connect(this.master);
+    const voice = new Voice(this.ctx, gain, at + delay, pitch);
+    SOUNDS[name](voice, step);
+    this.ends.push(voice.end);
+    // Unplugs it afterwards, or silent wiring would build up.
+    if (this.ctx instanceof AudioContext) window.setTimeout(() => pan.disconnect(), (voice.end - at + 0.3) * 1000);
+  }
+
+  /** Call every frame with whatever is around the plane. */
+  update(world: World, plane: Plane, flying: boolean, at = this.ctx?.currentTime ?? 0): void {
+    // Keeps listening while muted, so nothing goes off late when it's turned back on.
+    const cues = this.listener.hear(world, plane);
+    if (!this.ctx || !this.on) return;
+    for (const { name, x, volume, step } of cues) {
+      const dx = x - plane.x;
+      this.play(name, { step, dx, volume: volume * loudness(dx) * HOUSE, at });
+    }
+    this.hum(humsAround(world, plane, flying), plane, at);
+  }
+
+  /** Fades out anything steady, e.g. on the title screen. */
+  hush(): void {
+    if (this.ctx) this.hum({}, null, this.ctx.currentTime);
+  }
+
+  private hum(wanted: Hums, plane: Plane | null, at: number): void {
+    for (const name of Object.keys(HUMS) as HumName[]) {
+      const want = wanted[name];
+      let playing = this.hums.get(name);
+      if (!playing) {
+        if (!want) continue;
+        playing = this.startHum(HUMS[name], at);
+        this.hums.set(name, playing);
+      }
+      const { volume } = HUMS[name];
+      playing.gain.gain.setTargetAtTime(want ? want.volume * volume : 0, at, 0.09);
+      if (want && plane) playing.pan.pan.setTargetAtTime(panOf(want.x - plane.x), at, 0.09);
+    }
+  }
+
+  private startHum({ tone, filter: [type, frequency, q], tremble }: Hum, at: number): Playing {
+    const ctx = this.ctx!;
+    let source: OscillatorNode | AudioBufferSourceNode;
+    if (tone) {
+      source = ctx.createOscillator();
+      [source.type, source.frequency.value] = tone;
+    } else {
+      source = ctx.createBufferSource();
+      source.buffer = noiseBuffer(ctx);
+      source.loop = true;
+    }
+    const filter = ctx.createBiquadFilter();
+    filter.type = type;
+    filter.frequency.value = frequency;
+    filter.Q.value = q;
+    const shake = ctx.createGain();
+    if (tremble) {
+      const lfo = ctx.createOscillator();
+      const depth = ctx.createGain();
+      lfo.frequency.value = tremble;
+      depth.gain.value = 0.3;
+      shake.gain.value = 0.7;
+      lfo.connect(depth).connect(shake.gain);
+      lfo.start(at);
+    }
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    const pan = ctx.createStereoPanner();
+    source.connect(filter).connect(shake).connect(gain).connect(pan).connect(this.master!);
+    source.start(at);
+    return { gain, pan };
+  }
+}
+
+const panOf = (dx: number) => Math.max(-0.7, Math.min(0.7, dx / 900));

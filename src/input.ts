@@ -9,6 +9,7 @@ export class Input {
   /** Offered each touch or click first; returns whether it took it, e.g. for a button. */
   onTap: (x: number, y: number) => boolean = () => false;
   onPauseKey: () => void = () => {};
+  onSoundKey: () => void = () => {};
 
   constructor(canvas: HTMLCanvasElement) {
     canvas.addEventListener('pointerdown', (e) => {
@@ -24,6 +25,7 @@ export class Input {
 
     window.addEventListener('keydown', (e) => {
       if (PAUSE_KEYS.has(e.code) && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) this.onPauseKey();
+      if (e.code === 'KeyM' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) this.onSoundKey();
       if (!KEYS.has(e.code) || e.metaKey || e.ctrlKey || e.altKey) return;
       e.preventDefault();
       if (e.repeat) return;
