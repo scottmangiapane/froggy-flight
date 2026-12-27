@@ -3,7 +3,7 @@ import type { Input } from './input.ts';
 import { LANDED, LAUNCH_SECONDS } from './intro.ts';
 import { platform } from './platform.ts';
 import { HOP_OUT, HOP_REACH } from './recovery.ts';
-import { onPauseButton, onSoundButton, render } from './render.ts';
+import { onMusicButton, onPauseButton, onSoundButton, render } from './render.ts';
 import { type Catch, createRun, hitsAt, score, stepRun, type Run } from './run.ts';
 import type { Sound } from './sound.ts';
 import type { SoundName } from './synth.ts';
@@ -44,18 +44,23 @@ export class Game {
         this.toggleSound();
         return true;
       }
+      if (this.showsSound && onMusicButton(display, x, y)) {
+        this.toggleMusic();
+        return true;
+      }
       if (!this.canPause || !onPauseButton(display, x, y)) return false;
       this.pause();
       return true;
     };
     input.onSoundKey = () => this.toggleSound();
+    input.onMusicKey = () => this.toggleMusic();
     input.onPauseKey = () => {
       if (this.paused) this.paused = false;
       else this.pause();
     };
   }
 
-  /** The sound button is only there when nothing's happening. */
+  /** The sound and music buttons are only there when nothing's happening. */
   private get showsSound(): boolean {
     return this.paused || this.state === 'waiting';
   }
@@ -66,6 +71,13 @@ export class Game {
     if (this.paused) this.sound.hush();
     this.sound.toggle();
     void platform.save('sound', this.sound.enabled ? 'on' : 'off');
+  }
+
+  toggleMusic(): void {
+    this.sound.sleep(false);
+    if (this.paused) this.sound.hush();
+    this.sound.toggleMusic();
+    void platform.save('music', this.sound.musicEnabled ? 'on' : 'off');
   }
 
   private get canPause(): boolean {
@@ -121,6 +133,7 @@ export class Game {
       if (pressed && this.crashTime > RESTART_DELAY) this.restart();
     }
     if (this.state === 'flying') this.fly(dt);
+    if (this.state === 'launching' || this.state === 'flying') this.sound.playMusic(this.run.world, this.run.plane);
   }
 
   render(): void {
@@ -134,6 +147,7 @@ export class Game {
       intro: this.state === 'waiting' ? 0 : this.state === 'launching' ? this.launchTime : null,
       paused: this.paused,
       sound: this.sound.enabled,
+      music: this.sound.musicEnabled,
       crashTime: this.state === 'crashed' ? this.crashTime : null,
       crashPose: this.crash,
       wipe: this.wipe,

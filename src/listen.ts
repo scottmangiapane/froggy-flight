@@ -204,6 +204,18 @@ export class Listener {
   }
 }
 
+/** How close the nearest thing playing its own music is, from 0 to 1. */
+export function bandNear(world: World, plane: Plane): number {
+  let nearest = 0;
+  for (const s of world.solids) {
+    if (s.kind === 'piano' || s.kind === 'speaker') nearest = Math.max(nearest, loudness(s.x + s.w / 2 - plane.x));
+  }
+  for (const g of world.gadgets) {
+    if (g.kind === 'tuba' || g.kind === 'trombone' || g.kind === 'mobile') nearest = Math.max(nearest, loudness(g.x - plane.x));
+  }
+  return nearest;
+}
+
 /** Steady sounds, and how loud each is. The loudest of each kind wins. */
 export function humsAround(world: World, plane: Plane, flying: boolean): Hums {
   const hums: Hums = {};

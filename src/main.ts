@@ -9,7 +9,7 @@ const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Missing #game canvas');
 
 const best = Number(await platform.load('best')) || 0;
-const sound = new Sound((await platform.load('sound')) !== 'off');
+const sound = new Sound((await platform.load('sound')) !== 'off', (await platform.load('music')) !== 'off');
 const game = new Game(new Display(canvas), new Input(canvas), sound, best);
 
 window.addEventListener('blur', () => game.pause());

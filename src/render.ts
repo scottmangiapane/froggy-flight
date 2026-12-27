@@ -44,8 +44,9 @@ export interface Scene {
   /** Seconds into the frog's escape: 0 until the first press, and null once flying. */
   intro: number | null;
   paused: boolean;
-  /** Whether sound is on. */
+  /** Whether each is switched on. */
   sound: boolean;
+  music: boolean;
   /** Seconds since the crash, or null while flying. */
   crashTime: number | null;
   crashPose: CrashPose;
@@ -247,7 +248,11 @@ export function render(display: Display, scene: Scene): void {
   }
   if (scene.paused) drawPaused(display);
   else if (scene.crashTime === null && scene.intro === null) drawPauseButton(display, palette);
-  if (scene.paused || scene.intro === 0) drawSoundButton(display, palette, scene.sound);
+  if (scene.paused || scene.intro === 0) {
+    drawSoundButton(display, palette, scene.sound);
+    // It makes no difference while everything is muted.
+    drawMusicButton(display, palette, scene.music, scene.sound);
+  }
 }
 
 function drawRoom(ctx: Ctx, room: Room, dark: boolean, left: number, right: number, top: number, viewH: number, time: number): void {
@@ -3595,6 +3600,45 @@ function drawSoundButton(display: Display, p: Palette, on: boolean): void {
   } else {
     line(ctx, [[x + 4, y - 4], [x + 11, y + 4]]);
     line(ctx, [[x + 11, y - 4], [x + 4, y + 4]]);
+  }
+  ctx.restore();
+}
+
+const musicButton = (display: Display) => {
+  const { x, y, r } = soundButton(display);
+  return { x: x - 56, y, r };
+};
+
+export function onMusicButton(display: Display, x: number, y: number): boolean {
+  const button = musicButton(display);
+  return Math.hypot(x - button.x, y - button.y) < button.r + 7;
+}
+
+/** A pair of notes, crossed out when the music is off. */
+function drawMusicButton(display: Display, p: Palette, on: boolean, audible: boolean): void {
+  const { ctx } = display;
+  const { x, y, r } = musicButton(display);
+  ctx.save();
+  ctx.globalAlpha = audible ? 0.55 : 0.25;
+  ctx.fillStyle = p.solid;
+  circle(ctx, x, y, r);
+  ctx.globalAlpha = audible ? 0.95 : 0.5;
+  ctx.fillStyle = ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = ctx.lineJoin = 'round';
+  for (const [nx, ny] of [[-6, 7], [6, 4.5]] as const) {
+    ctx.beginPath();
+    ctx.ellipse(x + nx, y + ny, 4, 3.1, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  line(ctx, [[x - 2.6, y + 6], [x - 2.6, y - 7], [x + 9.4, y - 9.5], [x + 9.4, y + 3.5]]);
+  if (!on) {
+    ctx.strokeStyle = p.solid;
+    ctx.lineWidth = 7;
+    line(ctx, [[x - 11, y - 10], [x + 11, y + 11]]);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.6;
+    line(ctx, [[x - 11, y - 10], [x + 11, y + 11]]);
   }
   ctx.restore();
 }

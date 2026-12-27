@@ -1,11 +1,14 @@
-import { type Hums, Listener, loudness, humsAround } from './listen.ts';
+import { bandNear, type Hums, Listener, loudness, humsAround } from './listen.ts';
+import { Music } from './music.ts';
 import type { Plane } from './plane.ts';
 import { HUMS, type Hum, type HumName, noiseBuffer, SOUNDS, type SoundName, Voice } from './synth.ts';
-import type { World } from './world.ts';
+import { roomAt, type World } from './world.ts';
 
 const VOLUME = 1.3;
 /** The house is quieter than the frog. */
 const HOUSE = 0.75;
+/** The music stays well behind everything else. */
+const MUSIC = 0.38;
 /** More than this at once is only noise, so the extras are dropped. */
 const MOST_VOICES = 18;
 
@@ -18,12 +21,13 @@ interface Playing {
 export class Sound {
   private ctx: BaseAudioContext | null = null;
   private master: GainNode | null = null;
+  private music: { tune: Music; tone: BiquadFilterNode; gain: GainNode } | null = null;
   private hums = new Map<HumName, Playing>();
   private ends: number[] = [];
   private listener = new Listener();
   private asleep = false;
 
-  constructor(private on: boolean) {
+  constructor(private on: boolean, private musicOn = true) {
     for (const event of ['pointerdown', 'pointerup', 'keydown'] as const) {
       window.addEventListener(event, () => this.wake(), { capture: true });
     }
@@ -37,6 +41,31 @@ export class Sound {
     this.on = !this.on;
     if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.on ? VOLUME : 0, this.ctx.currentTime, 0.02);
     if (this.on) this.play('ribbit');
+  }
+
+  get musicEnabled(): boolean {
+    return this.musicOn;
+  }
+
+  toggleMusic(): void {
+    this.musicOn = !this.musicOn;
+    if (this.musicOn) this.play('musicBox', { step: 1, volume: 1.6 });
+    else this.fadeMusic();
+  }
+
+  /** Call every frame of a flight. */
+  playMusic(world: World, plane: Plane, at = this.ctx?.currentTime ?? 0): void {
+    if (!this.music || !this.on || !this.musicOn) return;
+    const { tune, tone, gain } = this.music;
+    const dark = roomAt(world, plane.x)?.dark ?? false;
+    // Makes way for anyone playing their own, and sounds far off in the dark.
+    gain.gain.setTargetAtTime(MUSIC * (1 - 0.85 * bandNear(world, plane)), at, 0.25);
+    tone.frequency.setTargetAtTime(dark ? 750 : 12000, at, 0.3);
+    tune.play(at);
+  }
+
+  private fadeMusic(at = this.ctx?.currentTime ?? 0): void {
+    this.music?.gain.gain.setTargetAtTime(0, at, 0.12);
   }
 
   /** Stops everything at once, for a pause or when the app is in the background. */
@@ -65,6 +94,13 @@ export class Sound {
     limiter.attack.value = 0.003;
     limiter.release.value = 0.16;
     this.master.connect(limiter).connect(ctx.destination);
+    const tone = ctx.createBiquadFilter();
+    tone.type = 'lowpass';
+    tone.frequency.value = 12000;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    tone.connect(gain).connect(this.master);
+    this.music = { tune: new Music(ctx, tone), tone, gain };
   }
 
   /** dx is how far it is ahead of the plane, for things around the house. */
@@ -94,11 +130,13 @@ export class Sound {
       this.play(name, { step, dx, volume: volume * loudness(dx) * HOUSE, at });
     }
     this.hum(humsAround(world, plane, flying), plane, at);
+    if (!flying) this.fadeMusic(at);
   }
 
   /** Fades out anything steady, e.g. on the title screen. */
   hush(): void {
     if (this.ctx) this.hum({}, null, this.ctx.currentTime);
+    this.fadeMusic();
   }
 
   private hum(wanted: Hums, plane: Plane | null, at: number): void {

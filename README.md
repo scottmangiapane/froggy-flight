@@ -1,7 +1,7 @@
 # Froggy Flight
 
 An endless game about a frog riding a paper plane and catching bugs, drawn on canvas with Vite and TypeScript.
-Hold (touch, mouse, Space, Up or W) to climb; release to dive. Escape, P or the corner button pauses. M mutes.
+Hold (touch, mouse, Space, Up or W) to climb; release to dive. Escape, P or the corner button pauses. M mutes everything and N just the music.
 
 **Play it at [scottmangiapane.com/froggy-flight](https://scottmangiapane.com/froggy-flight/).**
 
@@ -23,6 +23,7 @@ Hold (touch, mouse, Space, Up or W) to climb; release to dive. Escape, P or the 
 - `src/render.ts`, `src/palettes.ts`: drawing and colours
 - `src/soft.ts`: air and water with edges that fade away
 - `src/synth.ts`: every sound, made in code, so there are no audio files or credits to keep track of
+- `src/music.ts`: the background tune, also made in code
 - `src/listen.ts`, `src/sound.ts`: what can be heard near the plane, and playing it
 - `src/draw-gadgets.ts`, `src/draw-rooms.ts`, `src/draw-people.ts`, `src/shapes.ts`: artwork that `render.ts` uses
 - `src/display.ts`: canvas sizing, pixel density, safe areas, and drawing sideways on a phone held upright
