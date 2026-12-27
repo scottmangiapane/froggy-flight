@@ -7,10 +7,11 @@ import { gustPower, gustWarning, lightning, SEAT, stoveHeat } from './world.ts';
 import type { Person, PullCord, Storm, Stove, Toaster } from './world.ts';
 import { birdPose, type BugKind, bugPose, CEILING, catPose, fanPower, FLOOR, VACUUM_DRAFT, VACUUM_HEIGHT } from './world.ts';
 import { SWING_RADIUS, swingPose, VACUUM_WIDTH, vacuumX, WORLD_HEIGHT } from './world.ts';
+import { BALL_RADIUS, ballPose, CHILD, DRYER_REACH, dryerPose, LOOKS, PILLOW_RADIUS, PILLOW_SPAN, pillowPose, TOSS } from './world.ts';
 import { DISH_RADIUS, dishPose, SHOWER_HEAD } from './world.ts';
 import type { Dishwasher, Mirror, Shower } from './world.ts';
-import { athletePose, BAG, bedTop, PLATE_RADIUS, TUCKED } from './world.ts';
-import type { Athlete, Bed, Bird, Bug, Plant, Cat, Swing, Fan, Room, Solid, Theme, Vacuum, Vent } from './world.ts';
+import { performerPose, BAG, bedTop, PLATE_RADIUS, TUCKED } from './world.ts';
+import type { Performer, Bed, Bird, Bug, Plant, Cat, Swing, Fan, Room, Solid, Theme, Vacuum, Vent } from './world.ts';
 
 type Ctx = CanvasRenderingContext2D;
 /** How far something at this spot is swaying, -1 to 1. */
@@ -84,6 +85,9 @@ export function render(display: Display, scene: Scene): void {
   for (const s of world.storms) {
     if (visible(s.x, s.x + s.w)) drawWindow(ctx, s, paletteAt(s.x), world.time, time, darkAt(s.x), wake);
   }
+  for (const a of world.performers) {
+    if (a.kind === 'painter' && visible(a.x - 60, a.x + 260)) drawFreshPaint(ctx, a, paletteAt(a.x));
+  }
   for (const m of world.mirrors) {
     if (visible(m.x, m.x + m.w)) drawMirror(ctx, m, paletteAt(m.x), scene);
   }
@@ -102,7 +106,12 @@ export function render(display: Display, scene: Scene): void {
     if (visible(v.x, v.x + v.w)) drawVacuum(ctx, v, paletteAt(v.x), world.time, time, darkAt(v.x));
   }
   for (const b of world.beds) {
-    if (visible(b.x, b.x + b.w)) drawBed(ctx, b, paletteAt(b.x), world.time, darkAt(b.x));
+    if (visible(b.x, b.x + b.w)) {
+      const jumper = world.performers.find((a) => a.kind === 'jumper' && a.x > b.x && a.x < b.x + b.w);
+      // The bed gives a little each time they land.
+      const landed = jumper ? ((world.time / jumper.period + jumper.phase) % 1) * jumper.period : Infinity;
+      drawBed(ctx, b, paletteAt(b.x), world.time, darkAt(b.x), landed);
+    }
   }
   for (const s of world.showers) {
     if (visible(s.x, s.x + s.w)) drawShower(ctx, s, paletteAt(s.x), time);
@@ -117,8 +126,8 @@ export function render(display: Display, scene: Scene): void {
   for (const p of world.people) {
     if (visible(p.x, p.x)) drawPersonBody(ctx, p, darkAt(p.x), plane, world.time);
   }
-  for (const a of world.athletes) {
-    if (visible(a.x - 160, a.x + 160)) drawAthlete(ctx, a, paletteAt(a.x), darkAt(a.x), plane, world.time);
+  for (const a of world.performers) {
+    if (visible(a.x - 430, a.x + 260)) drawPerformer(ctx, a, paletteAt(a.x), darkAt(a.x), plane, world.time);
   }
   for (const t of world.toasters) {
     if (visible(t.x, t.x)) drawToast(ctx, t, world.time, darkAt(t.x));
@@ -925,7 +934,213 @@ function drawPersonArm(ctx: Ctx, person: Person, p: Palette, dark: boolean, worl
   ctx.restore();
 }
 
-function drawAthlete(ctx: Ctx, a: Athlete, p: Palette, dark: boolean, plane: Plane, worldTime: number): void {
+/** Someone to draw who isn't one of the world's people. */
+function figure(of: Pick<Person, 'x' | 'y' | 'look' | 'startledAt'> & Partial<Person>): Person {
+  return { home: of.x, standing: true, grabs: true, walk: 0, phase: 0, t: -1, targetX: 0, targetY: 0, ...of };
+}
+
+/** What the painter has done so far. */
+function drawFreshPaint(ctx: Ctx, a: Performer, p: Palette): void {
+  ctx.fillStyle = blend(p.wall, p.accent, 0.3);
+  for (const [i, drop] of [[0, 0], [1, 14], [2, 4]] as const) {
+    box(ctx, a.x - 50 + i * 94, 78, 100, 232 + drop, 7);
+    ctx.fill();
+  }
+}
+
+function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane: Plane, worldTime: number): void {
+  if (a.kind === 'bench' || a.kind === 'chinups' || a.kind === 'runner') {
+    drawAthlete(ctx, a, p, dark, plane, worldTime);
+    return;
+  }
+  const startledAt = worldTime - a.startledAt < GASP_SECONDS ? a.startledAt : -1;
+  const white = dark ? '#aab4dd' : '#ffffff';
+  /** Clothes and skin for the arms, which are drawn apart from the body. */
+  const arm = (look: number, from: Point, to: Point, bend: number) => {
+    const { shirt, skin } = features(look);
+    const sleeve = dark ? blend(shirt, '#0a0d22', 0.84) : shirt;
+    drawArm(ctx, from, to, bend, 0, p.solid, sleeve, dark ? blend(skin, '#0a0d22', 0.55) : skin);
+  };
+  /** A child standing at x, with both hands given in world units. */
+  const child = (x: number, feet: number, look: number, hands: [Point, Point], walk = 0) => {
+    const y = FLOOR - 167;
+    const local = ([hx, hy]: Point): Point => [x + (hx - x) / CHILD, FLOOR + (hy - feet) / CHILD];
+    ctx.save();
+    ctx.translate(x, feet);
+    ctx.scale(CHILD, CHILD);
+    ctx.translate(-x, -FLOOR);
+    drawPersonBody(ctx, figure({ x, y, look, startledAt, walk }), dark, plane, worldTime, 9);
+    arm(look, [x - 27, y - 47], local(hands[0]), -12);
+    arm(look, [x + 27, y - 47], local(hands[1]), 12);
+    ctx.restore();
+  };
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  switch (a.kind) {
+    case 'jumper': {
+      const { u, y } = performerPose(a, worldTime);
+      // Arms fly up on the way.
+      const handY = y - 100 - u * 95;
+      child(a.x, y, a.look, [[a.x - 34 - u * 8, handY], [a.x + 34 + u * 8, handY]], 1);
+      break;
+    }
+    case 'pillows': {
+      const pillow = pillowPose(a, worldTime);
+      for (const side of [-1, 1] as const) {
+        const x = a.x + side * PILLOW_SPAN;
+        const near = Math.max(0, 1 - Math.abs(pillow.x - x) / 110);
+        // Hands go to the pillow as it comes and goes, and otherwise wait for it.
+        const hand = (dy: number): Point => [
+          x - side * 34 + (pillow.x - x + side * 34) * near,
+          a.y - 105 + dy + (pillow.y - a.y + 105) * near,
+        ];
+        const hands: [Point, Point] = [hand(side * 9), hand(-side * 9)];
+        child(x, a.y, (a.look + (side + 1) * 56) % LOOKS, hands);
+      }
+      if (dark) drawGlow(ctx, pillow.x, pillow.y, 44, '#ffffff');
+      ctx.translate(pillow.x, pillow.y);
+      ctx.rotate(pillow.angle);
+      const r = PILLOW_RADIUS;
+      ctx.beginPath();
+      ctx.moveTo(-r - 8, -r + 1);
+      ctx.quadraticCurveTo(0, -r + 5, r + 8, -r + 1);
+      ctx.quadraticCurveTo(r + 1, 0, r + 8, r - 1);
+      ctx.quadraticCurveTo(0, r - 5, -r - 8, r - 1);
+      ctx.quadraticCurveTo(-r - 1, 0, -r - 8, -r + 1);
+      ctx.closePath();
+      ctx.strokeStyle = p.solid;
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      ctx.fillStyle = white;
+      ctx.fill();
+      ctx.fillStyle = p.accent;
+      for (const x of [-15, 0, 15]) circle(ctx, x, 0, 4);
+      break;
+    }
+    case 'painter': {
+      const { u, y } = performerPose(a, worldTime);
+      const gripX = a.x - 48;
+      const gripY = a.y - 40 - u * 34;
+      // Pale, like anything else you can fly through.
+      ctx.strokeStyle = p.decor2;
+      ctx.lineWidth = 8;
+      line(ctx, [[gripX, gripY + 74], [gripX, y + 34], [a.x, y + 22], [a.x, y]]);
+      // A short stepladder.
+      ctx.strokeStyle = p.solid;
+      ctx.lineWidth = 9;
+      line(ctx, [[a.x - 34, FLOOR - 44], [a.x - 48, FLOOR - 5]]);
+      line(ctx, [[a.x + 34, FLOOR - 44], [a.x + 48, FLOOR - 5]]);
+      line(ctx, [[a.x - 41, FLOOR - 22], [a.x + 41, FLOOR - 22]]);
+      ctx.fillStyle = p.solid;
+      box(ctx, a.x - 42, FLOOR - 50, 84, 11, 5);
+      ctx.fill();
+      const lift = FLOOR - 167 - a.y;
+      ctx.save();
+      ctx.translate(0, -lift);
+      drawPersonBody(ctx, figure({ x: a.x, y: a.y + lift, look: a.look, startledAt }), dark, plane, worldTime);
+      ctx.restore();
+      arm(a.look, [a.x + 27, a.y - 47], [gripX + 4, gripY + 40], 6);
+      arm(a.look, [a.x - 27, a.y - 47], [gripX, gripY], -14);
+      ctx.fillStyle = p.solid;
+      box(ctx, a.x - 55, y - 15, 110, 30, 11);
+      ctx.fill();
+      ctx.fillStyle = p.accent;
+      box(ctx, a.x - 48, y - 10, 96, 20, 8);
+      ctx.fill();
+      // A pot of the same paint.
+      ctx.fillStyle = p.decor2;
+      box(ctx, a.x + 74, FLOOR - 34, 40, 34, [3, 3, 6, 6]);
+      ctx.fill();
+      ctx.fillStyle = p.accent;
+      box(ctx, a.x + 72, FLOOR - 38, 44, 10, 5);
+      ctx.fill();
+      break;
+    }
+    case 'dryer': {
+      const { x, y, aim } = dryerPose(a, worldTime);
+      drawPersonBody(ctx, figure({ x: a.x, y: a.y, look: a.look, startledAt }), dark, plane, worldTime);
+      arm(a.look, [a.x + 27, a.y - 47], [a.x + 40, a.y + 48], 14);
+      const grip: Point = [x + Math.cos(aim) * 8 + Math.sin(aim) * 6, y + 30];
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(-aim);
+      if (!dark) {
+        // The gust, fanning out from the nozzle.
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 5;
+        for (let i = 0; i < 9; i++) {
+          const v = (worldTime * 1.5 + i * 0.381) % 1;
+          const lane = ((i * 4) % 9) / 4 - 1;
+          ctx.globalAlpha = 0.9 * Math.sin(v * Math.PI);
+          ctx.beginPath();
+          for (let k = 0; k <= 7; k++) {
+            const along = 26 + v * (DRYER_REACH - 90) + k * 9;
+            ctx.lineTo(lane * (12 + along * 0.22) + Math.sin(along * 0.06 + i) * 5, -along);
+          }
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 0.17;
+        ctx.fillStyle = '#ffffff';
+        for (const reach of [0.55, 0.8, 1]) {
+          const far = DRYER_REACH * reach;
+          polygon(ctx, [[-14, -22], [14, -22], [30 + far * 0.24, -far], [-30 - far * 0.24, -far]]);
+          ctx.globalAlpha = 0.1;
+        }
+        ctx.globalAlpha = 1;
+      }
+      ctx.fillStyle = p.solid;
+      box(ctx, 2, 0, 15, 40, 7);
+      ctx.fill();
+      ctx.fillStyle = p.accent;
+      circle(ctx, 0, 0, 19);
+      box(ctx, -13, -28, 26, 30, 5);
+      ctx.fill();
+      ctx.fillStyle = p.solid;
+      box(ctx, -16, -31, 32, 8, 4);
+      ctx.fill();
+      ctx.restore();
+      arm(a.look, [a.x - 27, a.y - 47], grip, -16);
+      break;
+    }
+    case 'tosser': {
+      const ball = ballPose(a, worldTime);
+      drawPersonBody(ctx, figure({ x: a.x, y: a.y, standing: false, look: a.look, startledAt }), dark, plane, worldTime);
+      arm(a.look, [a.x + 27, a.y - 47], [a.x + 34, a.y - 2], 14);
+      // Picks one up, aims, throws, and leaves the hand up to admire it.
+      const raised = ball.f > 0 ? Math.max(0, 1 - Math.max(0, ball.f - 0.45) * 3) : ball.windup;
+      const hand: Point = [a.x - 38 - raised * 14, a.y - 6 - raised * 92];
+      arm(a.look, [a.x - 27, a.y - 47], hand, -14);
+      const paper = (x: number, y: number, turn: number) => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(turn);
+        const r = BALL_RADIUS;
+        const lumps: Point[] = [[-r, -4], [-5, -r], [7, -r + 2], [r, -2], [r - 5, r - 4], [-2, r], [-r + 3, 7]];
+        ctx.strokeStyle = '#26324a';
+        ctx.lineWidth = 4;
+        outline(ctx, lumps);
+        ctx.fillStyle = '#ffffff';
+        polygon(ctx, lumps);
+        ctx.fillStyle = '#c3cee0';
+        polygon(ctx, [[-5, -r], [2, 0], [-r + 3, 7], [-r, -4]]);
+        ctx.restore();
+      };
+      // Not every throw has gone in.
+      for (const x of [-TOSS - 62, -TOSS + 52, -TOSS + 88]) paper(a.x + x, FLOOR - BALL_RADIUS, x);
+      if (ball.f === 0) paper(hand[0], hand[1] - 12, 0);
+      else if (ball.f < 1) {
+        if (dark) drawGlow(ctx, ball.x, ball.y, 34, '#ffffff');
+        paper(ball.x, ball.y, -ball.f * 9);
+      }
+      break;
+    }
+  }
+  ctx.restore();
+}
+
+function drawAthlete(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane: Plane, worldTime: number): void {
   const shade = (color: string) => (dark ? blend(color, '#0a0d22', 0.84) : color);
   const look = features(a.look);
   const skin = dark ? blend(look.skin, '#0a0d22', 0.55) : look.skin;
@@ -934,7 +1149,7 @@ function drawAthlete(ctx: Ctx, a: Athlete, p: Palette, dark: boolean, plane: Pla
   const shirt = shade(look.shirt);
   const shorts = shade(TROUSERS[a.look % 4]!);
   const shoe = shade('#1f2233');
-  const { u, y } = athletePose(a, worldTime);
+  const { u, y } = performerPose(a, worldTime);
   const fright = (worldTime - a.startledAt) / GASP_SECONDS;
   const startled = fright >= 0 && fright < 1;
   ctx.save();
@@ -959,10 +1174,7 @@ function drawAthlete(ctx: Ctx, a: Athlete, p: Palette, dark: boolean, plane: Pla
     }
     const lift = FLOOR - 167 - a.y;
     ctx.translate(0, -lift);
-    const person: Person = {
-      x: a.x, y: a.y + lift, home: a.x, standing: true, grabs: true, walk: 1, phase: 0, look: a.look,
-      t: -1, startledAt: startled ? a.startledAt : -1, targetX: 0, targetY: 0,
-    };
+    const person = figure({ x: a.x, y: a.y + lift, walk: 1, look: a.look, startledAt: startled ? a.startledAt : -1 });
     drawPersonBody(ctx, person, dark, plane, worldTime, 12);
     const pump = Math.sin(worldTime * 12) * 22;
     for (const side of [-1, 1]) {
@@ -1232,9 +1444,9 @@ function drawDust(ctx: Ctx, b: Bed, worldTime: number): void {
   ctx.restore();
 }
 
-function drawBed(ctx: Ctx, b: Bed, p: Palette, worldTime: number, dark: boolean): void {
+function drawBed(ctx: Ctx, b: Bed, p: Palette, worldTime: number, dark: boolean, landed: number): void {
   drawDust(ctx, b, worldTime);
-  const since = worldTime - b.hitAt;
+  const since = Math.min(worldTime - b.hitAt, landed);
   const squash = since < 0.6 ? Math.sin(since * 22) * 14 * (1 - since / 0.6) : 0;
   const y = b.y + squash;
   const middle = b.x + b.w / 2;
@@ -1762,11 +1974,8 @@ function drawShower(ctx: Ctx, s: Shower, p: Palette, time: number): void {
 
 /** Their body goes behind the worktop. */
 function drawDishwasherBody(ctx: Ctx, d: Dishwasher, dark: boolean, plane: Plane, worldTime: number): void {
-  const person: Person = {
-    x: d.x, y: d.y, home: d.x, standing: true, grabs: d.t >= 0, walk: 0, phase: 0, look: d.look,
-    t: -1, startledAt: d.t >= 0 ? worldTime - d.t : -1, targetX: 0, targetY: 0,
-  };
-  drawPersonBody(ctx, person, dark, plane, worldTime);
+  const startledAt = d.t >= 0 ? worldTime - d.t : -1;
+  drawPersonBody(ctx, figure({ x: d.x, y: d.y, look: d.look, grabs: d.t >= 0, startledAt }), dark, plane, worldTime);
 }
 
 /** The tap, the suds, their arms and the plate. */
@@ -2039,6 +2248,15 @@ function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: boolean, 
       ctx.fill();
       ctx.fillStyle = p.accent;
       for (let i = 0; i < 3; i++) ctx.fillRect(s.x + 9, s.y + 10 + i * 19, s.w - 18, 14);
+      break;
+    case 'bin':
+      polygon(ctx, [[s.x, s.y], [s.x + s.w, s.y], [s.x + s.w - 8, FLOOR], [s.x + 8, FLOOR]]);
+      ctx.strokeStyle = p.accent;
+      ctx.lineWidth = 3;
+      for (let i = 1; i < 5; i++) line(ctx, [[s.x + i * 11, s.y + 14], [s.x + 8 + i * 8, FLOOR - 7]]);
+      ctx.fillStyle = p.solid;
+      box(ctx, s.x - 3, s.y, s.w + 6, 9, 4);
+      ctx.fill();
       break;
     case 'basin':
       ctx.strokeStyle = p.solid;

@@ -1,8 +1,9 @@
 import { bouncePlane, createPlane, stepPlane, type Plane } from './plane.ts';
-import { athletePose, BAG, BED_KINDS, bedTop, birdPose, DISH_RADIUS, dishPose, bugPose, type BugKind, CEILING, catPose, createWorld, difficulty, extendWorld } from './world.ts';
+import { BALL_RADIUS, ballPose, CHILD, PILLOW_RADIUS, PILLOW_SPAN, pillowPose } from './world.ts';
+import { performerPose, BAG, BED_KINDS, bedTop, birdPose, DISH_RADIUS, dishPose, bugPose, type BugKind, CEILING, catPose, createWorld, difficulty, extendWorld } from './world.ts';
 import { flameHeight, flipLights, FLOOR, personPose, PLATE_RADIUS, roomAt, TUCKED, toastPoses } from './world.ts';
 import { startle, stepWorld, SWING_RADIUS, swingPose, VACUUM_HEIGHT, VACUUM_WIDTH, vacuumX, windAt } from './world.ts';
-import type { Athlete, Bed, World } from './world.ts';
+import type { Performer, Bed, World } from './world.ts';
 
 const BUG_POINTS = 10;
 /** Bugs in a row multiply their points, up to this. */
@@ -126,7 +127,7 @@ export function stepRun(run: Run, hold: boolean, dt: number, padding = 0): void 
       run.lastScare = { x: p.x, y: head, points: NEAR_MISS_POINTS, kind: null };
     }
   }
-  for (const a of world.athletes) {
+  for (const a of world.performers) {
     if (lastX < a.x && plane.x >= a.x && skims(a, world.time, plane.y)) {
       a.startledAt = world.time;
       run.bonus += NEAR_MISS_POINTS;
@@ -147,16 +148,31 @@ export function stepRun(run: Run, hold: boolean, dt: number, padding = 0): void 
   run.crashed = hits(run, HIT_RADIUS + padding);
 }
 
-/** Whether passing an athlete at this height is close enough to alarm them. */
-function skims(a: Athlete, time: number, y: number): boolean {
-  const pose = athletePose(a, time);
+/** Whether passing a performer at this height is close enough to alarm them. */
+function skims(a: Performer, time: number, y: number): boolean {
+  const pose = performerPose(a, time);
   if (a.kind === 'bench') return pose.y - PLATE_RADIUS - y < 75;
   if (a.kind === 'chinups') return y - (pose.y + TUCKED) < 85;
+  if (a.kind === 'jumper') return y > pose.y ? y - pose.y < 90 : pose.y - 288 * CHILD - y < 75;
+  if (a.kind === 'pillows') return Math.abs(y - pillowPose(a, time).y) < 130;
+  if (a.kind === 'painter') return Math.abs(y - pose.y) < 90 || a.y - 128 - y < 75;
   return Math.abs(y - (pose.y - 95)) < NEAR_MISS;
 }
 
-function hitsAthlete(a: Athlete, time: number, x: number, y: number, radius: number): boolean {
-  const pose = athletePose(a, time);
+/** A standing child, from their feet up. */
+function hitsChild(dx: number, y: number, feet: number, radius: number): boolean {
+  const head = feet - 262 * CHILD;
+  if (Math.hypot(dx, y - head) < 32 * CHILD + radius) return true;
+  return Math.abs(dx) < 34 * CHILD + radius && y > head && y < feet + radius;
+}
+
+/** Someone at full height, standing or sitting. y is their chest. */
+function hitsGrownUp(dx: number, y: number, chest: number, radius: number): boolean {
+  return Math.hypot(dx, y - (chest - 95)) < 31 + radius || (Math.abs(dx) < 34 + radius && y > chest - 62);
+}
+
+function hitsPerformer(a: Performer, time: number, x: number, y: number, radius: number): boolean {
+  const pose = performerPose(a, time);
   const across = x - a.x;
   const side = Math.abs(across);
   switch (a.kind) {
@@ -168,10 +184,27 @@ function hitsAthlete(a: Athlete, time: number, x: number, y: number, radius: num
       );
     case 'chinups':
       return (side < 66 + radius && y - radius < a.y + 6) || (side < 31 + radius && y - radius < pose.y + TUCKED);
+    case 'jumper':
+      return hitsChild(across, y, pose.y, radius);
+    case 'pillows': {
+      const pillow = pillowPose(a, time);
+      return (
+        Math.hypot(x - pillow.x, y - pillow.y) < PILLOW_RADIUS + radius ||
+        hitsChild(side - PILLOW_SPAN, y, a.y, radius)
+      );
+    }
+    case 'painter':
+      // The pole is pale: only the roller and the painter are solid.
+      return hitsGrownUp(across, y, a.y, radius) || (side < 52 + radius && Math.abs(y - pose.y) < 14 + radius);
+    case 'dryer':
+      return hitsGrownUp(across, y, a.y, radius);
+    case 'tosser': {
+      const ball = ballPose(a, time);
+      return hitsGrownUp(across, y, a.y, radius) || (ball.f < 1 && Math.hypot(x - ball.x, y - ball.y) < BALL_RADIUS + radius);
+    }
     case 'runner':
       return (
-        Math.hypot(across, y - (pose.y - 95)) < 31 + radius ||
-        (side < 34 + radius && y > pose.y - 62) ||
+        hitsGrownUp(across, y, pose.y, radius) ||
         (across > 72 - radius && across < 112 + radius && y + radius > FLOOR - 168) ||
         (side < 118 + radius && y + radius > FLOOR - 30)
       );
@@ -247,8 +280,8 @@ function hits(run: Run, radius: number): boolean {
       const dish = dishPose(p);
       if (dish.phase === 'air' && Math.hypot(x - dish.x, y - dish.y) < DISH_RADIUS + radius) return true;
     }
-    for (const a of world.athletes) {
-      if (Math.abs(a.x - x) < 200 && hitsAthlete(a, world.time, x, y, radius)) return true;
+    for (const a of world.performers) {
+      if (Math.abs(a.x - x) < 370 && hitsPerformer(a, world.time, x, y, radius)) return true;
     }
     for (const s of world.swings) {
       if (Math.abs(s.x - x) > 330) continue;

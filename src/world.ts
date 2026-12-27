@@ -8,7 +8,7 @@ export const FLOOR = 672;
 
 export type SolidKind = 'table' | 'lamp' | 'cord' | 'bookcase' | 'wall' | 'blades' | 'fan' | 'cabinet' | 'crate' | 'counter' | 'stove' | 'toaster' | 'kettle' | 'fridge' | 'seat' | 'rack'
   | 'duct' | 'hood' | 'pan' | 'plates' | 'media' | 'tv' | 'wardrobe' | 'shelf' | 'trinket' | 'toilet' | 'cistern'
-  | 'monitor' | 'printer' | 'filing' | 'cooler' | 'post' | 'perch' | 'basin';
+  | 'monitor' | 'printer' | 'filing' | 'cooler' | 'post' | 'perch' | 'basin' | 'bin';
 export type Theme = 'living' | 'bedroom' | 'workshop' | 'kitchen' | 'gym' | 'bathroom' | 'office';
 
 export interface Solid {
@@ -223,11 +223,14 @@ export interface Mirror {
   h: number;
 }
 
-/** Someone working out, over and over. They never go for the plane. */
-export interface Athlete {
-  kind: 'bench' | 'chinups' | 'runner';
+/**
+ * Someone busy doing the same thing over and over: working out, painting,
+ * jumping on the bed. They never go for the plane.
+ */
+export interface Performer {
+  kind: 'bench' | 'chinups' | 'runner' | 'jumper' | 'pillows' | 'painter' | 'dryer' | 'tosser';
   x: number;
-  /** The bench, the bar they hang from, or a runner's chest. */
+  /** The bench, the bar they hang from, what children stand on, or else chest height. */
   y: number;
   period: number;
   phase: number;
@@ -294,7 +297,7 @@ export interface World {
   toasters: Toaster[];
   stoves: Stove[];
   people: Person[];
-  athletes: Athlete[];
+  performers: Performer[];
   dishwashers: Dishwasher[];
   showers: Shower[];
   mirrors: Mirror[];
@@ -377,7 +380,7 @@ export function createWorld(seed: number): World {
     toasters: [],
     stoves: [],
     people: [],
-    athletes: [],
+    performers: [],
     dishwashers: [],
     showers: [],
     mirrors: [],
@@ -419,7 +422,7 @@ export function trimWorld(w: World, x: number): void {
   w.dishwashers = w.dishwashers.filter((p) => p.x + 300 > x);
   w.showers = w.showers.filter((s) => s.x + s.w > x);
   w.mirrors = w.mirrors.filter((m) => m.x + m.w > x);
-  w.athletes = w.athletes.filter((a) => a.x + 200 > x);
+  w.performers = w.performers.filter((a) => a.x + 260 > x);
   w.people = w.people.filter((p) => p.x + 300 > x);
   w.cords = w.cords.filter((c) => c.x > x);
   w.storms = w.storms.filter((s) => s.x + s.w > x);
@@ -439,7 +442,7 @@ export const fanPower = (f: Fan, time: number) =>
 export interface Wind {
   up: number;
   push: number;
-  /** 0 to 1. */
+  /** 0 to 1, or less than 0 for hot air that dries the paper. */
   rain: number;
 }
 
@@ -458,6 +461,19 @@ export function windAt(w: World, x: number, y: number): Wind {
       wind.rain += 1;
       wind.up -= 40;
     }
+  }
+  for (const a of w.performers) {
+    if (a.kind !== 'dryer' || Math.abs(a.x - x) > DRYER_REACH + 70) continue;
+    const { x: fromX, y: fromY, aim } = dryerPose(a, w.time);
+    const [dx, dy] = [x - fromX, y - fromY];
+    const along = -dx * Math.sin(aim) - dy * Math.cos(aim);
+    const across = Math.abs(dx * Math.cos(aim) - dy * Math.sin(aim));
+    if (along < 0 || along > DRYER_REACH || across > 34 + along * 0.24) continue;
+    const power = 1 - (0.6 * along) / DRYER_REACH;
+    wind.up += 430 * Math.cos(aim) * power * clamp01((y - CEILING) / 150);
+    wind.push -= 210 * Math.sin(aim) * power;
+    // The opposite of rain.
+    wind.rain -= 1;
   }
   for (const v of w.vents) {
     // Fades near the ceiling so the plane isn't pinned against it.
@@ -635,7 +651,7 @@ export function flipLights(w: World, room: Room): void {
   for (const p of w.people) {
     if (roomAt(w, p.x) === room) startle(p, w.time);
   }
-  for (const a of w.athletes) {
+  for (const a of w.performers) {
     if (roomAt(w, a.x) === room) a.startledAt = w.time;
   }
 }
@@ -647,6 +663,43 @@ export function startle(p: Person, time: number): void {
 }
 
 export const roomAt = (w: World, x: number): Room => w.rooms.find((r) => x < r.x1) ?? w.rooms[0]!;
+
+/** Children are this much smaller than everyone else. */
+export const CHILD = 0.7;
+
+/** How far each child stands from the middle of the sofa. */
+export const PILLOW_SPAN = 160;
+export const PILLOW_RADIUS = 25;
+
+/** The pillow, and which child threw it last: -1 left, 1 right. */
+export function pillowPose(a: Performer, time: number): { x: number; y: number; angle: number; from: -1 | 1; f: number } {
+  const beat = (((time / a.period + a.phase) % 1) + 1) % 1 * 2;
+  const from = beat < 1 ? -1 : 1;
+  // Held for a moment, then thrown.
+  const f = clamp01(((beat % 1) - 0.42) / 0.58);
+  const reach = PILLOW_SPAN - 34;
+  const y = a.y - 118 - 190 * 4 * f * (1 - f);
+  return { x: a.x + from * reach * (1 - 2 * f), y, angle: -from * f * Math.PI * 2, from, f };
+}
+
+/** How far the wastebasket is from whoever's throwing at it. */
+export const TOSS = 330;
+export const BALL_RADIUS = 14;
+
+/** A paper ball on its way to the basket. f is 0 while it's still in hand. */
+export function ballPose(a: Performer, time: number): { x: number; y: number; f: number; windup: number } {
+  const c = cycle(a, time);
+  const hold = a.period - 1.2;
+  const f = clamp01((c - hold) / 1.15);
+  return { x: a.x - 52 - (TOSS - 52) * f, y: mix(a.y - 104, FLOOR - 58, f) - 1120 * f * (1 - f), f, windup: clamp01(c / hold) };
+}
+
+export const DRYER_REACH = 340;
+
+/** The nozzle, and the direction it blows: 0 is straight up, more is back the way you came. */
+export function dryerPose(a: Performer, time: number): { x: number; y: number; aim: number } {
+  return { x: a.x - 62, y: a.y - 118, aim: 0.65 + 0.6 * Math.sin((time / a.period + a.phase) * Math.PI * 2) };
+}
 
 const DISH_NOTICE = 460;
 const FUMBLE_SECONDS = 0.35;
@@ -675,11 +728,17 @@ export const PLATE_RADIUS = 44;
 export const TUCKED = 148;
 
 /** How far through a lift they are, 0 to 1, and the height of the barbell or their chest. */
-export function athletePose(a: Athlete, time: number): { u: number; y: number } {
+export function performerPose(a: Performer, time: number): { u: number; y: number } {
   const wave = 0.5 - 0.5 * Math.cos((time / a.period + a.phase) * Math.PI * 2);
   // Lingers at the top and bottom.
   const u = wave * wave * (3 - 2 * wave);
   if (a.kind === 'bench') return { u, y: a.y - mix(74, 158, u) };
+  if (a.kind === 'jumper') {
+    // Feet: a quick hop up, and down again.
+    const hop = (((time / a.period + a.phase) % 1) + 1) % 1;
+    return { u: 4 * hop * (1 - hop), y: a.y - 215 * 4 * hop * (1 - hop) };
+  }
+  if (a.kind === 'painter') return { u, y: mix(285, 95, u) };
   if (a.kind === 'chinups') return { u, y: a.y + mix(168, 78, u) };
   return { u, y: a.y };
 }
@@ -801,6 +860,7 @@ const PATTERNS: Record<Theme, Record<string, Pattern>> = {
     bookcase: { weight: 2, from: 0 },
     sofa: { weight: 3, from: 0 },
     tv: { weight: 3, from: 0 },
+    pillows: { weight: 4, from: 0.05 },
     shelf: { weight: 2, from: 0 },
     armchairs: { weight: 3, from: 0.3, after: ['sofa'] },
     bird: { weight: 2, from: 0.35 },
@@ -816,6 +876,7 @@ const PATTERNS: Record<Theme, Record<string, Pattern>> = {
   bedroom: {
     bed: { weight: 3, from: 0 },
     wardrobe: { weight: 3, from: 0 },
+    jumper: { weight: 5, from: 0 },
     shelf: { weight: 1, from: 0 },
     tv: { weight: 1, from: 0 },
     table: { weight: 1, from: 0 },
@@ -839,6 +900,7 @@ const PATTERNS: Record<Theme, Record<string, Pattern>> = {
     ceilingFan: { weight: 1, from: 0 },
     pouf: { weight: 3, from: 0 },
     crates: { weight: 3, from: 0 },
+    painter: { weight: 4, from: 0 },
     shelf: { weight: 2, from: 0 },
     lamp: { weight: 1, from: 0 },
     tunnel: { weight: 3, from: 0.4 },
@@ -879,6 +941,7 @@ const PATTERNS: Record<Theme, Record<string, Pattern>> = {
   },
   bathroom: {
     shower: { weight: 4, from: 0 },
+    dryer: { weight: 4, from: 0 },
     tub: { weight: 4, from: 0 },
     vanity: { weight: 2, from: 0 },
     toilet: { weight: 2, from: 0 },
@@ -891,6 +954,7 @@ const PATTERNS: Record<Theme, Record<string, Pattern>> = {
   office: {
     desk: { weight: 4, from: 0 },
     chairs: { weight: 3, from: 0 },
+    tosser: { weight: 3, from: 0 },
     printer: { weight: 3, from: 0 },
     filing: { weight: 2, from: 0 },
     cooler: { weight: 2, from: 0 },
@@ -960,6 +1024,8 @@ function addChunk(w: World): void {
   };
   const counter = (cx: number, width: number) =>
     w.solids.push({ kind: 'counter', x: cx, y: COUNTER, w: width, h: FLOOR - COUNTER });
+  const busy = (kind: Performer['kind'], cx: number, y: number, period: number) =>
+    w.performers.push({ kind, x: cx, y, period, phase: rng(), look: Math.floor(rng() * LOOKS), startledAt: -9 });
   const finish = (end: number, space = mix(330, 200, d)) => {
     // Often a plant or a mirror in the gap that follows.
     const { theme } = w.rooms[w.rooms.length - 1]!;
@@ -1121,7 +1187,7 @@ function addChunk(w: World): void {
       const look = Math.floor(rng() * LOOKS);
       for (let i = 0; i < count; i++) {
         const period = mix(3.2, 2.5, d);
-        w.athletes.push({ kind: 'chinups', x: x + i * 200, y: bar, period, phase: rng(), look: (look + i * 111) % LOOKS, startledAt: -9 });
+        w.performers.push({ kind: 'chinups', x: x + i * 200, y: bar, period, phase: rng(), look: (look + i * 111) % LOOKS, startledAt: -9 });
       }
       bug(x + (count - 1) * 100, range(520, 570));
       finish(x + (count - 1) * 200 + 70, mix(190, 100, d));
@@ -1130,16 +1196,59 @@ function addChunk(w: World): void {
     case 'bench': {
       const x = vent() + 150;
       const period = mix(3, 2.3, d);
-      w.athletes.push({ kind: 'bench', x, y: FLOOR - 96, period, phase: rng(), look: Math.floor(rng() * LOOKS), startledAt: -9 });
+      w.performers.push({ kind: 'bench', x, y: FLOOR - 96, period, phase: rng(), look: Math.floor(rng() * LOOKS), startledAt: -9 });
       // Later on, something overhead means timing the bar instead of clearing it.
       if (!isNew && rng() < d) addLamp(w, x, range(120, 170));
       else bug(x, range(240, 300));
       finish(x + 120);
       break;
     }
+    case 'jumper': {
+      // Over or under them, or bounce off the free end.
+      const x = vent(undefined, true) + 20;
+      const width = addBed(w, 'bed', x, 400);
+      busy('jumper', x + 85, FLOOR - BED_KINDS.bed.height, mix(1.45, 1.25, d));
+      bug(x + width + 60, range(320, 400));
+      finish(x + width + 60, 170);
+      break;
+    }
+    case 'pillows': {
+      // Close behind the vent, while there's still plenty of height.
+      const x = vent(90);
+      const width = addBed(w, 'sofa', x, 420);
+      busy('pillows', x + width / 2, FLOOR - BED_KINDS.sofa.height, mix(3.2, 2.6, d));
+      bug(x + width / 2, range(440, 480));
+      finish(x + width);
+      break;
+    }
+    case 'painter': {
+      const x = vent() + 80;
+      busy('painter', x, FLOOR - 215, mix(3, 2.4, d));
+      bug(x + 190, range(260, 360));
+      finish(x + 130);
+      break;
+    }
+    case 'dryer': {
+      const x = vent() + 90;
+      busy('dryer', x, FLOOR - 167, mix(3.6, 2.8, d));
+      bug(x - 40, range(180, 250));
+      finish(x + 80);
+      break;
+    }
+    case 'tosser': {
+      const x = vent() + 10;
+      const px = x + 28 + TOSS;
+      w.solids.push({ kind: 'bin', x, y: FLOOR - 74, w: 56, h: 74 });
+      w.solids.push({ kind: 'seat', x: px - 42, y: SEAT, w: 84, h: FLOOR - SEAT });
+      busy('tosser', px, 512, mix(2.5, 2, d));
+      // Under the arc, for anyone brave enough.
+      bug(x + 190, range(430, 500));
+      finish(px + 60);
+      break;
+    }
     case 'runner': {
       const x = vent() + 120;
-      w.athletes.push({ kind: 'runner', x, y: FLOOR - 197, period: 1, phase: 0, look: Math.floor(rng() * LOOKS), startledAt: -9 });
+      w.performers.push({ kind: 'runner', x, y: FLOOR - 197, period: 1, phase: 0, look: Math.floor(rng() * LOOKS), startledAt: -9 });
       bug(x + 200, range(300, 400));
       finish(x + 120);
       break;

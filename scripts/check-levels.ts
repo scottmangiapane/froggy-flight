@@ -42,7 +42,7 @@ function clone(run: Run): Run {
       birds: copy(world.birds, Infinity),
       people: copy(world.people),
       dishwashers: copy(world.dishwashers),
-      athletes: copy(world.athletes, Infinity),
+      performers: copy(world.performers, Infinity),
     },
   };
 }
@@ -67,7 +67,7 @@ function solve(seed: number, maxStates: number): number {
       toasters: inside(level.toasters),
       stoves: inside(level.stoves),
       people: inside(level.people),
-      athletes: inside(level.athletes),
+      performers: inside(level.performers),
       dishwashers: inside(level.dishwashers),
       showers: inside(level.showers),
       storms: inside(level.storms),
@@ -102,7 +102,7 @@ function solve(seed: number, maxStates: number): number {
         w.stoves = w.stoves.concat(added.stoves);
         w.showers = w.showers.concat(added.showers);
         w.dishwashers = w.dishwashers.concat(added.dishwashers.map((p) => ({ ...p })));
-        w.athletes = w.athletes.concat(added.athletes.map((a) => ({ ...a })));
+        w.performers = w.performers.concat(added.performers.map((a) => ({ ...a })));
         w.storms = w.storms.concat(added.storms);
         w.people = w.people.concat(added.people.map((p) => ({ ...p })));
       }
