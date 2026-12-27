@@ -31,7 +31,7 @@ Android TV remotes send key events with an empty `code`, so `src/input.ts` falls
 
 ## Placing bugs
 
-Each obstacle in `addChunk` (`src/world.ts`) puts its bugs at chosen spots. The frog's tongue reaches 120 to 150 units.
+Each obstacle in `addChunk` (`src/world.ts`) puts its bugs at chosen spots. The frog's tongue reaches 104 to 130 units.
 Catching one must leave room to survive: spots low down in front of something tall look tempting but are often impossible,
 as the plane can't climb out in time. Just past an obstacle works well.
 Don't put one in front of something that strikes as you approach, like the knight: a test player can time it, but people can't.

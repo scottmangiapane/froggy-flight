@@ -329,6 +329,14 @@ function drawRoom(ctx: Ctx, world: World, room: Room, dark: boolean, left: numbe
     }
   }
 
+  if (!['kitchen', 'bathroom', 'laundry', 'greenhouse', 'attic'].includes(room.theme)) {
+    // Skirting board, behind everything.
+    ctx.fillStyle = p.decor2;
+    ctx.fillRect(x0, FLOOR - 24, x1 - x0 + 1, 24);
+    ctx.fillStyle = p.decor;
+    ctx.fillRect(x0, FLOOR - 28, x1 - x0 + 1, 5);
+  }
+
   for (const { kind, x, drop } of backdrop(world, room, x0, x1)) {
     ctx.save();
     ctx.translate(0, drop);
@@ -336,10 +344,80 @@ function drawRoom(ctx: Ctx, world: World, room: Room, dark: boolean, left: numbe
     ctx.restore();
   }
 
-  ctx.fillStyle = p.floor;
-  ctx.fillRect(x0, y0, x1 - x0 + 1, CEILING - y0);
-  ctx.fillRect(x0, FLOOR, x1 - x0 + 1, y1 - FLOOR);
+  drawCeiling(ctx, room, p, x0, x1, y0);
+  drawFloor(ctx, room, p, x0, x1, y1);
   ctx.restore();
+}
+
+/** Pale, as it does no harm. Matching the floor made the pair look like a phone's own menu bars. */
+function drawCeiling(ctx: Ctx, room: Room, p: Palette, x0: number, x1: number, y0: number): void {
+  const w = x1 - x0 + 1;
+  const timber = room.theme === 'attic' || room.theme === 'greenhouse';
+  ctx.fillStyle = timber ? p.decor : p.decor2;
+  ctx.fillRect(x0, y0, w, CEILING - y0);
+  if (timber) return;
+  // A moulding, with a tooth every so often.
+  ctx.fillStyle = blend(p.decor2, p.decor, 0.5);
+  ctx.fillRect(x0, CEILING - 5, w, 5);
+  ctx.fillStyle = p.decor2;
+  for (let i = Math.floor(x0 / 30); i * 30 < x1; i++) ctx.fillRect(i * 30, CEILING, 17, 8);
+  ctx.fillStyle = p.decor;
+  ctx.fillRect(x0, CEILING - 9, w, 4);
+}
+
+/** Bold, as touching it ends the run. What it's made of goes by with the room. */
+function drawFloor(ctx: Ctx, room: Room, p: Palette, x0: number, x1: number, y1: number): void {
+  const w = x1 - x0 + 1;
+  const { theme } = room;
+  const light = blend(p.floor, '#ffffff', 0.16);
+  const deep = blend(p.floor, '#1b1b2f', 0.22);
+  ctx.fillStyle = p.floor;
+  ctx.fillRect(x0, FLOOR, w, y1 - FLOOR);
+  const across = (spacing: number, each: (x: number, i: number) => void, shift = 0) => {
+    for (let i = Math.floor((x0 - shift) / spacing) - 1; i * spacing + shift < x1; i++) each(i * spacing + shift, i);
+  };
+  if (theme === 'kitchen' || theme === 'bathroom' || theme === 'laundry') {
+    // Tiles, seen from low down.
+    ctx.fillStyle = light;
+    for (let y = FLOOR, row = 0; y < y1; y += 22, row++) across(92, (x, i) => (i + row) % 2 === 0 && ctx.fillRect(x, y, 92, 22));
+    ctx.fillStyle = deep;
+    ctx.fillRect(x0, FLOOR, w, 3);
+  } else if (theme === 'greenhouse') {
+    // Earth, with pebbles in it and shoots coming up.
+    ctx.fillStyle = light;
+    for (let y = FLOOR + 10; y < y1; y += 17) across(47, (x, i) => circle(ctx, x + ((i * 29 + y) % 31), y + ((i * 13) % 7), 2.5 + (((i * 7) % 3) + 3) % 3), (y * 3) % 47);
+    ctx.fillStyle = p.floor;
+    across(64, (x, i) => {
+      const at = x + ((i * 23) % 40);
+      polygon(ctx, [[at - 5, FLOOR + 1], [at - 8, FLOOR - 9], [at, FLOOR - 3], [at + 7, FLOOR - 11], [at + 5, FLOOR + 1]]);
+    });
+  } else if (theme === 'bedroom' || theme === 'playroom') {
+    // Deep carpet, with a tufted edge.
+    across(15, (x) => circle(ctx, x, FLOOR + 2, 8.5));
+    ctx.fillStyle = light;
+    for (let y = FLOOR + 11; y < y1; y += 14) across(30, (x) => ctx.fillRect(x, y, 9, 4), (y % 28) - 11);
+  } else if (theme === 'gym' || theme === 'office' || theme === 'workshop') {
+    // Mats, butted together.
+    ctx.fillStyle = light;
+    ctx.fillRect(x0, FLOOR, w, 5);
+    ctx.fillStyle = deep;
+    across(210, (x) => ctx.fillRect(x, FLOOR, 5, y1 - FLOOR));
+    for (let y = FLOOR + 12; y < y1; y += 13) across(35, (x) => ctx.fillRect(x, y, 5, 5), 15 + (y % 26));
+  } else {
+    // Floorboards.
+    ctx.fillStyle = light;
+    ctx.fillRect(x0, FLOOR, w, 4);
+    ctx.fillStyle = deep;
+    for (let y = FLOOR, row = 0; y < y1; y += 20, row++) {
+      if (row > 0) ctx.fillRect(x0, y, w, 3);
+      across(170, (x, i) => {
+        ctx.fillRect(x, y + 4, 4, 16);
+        // Nails either side of the join, and a bit of grain.
+        for (const dx of [-9, 10]) ctx.fillRect(x + dx, y + 10, 4, 4);
+        ctx.fillRect(x + 48 + ((i * 31) % 40), y + 11, 34, 3);
+      }, (row % 2) * 85);
+    }
+  }
 }
 
 /** A hole in the skirting board, and someone in a hurry to get back to it. */
@@ -1354,18 +1432,11 @@ function drawPullCord(ctx: Ctx, c: PullCord, p: Palette, worldTime: number, time
 }
 
 function drawVent(ctx: Ctx, v: Vent, p: Palette, time: number, dark: boolean): void {
-  if (dark) {
-    // Only the grille shows, so you can still work out where the lift is.
-    ctx.fillStyle = p.solid;
-    box(ctx, v.x, FLOOR - 4, v.w, 14, 6);
-    ctx.fill();
-    ctx.fillStyle = '#7d88c9';
-    for (let x = v.x + 14; x < v.x + v.w - 14; x += 18) ctx.fillRect(x, FLOOR, 9, 5);
-    return;
-  }
   ctx.save();
   ctx.lineCap = 'round';
   ctx.strokeStyle = '#ffffff';
+  // With the lights off there's just a hint of it.
+  const faint = dark ? 0.3 : 1;
   const count = Math.round(v.w / 34);
   const travel = FLOOR - CEILING - 40;
   for (let i = 0; i < count; i++) {
@@ -1373,8 +1444,8 @@ function drawVent(ctx: Ctx, v: Vent, p: Palette, time: number, dark: boolean): v
     const u = (time * 0.55 + i * 0.381) % 1;
     // Rushes out of the grille, then slows as it rises.
     const y = FLOOR - 10 - u * (1.4 - 0.4 * u) * travel;
-    ctx.globalAlpha = 0.75 * Math.sin(u * Math.PI);
-    ctx.lineWidth = 5;
+    ctx.globalAlpha = 0.75 * faint * Math.sin(u * Math.PI);
+    ctx.lineWidth = dark ? 4 : 5;
     ctx.beginPath();
     for (let k = 0; k <= 10; k++) {
       const yy = y + k * 11;
@@ -1385,12 +1456,12 @@ function drawVent(ctx: Ctx, v: Vent, p: Palette, time: number, dark: boolean): v
     }
     ctx.stroke();
   }
-  softAir(ctx, [v.x, CEILING, v.w, FLOOR - CEILING], 0.2, RISING);
+  softAir(ctx, [v.x, CEILING, v.w, FLOOR - CEILING], dark ? 0.07 : 0.2, RISING);
   ctx.globalAlpha = 1;
   ctx.fillStyle = p.solid;
   box(ctx, v.x, FLOOR - 4, v.w, 14, 6);
   ctx.fill();
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = dark ? '#7d88c9' : '#ffffff';
   for (let x = v.x + 14; x < v.x + v.w - 14; x += 18) ctx.fillRect(x, FLOOR, 9, 5);
   ctx.restore();
 }

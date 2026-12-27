@@ -1305,7 +1305,7 @@ const PAIRS: ReadonlySet<string> = new Set([
 ]);
 
 /** How far the frog's tongue reaches: further than a real frog's, as that's more fun. */
-const tongue = (d: number) => mix(150, 120, d);
+const tongue = (d: number) => mix(130, 104, d);
 
 /** What hangs from each room's ceiling. */
 const HANGINGS: Record<Exclude<Theme, 'outside'>, 'pipes' | 'beam' | 'chandelier' | 'lanterns' | 'flowers' | 'pinata' | 'hoist' | 'exitsign' | 'rings'> = {
