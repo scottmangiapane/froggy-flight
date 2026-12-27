@@ -6,6 +6,7 @@ import { drawGadget, drawGadgetBehind } from './draw-gadgets.ts';
 import { drawRoomDecor, drawRoomSolid } from './draw-rooms.ts';
 import type { Plane } from './plane.ts';
 import { box, circle, type Ctx, drawGlow, line, outline, type Point, polygon } from './shapes.ts';
+import { softAir, softSpray } from './soft.ts';
 import { type Catch, MAX_STREAK, mouthOf, type Run } from './run.ts';
 import { flameHeight, roomAt, sizzle, STOVE_DRAFT, toasterHeat, toastPoses } from './world.ts';
 import { gustPower, gustWarning, lightning, stoveHeat } from './world.ts';
@@ -669,48 +670,6 @@ function drawDecor(ctx: Ctx, x: number, kind: number, p: Palette, dark: boolean,
 /** An even-looking but patternless 0 to 1 for each i. */
 const scatter = (i: number) => Math.abs(Math.sin(i * 12.9898 + 4.1) * 43758.5453) % 1;
 
-const airTextures = new Map<string, HTMLCanvasElement>();
-
-/**
- * Moving air: a pale block whose edges fade away. Each fade is a fraction of
- * the width or height.
- */
-function softAir(
-  ctx: Ctx,
-  [x, y, w, h]: [number, number, number, number],
-  alpha: number,
-  fade: { left: number; right: number; top: number; bottom: number },
-): void {
-  const key = Object.values(fade).join();
-  let texture = airTextures.get(key);
-  if (!texture) {
-    // Drawn once, small, then stretched to fit.
-    const size = 64;
-    texture = document.createElement('canvas');
-    texture.width = texture.height = size;
-    const tc = texture.getContext('2d')!;
-    const image = tc.createImageData(size, size);
-    const ramp = (distance: number, length: number) => {
-      const u = length === 0 ? 1 : Math.min(1, distance / length);
-      return u * u * (3 - 2 * u);
-    };
-    for (let j = 0; j < size; j++) {
-      for (let i = 0; i < size; i++) {
-        const u = i / (size - 1);
-        const v = j / (size - 1);
-        const a = ramp(u, fade.left) * ramp(1 - u, fade.right) * ramp(v, fade.top) * ramp(1 - v, fade.bottom);
-        image.data.set([255, 255, 255, a * 255], (j * size + i) * 4);
-      }
-    }
-    tc.putImageData(image, 0, 0);
-    airTextures.set(key, texture);
-  }
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.drawImage(texture, x, y, w, h);
-  ctx.restore();
-}
-
 const RISING = { left: 0.35, right: 0.35, top: 0.4, bottom: 0.08 };
 
 /** A tall window with a storm outside, and curtains that show the wind. */
@@ -1128,13 +1087,7 @@ function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane:
           }
           ctx.stroke();
         }
-        ctx.globalAlpha = 0.17;
-        ctx.fillStyle = '#ffffff';
-        for (const reach of [0.55, 0.8, 1]) {
-          const far = DRYER_REACH * reach;
-          polygon(ctx, [[-14, -22], [14, -22], [30 + far * 0.24, -far], [-30 - far * 0.24, -far]]);
-          ctx.globalAlpha = 0.1;
-        }
+        softSpray(ctx, 0, -14, [16, 36 + DRYER_REACH * 0.27, DRYER_REACH + 10], 0.36);
         ctx.globalAlpha = 1;
       }
       ctx.fillStyle = p.solid;

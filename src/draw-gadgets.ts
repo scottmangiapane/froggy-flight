@@ -7,6 +7,7 @@ import {
 import { blend, type Palette } from './palettes.ts';
 import type { Plane } from './plane.ts';
 import { box, circle, type Ctx, drawGlow, line, outline, type Point, polygon } from './shapes.ts';
+import { softSpray } from './soft.ts';
 import { CEILING, FLOOR } from './world.ts';
 
 /** What the artwork needs to know about its surroundings. */
@@ -375,9 +376,7 @@ const drawTuba: Artist = (ctx, g, light) => {
   const shine = night('#ffd977', dark);
   if (power > 0 && !dark) {
     // Its note rolls up to the ceiling.
-    ctx.fillStyle = p.decor2;
-    ctx.globalAlpha = 0.6 * power;
-    polygon(ctx, [[bell.x - 52, bell.y], [bell.x + 52, bell.y], [bell.x + 74, CEILING], [bell.x - 74, CEILING]]);
+    softSpray(ctx, bell.x, bell.y, [58, 92, bell.y - CEILING], 0.4 * power);
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 4;
     for (let i = 0; i < 4; i++) {
@@ -735,9 +734,7 @@ const drawSprinkler: Artist = (ctx, g, { p, dark, now }) => {
   ctx.translate(g.x, nozzle);
   ctx.rotate(aim);
   // Water, falling away at its far end.
-  ctx.fillStyle = dark ? '#3d5a9e' : '#ffffff';
-  ctx.globalAlpha = dark ? 0.12 : 0.22;
-  polygon(ctx, [[-10, 0], [10, 0], [16 + SPRAY * 0.17, -SPRAY], [-16 - SPRAY * 0.17, -SPRAY]]);
+  softSpray(ctx, 0, 0, [14, 26 + SPRAY * 0.2, SPRAY + 13], dark ? 0.08 : 0.4);
   ctx.strokeStyle = dark ? '#6f8fdc' : '#4c9be8';
   ctx.lineWidth = 4;
   for (let i = 0; i < 26; i++) {
@@ -1068,9 +1065,15 @@ const drawFish: Artist = (ctx, g, { p, dark, now }) => {
     ctx.scale(facing, 1);
     ctx.rotate(angle);
     const flick = Math.sin(now * 18) * 6;
+    const tail: Point[] = [[-10, 0], [-28, -12 + flick], [-22, 0], [-28, 12 + flick]];
+    // The border goes all the way round the tail, however it bends.
+    ctx.strokeStyle = p.solid;
+    ctx.lineWidth = 6;
+    ctx.lineJoin = 'round';
+    outline(ctx, tail);
     for (const [color, grow] of [[p.solid, 3], [orange, 0]] as const) {
       ctx.fillStyle = color;
-      polygon(ctx, [[-10, 0], [-28 - grow, -12 - grow + flick], [-22, 0], [-28 - grow, 12 + grow + flick]]);
+      polygon(ctx, tail);
       oval(ctx, 0, 0, 18 + grow, 12 + grow);
     }
     ctx.fillStyle = night('#ffb54d', dark);

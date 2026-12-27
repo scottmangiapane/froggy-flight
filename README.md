@@ -18,6 +18,7 @@ Hold (touch, mouse, Space, Up or W) to climb; release to dive. Escape, P or the 
 - `src/game.ts`: launching, pausing, crashing, restarting and saving the best score
 - `src/gadgets.ts`: toys, instruments, plants, ghosts and other things with their own routine: how they move and what they hit
 - `src/render.ts`, `src/palettes.ts`: drawing and colours
+- `src/soft.ts`: air and water with edges that fade away
 - `src/synth.ts`: every sound, made in code, so there are no audio files or credits to keep track of
 - `src/listen.ts`, `src/sound.ts`: what can be heard near the plane, and playing it
 - `src/draw-gadgets.ts`, `src/draw-rooms.ts`, `src/draw-people.ts`, `src/shapes.ts`: artwork that `render.ts` uses

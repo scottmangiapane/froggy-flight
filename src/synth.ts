@@ -119,6 +119,16 @@ export const note = (step: number) =>
 /** The player piano's tune, as steps of the scale. Null is a rest. */
 const TUNE = [5, 7, 8, 7, 5, null, 3, 5, 7, null, 5, 3, 2, 3, 5, null, 8, 9, 10, 9, 8, null, 7, 5, 3, 5, 2, null, 0, 2, 3, null];
 
+/**
+ * A frog's croak is a run of quick clicks, too fast to count but slow enough to
+ * sound rough, ringing in its throat. The throat gives it the "ri" and "bit".
+ */
+function croak(v: Voice, at: number, seconds: number, clicks: Glide, throat: readonly [number, number], volume: number): void {
+  const shape = { at, attack: 0.015, hold: 0.7 };
+  v.tone('sawtooth', clicks, seconds, 1.4 * volume, { ...shape, filter: ['bandpass', throat, 5] });
+  v.tone('sawtooth', clicks, seconds, volume, { ...shape, filter: ['bandpass', throat.map((f) => f * 2.3), 7] });
+}
+
 type Recipe = (v: Voice, step: number) => void;
 const recipe = <T extends Record<string, Recipe>>(r: T): Record<keyof T, Recipe> => r;
 
@@ -131,12 +141,13 @@ const recipe = <T extends Record<string, Recipe>>(r: T): Record<keyof T, Recipe>
 export const SOUNDS = recipe({
   // The frog and its plane.
   ribbit: (v) => {
-    v.tone('sawtooth', [210, 260], 0.11, 0.85, { filter: ['bandpass', [700, 1000], 3], tremble: 42, hold: 0.6 });
-    v.tone('sawtooth', [250, 400, 330], 0.17, 1, { at: 0.13, filter: ['bandpass', [900, 1500], 3], tremble: 46, hold: 0.6 });
+    croak(v, 0, 0.12, [78, 92], [820, 1050], 1);
+    croak(v, 0.165, 0.17, [95, 150], [1050, 1750], 1.25);
   },
+  // The same call, but slow and sinking.
   sadRibbit: (v) => {
-    v.tone('sawtooth', [240, 215], 0.14, 0.8, { filter: ['bandpass', 800, 3], tremble: 34, hold: 0.6 });
-    v.tone('sawtooth', [230, 140], 0.36, 0.85, { at: 0.2, filter: ['bandpass', [850, 500], 3], tremble: 27, hold: 0.5 });
+    croak(v, 0, 0.2, [66, 58], [780, 700], 0.9);
+    croak(v, 0.29, 0.5, [62, 30], [820, 480], 1);
   },
   leap: (v) => v.tone('triangle', [380, 980], 0.2, 0.3, { attack: 0.02 }),
   lid: (v) => {
