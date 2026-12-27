@@ -1,13 +1,18 @@
-const KEYS = new Set(['Space', 'ArrowUp', 'KeyW']);
+const KEYS = new Set(['Space', 'ArrowUp', 'KeyW', 'Enter']);
+const PAUSE_KEYS = new Set(['Escape', 'KeyP']);
 
 /** The game's single control: held or not, by touch, mouse, pen or keyboard. */
 export class Input {
   private pointers = new Set<number>();
   private keys = new Set<string>();
   private pressed = false;
+  /** Offered each touch or click first; returns whether it took it, e.g. for a button. */
+  onTap: (x: number, y: number) => boolean = () => false;
+  onPauseKey: () => void = () => {};
 
   constructor(canvas: HTMLCanvasElement) {
     canvas.addEventListener('pointerdown', (e) => {
+      if (this.onTap(e.clientX, e.clientY)) return;
       canvas.setPointerCapture(e.pointerId);
       this.pointers.add(e.pointerId);
       this.pressed = true;
@@ -18,6 +23,7 @@ export class Input {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
     window.addEventListener('keydown', (e) => {
+      if (PAUSE_KEYS.has(e.code) && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) this.onPauseKey();
       if (!KEYS.has(e.code) || e.metaKey || e.ctrlKey || e.altKey) return;
       e.preventDefault();
       if (e.repeat) return;

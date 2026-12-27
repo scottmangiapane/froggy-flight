@@ -19,6 +19,11 @@ export class Display {
     this.ctx = ctx;
     this.resize();
     window.addEventListener('resize', () => this.resize());
+    // Phones can report their notch after the page has loaded, without a resize.
+    const probe = document.createElement('div');
+    probe.className = 'safe-area-probe';
+    document.body.append(probe);
+    new ResizeObserver(() => this.readInsets()).observe(probe);
   }
 
   private resize(): void {
@@ -29,7 +34,10 @@ export class Display {
     this.canvas.height = Math.round(this.height * dpr);
     // Setting the canvas size resets the transform, so reapply it here.
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.readInsets();
+  }
 
+  private readInsets(): void {
     const style = getComputedStyle(document.documentElement);
     const inset = (side: string) => parseFloat(style.getPropertyValue(`--safe-${side}`)) || 0;
     this.safe = {

@@ -1,7 +1,7 @@
 # Froggy Flight
 
 An endless game about a frog riding a paper plane and catching bugs, drawn on canvas with Vite and TypeScript.
-Hold (touch, mouse, Space, Up or W) to climb; release to dive.
+Hold (touch, mouse, Space, Up or W) to climb; release to dive. Escape, P or the corner button pauses.
 
 - `npm run dev`: start the dev server
 - `npm run dev:lan`: same, but reachable from a phone on your network
@@ -14,24 +14,28 @@ Hold (touch, mouse, Space, Up or W) to climb; release to dive.
 - `src/plane.ts`: flight physics; tune the feel here
 - `src/world.ts`: themed rooms, difficulty, wind, and everything that moves
 - `src/run.ts`: one attempt: collisions, catching bugs and score
-- `src/game.ts`: launching, crashing, restarting and saving the best score
+- `src/intro.ts`: the frog's escape from its terrarium
+- `src/game.ts`: launching, pausing, crashing, restarting and saving the best score
 - `src/render.ts`, `src/palettes.ts`: all drawing and colours
 - `src/display.ts`: canvas sizing, pixel density and safe areas
 - `src/input.ts`: the single hold control
 - `src/loop.ts`: frame timing
-- `src/platform.ts`: saves, haptics and app lifecycle; the only file that should know about native APIs
+- `src/platform.ts`, `src/native.ts`: saves, haptics and app lifecycle, on the web and in the app
 - `public/`: files copied into the build as they are
 
-## Adding Capacitor later
+## Android app
+
+The web build runs inside a [Capacitor](https://capacitorjs.com) app in `android/`.
+With the Android SDK installed and a phone attached:
 
 ```sh
-npm install @capacitor/core @capacitor/ios @capacitor/android
-npm install -D @capacitor/cli
-npx cap init --web-dir dist
-npx cap add ios
-npx cap add android
-npm run build && npx cap sync
+export ANDROID_HOME=~/Library/Android/sdk
+export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+npm run android
 ```
 
-Then add a native implementation in `src/platform.ts`, using
-`@capacitor/preferences`, `@capacitor/haptics` and `@capacitor/app`.
+That builds the game, copies it into the app and installs a debug version.
+`MainActivity.java` handles full screen, the splash screen and pausing for the notification shade.
+The logo is `ic_launcher_foreground.xml`; `public/favicon.svg` is the same drawing.
+
+For iOS, `npm install @capacitor/ios && npx cap add ios`.

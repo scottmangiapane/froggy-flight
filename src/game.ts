@@ -1,7 +1,8 @@
 import type { Display } from './display.ts';
 import type { Input } from './input.ts';
+import { LANDED, LAUNCH_SECONDS } from './intro.ts';
 import { platform } from './platform.ts';
-import { render } from './render.ts';
+import { onPauseButton, render } from './render.ts';
 import { type Catch, createRun, score, stepRun, type Run } from './run.ts';
 import { extendWorld, FLOOR, stepWorld, type Theme, trimWorld } from './world.ts';
 
@@ -15,7 +16,10 @@ const TRAIL_SECONDS = 0.7;
 export class Game {
   run: Run = newRun();
   private opening = openingOf(this.run);
-  private state: 'waiting' | 'flying' | 'crashed' = 'waiting';
+  /** Waiting is the frog in its terrarium; launching is its leap into the plane. */
+  private state: 'waiting' | 'launching' | 'flying' | 'crashed' = 'waiting';
+  private paused = false;
+  private launchTime = 0;
   private time = 0;
   private crashTime = 0;
   private crash = { x: 0, y: 0, vx: 0, vy: 0, angle: 0 };
@@ -27,23 +31,54 @@ export class Game {
     private readonly display: Display,
     private readonly input: Input,
     private best: number,
-  ) {}
+  ) {
+    input.onTap = (x, y) => {
+      if (!this.canPause || !onPauseButton(display, x, y)) return false;
+      this.pause();
+      return true;
+    };
+    input.onPauseKey = () => {
+      if (this.paused) this.paused = false;
+      else this.pause();
+    };
+  }
 
-  /** Holds the plane still until the next press, e.g. after switching apps. */
+  private get canPause(): boolean {
+    return !this.paused && (this.state === 'flying' || this.state === 'launching');
+  }
+
+  /** Freezes everything until the next press, e.g. after switching apps. */
   pause(): void {
     this.input.release();
-    if (this.state === 'flying') this.state = 'waiting';
+    if (this.canPause) this.paused = true;
+  }
+
+  /** The back button pauses a flight. Otherwise it's left to close the app. */
+  back(): boolean {
+    if (!this.canPause) return false;
+    this.pause();
+    return true;
   }
 
   /** dt is the time since the last frame, in seconds. */
   update(dt: number): void {
+    if (this.paused) {
+      if (!this.input.consumePress()) return;
+      this.paused = false;
+    }
     this.time += dt;
     this.wipe = Math.max(0, this.wipe - dt / WIPE_SECONDS);
     this.popups = this.popups.filter((p) => this.time - p.t < 0.9);
     const pressed = this.input.consumePress();
 
     if (this.state === 'waiting' && pressed) {
-      this.state = 'flying';
+      this.state = 'launching';
+      this.launchTime = 0;
+    } else if (this.state === 'launching') {
+      const landed = this.launchTime >= LANDED;
+      this.launchTime += dt;
+      if (!landed && this.launchTime >= LANDED) platform.haptic();
+      if (this.launchTime >= LAUNCH_SECONDS) this.state = 'flying';
     } else if (this.state === 'crashed') {
       this.crashTime += dt;
       this.fall(dt);
@@ -61,7 +96,8 @@ export class Game {
       popups: this.popups,
       score: score(this.run),
       best: this.best,
-      waiting: this.state === 'waiting',
+      intro: this.state === 'waiting' ? 0 : this.state === 'launching' ? this.launchTime : null,
+      paused: this.paused,
       crashTime: this.state === 'crashed' ? this.crashTime : null,
       crashPose: this.crash,
       wipe: this.wipe,
@@ -97,7 +133,7 @@ export class Game {
     // Being caught means being crumpled and tossed away.
     const [vx, vy] = this.run.caught ? [-190, -480] : [-70, -160];
     this.crash = { x: plane.x, y: plane.y, vx, vy, angle: -plane.angle };
-    platform.haptic();
+    platform.haptic('heavy');
     const final = score(this.run);
     if (final > this.best) {
       this.best = final;

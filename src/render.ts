@@ -1,5 +1,6 @@
 import type { Display } from './display.ts';
 import { blend, paletteFor, type Palette } from './palettes.ts';
+import { introPose, LAUNCH_SECONDS, SHELF, TERRARIUM } from './intro.ts';
 import type { Plane } from './plane.ts';
 import { type Catch, MAX_STREAK, mouthOf, type Run } from './run.ts';
 import { flameHeight, personPose, roomAt, sizzle, STOVE_DRAFT, toasterHeat, toastPoses } from './world.ts';
@@ -30,8 +31,9 @@ export interface Scene {
   popups: (Catch & { t: number })[];
   score: number;
   best: number;
-  /** Waiting for a press before flying. */
-  waiting: boolean;
+  /** Seconds into the frog's escape: 0 until the first press, and null once flying. */
+  intro: number | null;
+  paused: boolean;
   /** Seconds since the crash, or null while flying. */
   crashTime: number | null;
   crashPose: { x: number; y: number; angle: number };
@@ -46,7 +48,10 @@ export function render(display: Display, scene: Scene): void {
   const scale = Math.min(height / WORLD_HEIGHT, width / MIN_VIEW_WIDTH);
   const viewW = width / scale;
   const viewH = height / scale;
-  const left = plane.x - viewW * PLANE_SCREEN_X;
+  // On a narrow screen, starts far enough back to show the whole shelf.
+  const start = scene.intro === null ? 0 : 1 - (scene.intro / LAUNCH_SECONDS) ** 2;
+  const usual = plane.x - viewW * PLANE_SCREEN_X;
+  const left = usual + Math.min(0, SHELF.x - 24 - usual) * start;
   const right = left + viewW;
   const top = (WORLD_HEIGHT - viewH) / 2;
   const visible = (x0: number, x1: number) => x1 > left - 80 && x0 < right + 80;
@@ -113,6 +118,7 @@ export function render(display: Display, scene: Scene): void {
       drawBed(ctx, b, paletteAt(b.x), world.time, darkAt(b.x), landed);
     }
   }
+  if (visible(SHELF.x, SHELF.x + SHELF.w)) drawShelf(ctx, scene, paletteAt(0), wake);
   for (const s of world.showers) {
     if (visible(s.x, s.x + s.w)) drawShower(ctx, s, paletteAt(s.x), time);
   }
@@ -164,12 +170,19 @@ export function render(display: Display, scene: Scene): void {
 
   drawTrail(ctx, scene.trail);
   if (scene.crashTime === null && darkAt(plane.x)) drawGlow(ctx, plane.x, plane.y, 70, '#ffffff');
-  if (scene.crashTime === null) {
-    drawPlane(ctx, scene, scene.waiting ? Math.sin(time * 2.4) * 7 : 0);
+  if (scene.intro !== null) {
+    drawEscape(ctx, scene, paletteAt(0));
+  } else if (scene.crashTime === null) {
+    drawPlane(ctx, scene, 0);
   } else {
     drawCrumple(ctx, scene.crashPose, time);
   }
   for (const b of world.bugs) {
+    // The first one was teasing the frog through the glass.
+    if (scene.intro !== null && b === world.bugs[0]) {
+      drawBug(ctx, b.kind, temptingPose(bugPose(b, world.time), scene.intro, time), paletteAt(b.x), false, time);
+      continue;
+    }
     if (b.state !== 'caught' && visible(b.x - 130, b.x + 130)) {
       drawBug(ctx, b.kind, bugPose(b, world.time), paletteAt(b.x), darkAt(b.x), time);
     }
@@ -179,7 +192,6 @@ export function render(display: Display, scene: Scene): void {
   }
   if (scene.crashTime === null) drawTongue(ctx, scene, paletteAt(plane.x), darkAt(plane.x));
   drawPopups(ctx, scene, paletteAt(plane.x));
-  if (scene.waiting) drawHint(ctx, plane.x + 6, plane.y + 125, time);
   ctx.restore();
 
   const palette = paletteAt(plane.x);
@@ -190,7 +202,12 @@ export function render(display: Display, scene: Scene): void {
     ctx.globalAlpha = 1;
   }
   drawScore(display, scene, palette);
-  if (scene.waiting && scene.score === 0) drawTitle(display);
+  if (scene.intro !== null) {
+    const shelfEnd = (SHELF.x + SHELF.w - left) * scale;
+    drawTitle(display, shelfEnd, time, Math.max(0, 1 - scene.intro / 0.3));
+  }
+  if (scene.paused) drawPaused(display);
+  else if (scene.crashTime === null && scene.intro === null) drawPauseButton(display, palette);
 }
 
 function drawRoom(ctx: Ctx, room: Room, dark: boolean, left: number, right: number, top: number, viewH: number): void {
@@ -2869,14 +2886,14 @@ function drawCat(
   ctx.restore();
 }
 
-function drawPlane(ctx: Ctx, scene: Scene, bob: number): void {
+function drawPlane(ctx: Ctx, scene: Scene, bob: number, rider = true): void {
   const { time } = scene;
   const { plane } = scene.run;
   const sinceCatch = time - (scene.popups.filter((p) => p.kind !== null).at(-1)?.t ?? -9);
   ctx.save();
   ctx.translate(plane.x, plane.y + bob);
   ctx.rotate(-plane.angle + (plane.stalled ? Math.sin(time * 40) * 0.07 : 0));
-  drawFrog(ctx, {
+  if (rider) drawFrog(ctx, {
     lean: Math.max(-1, Math.min(1, plane.angle * 1.8)),
     scared: plane.stalled,
     // Frogs love the rain, whatever it does to the plane.
@@ -2965,19 +2982,198 @@ function drawHint(ctx: Ctx, x: number, y: number, time: number): void {
   ctx.restore();
 }
 
-function drawTitle({ ctx, width, height, safe }: Display): void {
-  const size = Math.min(76, width / 7.5);
+function drawTitle(display: Display, shelfEnd: number, time: number, alpha: number): void {
+  const { ctx, width, height, safe } = display;
+  if (alpha === 0) return;
+  // Beside the shelf if there's room, otherwise above it.
+  const room = width - safe.right - shelfEnd;
+  const beside = room > height * 0.9;
+  const x = beside ? shelfEnd + room / 2 : width / 2;
+  const size = Math.min(84, (beside ? room : width) / 7.2);
+  const y = beside ? height * 0.4 : safe.top + Math.max(size * 1.9, height * 0.17);
   ctx.save();
+  ctx.globalAlpha = alpha;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
   ctx.font = `900 ${size}px ${FONT}`;
-  const y = safe.top + Math.max(size * 1.5, height * 0.2);
   ctx.strokeStyle = FROG_DARK;
   ctx.lineWidth = size * 0.22;
-  ctx.strokeText('Froggy Flight', width / 2, y);
+  ctx.strokeText('Froggy Flight', x, y);
   ctx.fillStyle = '#d9f99d';
-  ctx.fillText('Froggy Flight', width / 2, y);
+  ctx.fillText('Froggy Flight', x, y);
+  if (alpha === 1) drawHint(ctx, x, beside ? y + size * 1.55 : height - safe.bottom - height * 0.1, time);
+  ctx.restore();
+}
+
+/** The shelf by the first flight, with the terrarium the frog escaped from. */
+function drawShelf(ctx: Ctx, scene: Scene, p: Palette, wake: Wake): void {
+  const { x, y, w, h } = TERRARIUM;
+  const pose = introPose(scene.intro ?? LAUNCH_SECONDS, scene.time);
+  drawSolid(ctx, { kind: 'bookcase', ...SHELF }, p, scene.time, false, wake);
+  ctx.save();
+  ctx.lineCap = 'round';
+  // Inside, from the back: misty glass, plants, soil and a pool.
+  ctx.save();
+  box(ctx, x, y, w, h, 12);
+  ctx.clip();
+  ctx.fillStyle = blend(p.wall, '#e6fff4', 0.62);
+  ctx.fillRect(x, y, w, h);
+  const leaf = (lx: number, angle: number, length: number, color: string) => {
+    ctx.save();
+    ctx.translate(lx, y + h - 24);
+    ctx.rotate(angle + Math.sin(scene.time * 1.3 + lx) * 0.03);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-11, -length * 0.55, 0, -length);
+    ctx.quadraticCurveTo(11, -length * 0.55, 0, 0);
+    ctx.fill();
+    ctx.restore();
+  };
+  for (const [lx, a, length] of [[20, -0.35, 62], [26, 0.05, 82], [32, 0.4, 58], [124, -0.3, 54], [131, 0.12, 70]] as const) {
+    leaf(x + lx, a, length, length > 60 ? '#4dba78' : '#36995f');
+  }
+  ctx.fillStyle = '#8a5a3c';
+  ctx.fillRect(x, y + h - 28, w, 28);
+  ctx.fillStyle = '#6f452d';
+  for (let i = 0; i < 9; i++) circle(ctx, x + 9 + i * 17, y + h - 10 - (i % 3) * 5, 3);
+  ctx.fillStyle = '#6cc4f5';
+  ctx.beginPath();
+  ctx.ellipse(x + 112, y + h - 27, 25, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#b9b4c7';
+  for (const [sx, r] of [[84, 6], [140, 7]] as const) circle(ctx, x + sx, y + h - 27, r);
+  ctx.restore();
+
+  if (pose.frog.phase === 'home') {
+    const { frog } = pose;
+    ctx.save();
+    ctx.translate(frog.x, frog.y);
+    ctx.scale(2 - frog.squash, frog.squash);
+    drawFrogLegs(ctx, 0);
+    drawFrog(ctx, { ...EAGER, time: scene.time });
+    ctx.restore();
+  }
+
+  // The front pane, the frame and the lid, which gets flung open.
+  ctx.fillStyle = '#ffffff';
+  ctx.globalAlpha = 0.3;
+  polygon(ctx, [[x + 14, y + 74], [x + 58, y + 14], [x + 76, y + 14], [x + 14, y + 98]]);
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = p.solid;
+  ctx.lineWidth = 7;
+  box(ctx, x, y, w, h, 12);
+  ctx.stroke();
+  ctx.save();
+  ctx.translate(x - 2, y - 5);
+  // Overshoots, then falls back.
+  ctx.rotate(-1.95 * (1 - (1 - pose.lid) ** 3));
+  ctx.fillStyle = p.accent;
+  box(ctx, 0, -7, w + 4, 12, 5);
+  ctx.fill();
+  ctx.fillStyle = p.solid;
+  box(ctx, w / 2 - 13, -14, 30, 8, 4);
+  ctx.fill();
+  ctx.restore();
+  ctx.restore();
+}
+
+/** What the frog looks like when it isn't flying. */
+const EAGER: FrogMood = { lean: 0.15, scared: false, blissful: false, full: 0, open: false, time: 0 };
+
+/** Back legs: folded at 0, stretched out behind at 1. They're hidden once it's in the plane. */
+function drawFrogLegs(ctx: Ctx, stretch: number): void {
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const knee: Point = [-20 + stretch * 1, -12 + stretch * 14];
+  const foot: Point = [-14 - stretch * 26, 3 + stretch * 10];
+  const toes: Point = [foot[0] + 13 - stretch * 24, foot[1] + stretch * 5];
+  for (const [color, width] of [[FROG_DARK, 12], [FROG, 7]] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    line(ctx, [[-8, -7], knee, foot, toes]);
+  }
+}
+
+/** The plane on the shelf, and the frog on its way into it. */
+function drawEscape(ctx: Ctx, scene: Scene, p: Palette): void {
+  const t = scene.intro!;
+  const { planeX, frog } = introPose(t, scene.time);
+  ctx.save();
+  ctx.translate(planeX, 0);
+  if (planeX < -4) {
+    // A shadow while it's still on the shelf.
+    ctx.fillStyle = p.solid;
+    ctx.globalAlpha = 0.25;
+    ctx.fillRect(-24, SHELF.y - 2, 50, 4);
+    ctx.globalAlpha = 1;
+  }
+  drawPlane(ctx, scene, 0, frog.phase === 'aboard');
+  ctx.restore();
+  if (frog.phase !== 'jump') return;
+  ctx.save();
+  ctx.translate(frog.x, frog.y);
+  ctx.rotate(frog.angle);
+  // Tucks its legs in before it lands.
+  drawFrogLegs(ctx, frog.angle < -0.1 ? 1 : Math.max(0, 1 - (frog.angle + 0.1) * 2));
+  drawFrog(ctx, { ...EAGER, open: true, time: scene.time });
+  ctx.restore();
+}
+
+/** A fly buzzing over the plane, which makes off as the frog gives chase. */
+function temptingPose(from: { x: number; y: number }, t: number, time: number): { x: number; y: number } {
+  const u = Math.min(1, t / LAUNCH_SECONDS);
+  const away = u * u * (3 - 2 * u);
+  const x = -72 + Math.sin(time * 1.7) * 42;
+  const y = 212 + Math.sin(time * 3.4) * 15;
+  return { x: x + (from.x - x) * away, y: y + (from.y - y) * away };
+}
+
+/** Top left, where a thumb is least likely to be. Sizes are in screen pixels. */
+const pauseButton = ({ safe }: Display) => ({ x: safe.left + 38, y: safe.top + 38, r: 21 });
+
+export function onPauseButton(display: Display, x: number, y: number): boolean {
+  const button = pauseButton(display);
+  // Easier to hit than it looks.
+  return Math.hypot(x - button.x, y - button.y) < button.r + 17;
+}
+
+function drawPauseButton(display: Display, p: Palette): void {
+  const { ctx } = display;
+  const { x, y, r } = pauseButton(display);
+  ctx.save();
+  ctx.globalAlpha = 0.55;
+  ctx.fillStyle = p.solid;
+  circle(ctx, x, y, r);
+  ctx.globalAlpha = 0.95;
+  ctx.fillStyle = '#ffffff';
+  for (const side of [-1, 1]) {
+    box(ctx, x + side * 5.5 - 2.5, y - 8, 5, 16, 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawPaused({ ctx, width, height }: Display): void {
+  ctx.save();
+  ctx.fillStyle = '#14161f';
+  ctx.globalAlpha = 0.5;
+  ctx.fillRect(0, 0, width, height);
+  ctx.globalAlpha = 1;
+  const r = Math.min(58, height * 0.15);
+  ctx.translate(width / 2, height / 2);
+  ctx.fillStyle = FROG_DARK;
+  circle(ctx, 0, 0, r + 6);
+  ctx.fillStyle = FROG;
+  circle(ctx, 0, 0, r);
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = r * 0.16;
+  ctx.lineJoin = 'round';
+  const play: Point[] = [[-r * 0.24, -r * 0.38], [r * 0.42, 0], [-r * 0.24, r * 0.38]];
+  polygon(ctx, play);
+  outline(ctx, play);
   ctx.restore();
 }
 
@@ -2991,13 +3187,14 @@ function drawScore({ ctx, width, safe }: Display, scene: Scene, p: Palette): voi
   ctx.strokeStyle = p.solid;
   ctx.fillStyle = '#ffffff';
   const ended = scene.crashTime !== null;
-  if (!scene.waiting || scene.score > 0) {
+  const waiting = scene.intro !== null;
+  if (!waiting) {
     ctx.font = `800 ${ended ? 60 : 40}px ${FONT}`;
     ctx.lineWidth = 8;
     ctx.strokeText(String(scene.score), x, y);
     ctx.fillText(String(scene.score), x, y);
   }
-  if (!ended && !scene.waiting && scene.run.streak > 0) {
+  if (!ended && !waiting && scene.run.streak > 0) {
     // One little fly per bug in the streak.
     const count = Math.min(scene.run.streak, MAX_STREAK);
     for (let i = 0; i < count; i++) {
@@ -3015,7 +3212,7 @@ function drawScore({ ctx, width, safe }: Display, scene: Scene, p: Palette): voi
     }
     ctx.strokeStyle = p.solid;
   }
-  if ((ended || scene.waiting) && scene.best > 0) {
+  if ((ended || scene.intro === 0) && scene.best > 0) {
     const by = y + (ended ? 72 : 0);
     ctx.font = `700 24px ${FONT}`;
     ctx.lineWidth = 6;

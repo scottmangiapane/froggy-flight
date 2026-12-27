@@ -1217,7 +1217,8 @@ function addChunk(w: World): void {
       const x = vent(90);
       const width = addBed(w, 'sofa', x, 420);
       busy('pillows', x + width / 2, FLOOR - BED_KINDS.sofa.height, mix(3.2, 2.6, d));
-      bug(x + width / 2, range(440, 480));
+      // Any lower and there is no getting out again.
+      bug(x + width / 2, range(385, 405));
       finish(x + width);
       break;
     }

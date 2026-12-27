@@ -1,14 +1,15 @@
-/**
- * Everything that differs between the web and a native app goes through here.
- * To add Capacitor, write another implementation and choose it at the bottom.
- */
+import { Capacitor } from '@capacitor/core';
+
+/** Everything that differs between the web and the phone app goes through here. */
 export interface Platform {
   /** Async because native storage is async. */
   load(key: string): Promise<string | null>;
   save(key: string, value: string): Promise<void>;
-  haptic(): void;
+  haptic(strength?: 'light' | 'heavy'): void;
   /** Reports when the app goes to the background (false) or returns (true). */
   onActiveChange(callback: (active: boolean) => void): void;
+  /** Android's back gesture. The callback says whether it was used; if not, the app closes. */
+  onBack(callback: () => boolean): void;
 }
 
 const web: Platform = {
@@ -26,12 +27,13 @@ const web: Platform = {
       console.warn('Could not save', error);
     }
   },
-  haptic() {
-    navigator.vibrate?.(10);
+  haptic(strength = 'light') {
+    navigator.vibrate?.(strength === 'heavy' ? 30 : 10);
   },
   onActiveChange(callback) {
     document.addEventListener('visibilitychange', () => callback(!document.hidden));
   },
+  onBack() {},
 };
 
-export const platform: Platform = web;
+export const platform: Platform = Capacitor.isNativePlatform() ? (await import('./native.ts')).native : web;
