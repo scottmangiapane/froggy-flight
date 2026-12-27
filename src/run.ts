@@ -397,7 +397,8 @@ export function hitsAt(run: Run, x: number, y: number, radius: number): boolean 
     if (Math.abs(a.x - x) < 370 && hitsPerformer(a, world.time, x, y, radius)) return true;
   }
   for (const g of world.gadgets) {
-    if (Math.abs(g.x - x) < 460 && !pops(g) && distanceTo(g, world.time, x, y) < radius) return true;
+    // Far enough for a cannonball on its second bounce.
+    if (Math.abs(g.x - x) < 640 && !pops(g) && distanceTo(g, world.time, x, y) < radius) return true;
   }
   for (const o of world.dominoes) {
     if (x > o.x - 100 && hitsDominoes(o, world.time, x, y, radius)) return true;

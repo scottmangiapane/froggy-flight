@@ -1,4 +1,4 @@
-import { type Gadget, gadgetWind, type GadgetKind, shapesOf, stepGadget } from './gadgets.ts';
+import { CANNON, HOOP, KID, type Gadget, gadgetWind, type GadgetKind, shapesOf, stepGadget } from './gadgets.ts';
 import { OUTSIDE_PALETTE, PALETTE_COUNT } from './palettes.ts';
 import type { Plane } from './plane.ts';
 
@@ -814,9 +814,9 @@ export function pillowPose(a: Performer, time: number): { x: number; y: number; 
   const beat = (((time / a.period + a.phase) % 1) + 1) % 1 * 2;
   const from = beat < 1 ? -1 : 1;
   // Held for a moment, then thrown.
-  const f = clamp01(((beat % 1) - 0.42) / 0.58);
+  const f = clamp01(((beat % 1) - 0.52) / 0.48);
   const reach = PILLOW_SPAN - 34;
-  const y = a.y - 118 - 160 * 4 * f * (1 - f);
+  const y = a.y - 118 - 245 * 4 * f * (1 - f);
   return { x: a.x + from * reach * (1 - 2 * f), y, angle: -from * f * Math.PI * 2, from, f };
 }
 
@@ -827,9 +827,10 @@ export const BALL_RADIUS = 14;
 /** A paper ball on its way to the basket. f is 0 while it's still in hand. */
 export function ballPose(a: Performer, time: number): { x: number; y: number; f: number; windup: number } {
   const c = cycle(a, time);
-  const hold = a.period - 1.2;
-  const f = clamp01((c - hold) / 1.15);
-  return { x: a.x - 52 - (TOSS - 52) * f, y: mix(a.y - 104, FLOOR - 58, f) - 930 * f * (1 - f), f, windup: clamp01(c / hold) };
+  const hold = a.period - 1.4;
+  // High enough to fly under, and slow enough to see coming.
+  const f = clamp01((c - hold) / 1.35);
+  return { x: a.x - 52 - (TOSS - 52) * f, y: mix(a.y - 104, FLOOR - 58, f) - 1250 * f * (1 - f), f, windup: clamp01(c / hold) };
 }
 
 export const DRYER_REACH = 340;
@@ -1183,6 +1184,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
     bench: { weight: 3, from: 0 },
     runner: { weight: 2, from: 0 },
     skipper: { weight: 3, from: 0 },
+    hoops: { weight: 5, from: 0 },
     rack: { weight: 2, from: 0 },
     bag: { weight: 4, from: 0 },
     headwind: { weight: 1, from: 0 },
@@ -1224,6 +1226,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
     hanging: { weight: 3, from: 0 },
     train: { weight: 5, from: 0 },
     jackbox: { weight: 5, from: 0 },
+    cannon: { weight: 5, from: 0 },
     balloons: { weight: 5, from: 0 },
     mobile: { weight: 4, from: 0 },
     blocks: { weight: 3, from: 0 },
@@ -1631,7 +1634,7 @@ function addChunk(w: World): void {
       // Close behind the vent, while there's still plenty of height.
       const x = vent(90);
       const width = addBed(w, 'sofa', x, 420);
-      busy('pillows', x + width / 2, FLOOR - BED_KINDS.sofa.height, mix(3.2, 2.6, d));
+      busy('pillows', x + width / 2, FLOOR - BED_KINDS.sofa.height, mix(4.2, 3.6, d));
       // Any lower and there is no getting out again.
       bug(x + width / 2, range(410, 425));
       finish(x + width);
@@ -1657,8 +1660,8 @@ function addChunk(w: World): void {
       w.solids.push({ kind: 'bin', x, y: FLOOR - 74, w: 56, h: 74 });
       w.solids.push({ kind: 'seat', x: px - 42, y: SEAT, w: 84, h: FLOOR - SEAT, look: 1 });
       busy('tosser', px, 512, mix(2.5, 2, d));
-      // Under the arc, for anyone brave enough.
-      bug(x + 190, range(445, 500));
+      // Under the arc, but high enough to be on the way over the thrower's head.
+      bug(x + 190, range(365, 410));
       finish(px + 60);
       break;
     }
@@ -2028,9 +2031,9 @@ function addChunk(w: World): void {
     case 'fish': {
       const x = vent(undefined, true) + 180;
       const y = range(520, 548);
-      gadget('fish', x, y, range(150, mix(175, 210, d)), mix(4.2, 3.4, d));
-      // Between the bowls, under the leap.
-      bug(x, y - range(50, 80));
+      gadget('fish', x, y, range(225, mix(245, 270, d)), mix(4.8, 4.1, d));
+      // Between the bowls, under the leap, and no lower than their rims.
+      bug(x, y - range(90, 120));
       finish(x + 185);
       break;
     }
@@ -2042,11 +2045,33 @@ function addChunk(w: World): void {
       finish(x + 90);
       break;
     }
+    case 'hoops': {
+      const x = vent() + HOOP + 60;
+      gadget('hoops', x, FLOOR - 167, 0, mix(3.4, 2.8, d));
+      // It's a long way since the last vent, so there's one under the shot to climb over the player with.
+      w.vents.push({ x: x - 250, w: 140, strength: mix(430, 400, d) });
+      // Under the shot, like the office's.
+      bug(x - 175, range(345, 385));
+      finish(x + 60);
+      break;
+    }
+    case 'cannon': {
+      const x = vent() + CANNON.reach - 60;
+      gadget('cannon', x, FLOOR, range(225, mix(260, 300, d)), mix(3.1, 2.5, d));
+      // Behind it, for diving to once the shot's gone over.
+      bug(x + 160, range(350, 420));
+      finish(x + 70);
+      break;
+    }
     case 'drone': {
-      const x = vent(undefined, true) + 170;
-      gadget('drone', x, range(330, 420), range(50, mix(65, 90, d)), mix(4.4, 3.4, d));
-      bug(x, range(500, 560));
-      finish(x + 170);
+      // The child runs off as you get near, so this needs a clear floor for as far as they'll go.
+      const x = vent() + 60;
+      const run = KID.seconds * KID.speed;
+      gadget('drone', x, range(300, 370), range(40, mix(45, 65, d)), mix(4.4, 3.4, d));
+      // Far enough on that there has to be another way up.
+      w.vents.push({ x: x + run * 0.55, w: 140, strength: mix(430, 400, d) });
+      bug(x + run + 130, range(340, 420));
+      finish(x + run + 110);
       break;
     }
     case 'skipper': {
@@ -2059,7 +2084,7 @@ function addChunk(w: World): void {
     case 'sheep': {
       const x = vent(undefined, true) + 40;
       const width = addBed(w, 'bed', x, 400);
-      gadget('sheep', x + 200, FLOOR - 150, range(150, mix(175, 205, d)), mix(4.6, 3.6, d));
+      gadget('sheep', x + 200, FLOOR - 150, range(115, mix(135, 185, d)), mix(4.6, 3.6, d));
       bug(x + width + 80, range(350, 420));
       finish(x + width + 80, 160);
       break;
@@ -2515,7 +2540,7 @@ function addOutside(w: World): void {
     if (kind === 'dog') size = mix(84, 108, d);
     else if (kind === 'umbrella') [y, ahead] = [FLOOR - 167, 170];
     else if (kind === 'mower') [size, period, ahead] = [150, mix(5.5, 4.4, d), 330];
-    else if (kind === 'line') [y, size, period, ahead] = [FLOOR - mix(272, 300, d), mix(120, 145, d), mix(3.4, 2.7, d), 330];
+    else if (kind === 'line') [y, size, period, ahead] = [FLOOR - mix(240, 268, d), mix(110, 130, d), mix(3.4, 2.7, d), 330];
     else if (kind === 'bin') [ahead, top] = [330, 340];
     else if (kind === 'owl') [y, size] = [mix(262, 280, rng()), mix(130, 215, rng())];
     else if (kind === 'hose') [size, ahead] = [mix(165, 215, d), 300];

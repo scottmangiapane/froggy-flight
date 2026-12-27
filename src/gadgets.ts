@@ -1,5 +1,5 @@
 import type { Plane } from './plane.ts';
-import { CEILING, FLOOR, rush, type Wind } from './world.ts';
+import { CEILING, CHILD, FLOOR, rush, type Wind } from './world.ts';
 
 /**
  * Everything that has its own little routine: toys, instruments, plants, ghosts.
@@ -24,7 +24,9 @@ export type GadgetKind =
   // Doorways
   | 'catflap'
   // Elsewhere
-  | 'fish' | 'chef' | 'drone' | 'skipper' | 'sheep';
+  | 'fish' | 'chef' | 'drone' | 'skipper' | 'sheep'
+  // Things that throw things
+  | 'hoops' | 'cannon';
 
 export interface Gadget {
   kind: GadgetKind;
@@ -46,7 +48,7 @@ export interface Gadget {
 }
 
 /** Only these wait for the plane, from this far away. */
-const NOTICES: Partial<Record<GadgetKind, number>> = { jackbox: 400, bat: 520, knight: 330, dog: 620, umbrella: 620, bin: 720, owl: 620, pond: 420, catflap: 820 };
+const NOTICES: Partial<Record<GadgetKind, number>> = { jackbox: 400, bat: 520, knight: 330, dog: 620, umbrella: 620, bin: 720, owl: 620, pond: 420, catflap: 820, drone: 330 };
 
 /** Harmless: they pop and give the plane a nudge. */
 export const pops = (g: Gadget) => g.kind === 'balloon' || g.kind === 'bubble';
@@ -57,7 +59,7 @@ export const POP_LIFT = 95;
 const SCARY: readonly GadgetKind[] = [
   'train', 'jackbox', 'mobile', 'tuba', 'trombone', 'metronome', 'flytrap', 'beehive', 'ghost', 'bat', 'spider', 'knight',
   'fish', 'chef', 'drone', 'skipper', 'sheep', 'dog', 'umbrella',
-  'line', 'hose', 'tubeman', 'owl',
+  'line', 'hose', 'tubeman', 'owl', 'hoops', 'cannon',
 ];
 export const isScary = (g: Gadget) => SCARY.includes(g.kind);
 
@@ -312,7 +314,8 @@ export function fishPose(g: Gadget, time: number): { x: number; y: number; angle
   const b = beat(g, time) * 2;
   const from = b < 1 ? -1 : 1;
   const u = b % 1;
-  const f = clamp01((u - 0.36) / 0.64);
+  // As long in the bowl as out of it, which is time to slip by.
+  const f = clamp01((u - 0.52) / 0.48);
   const start = g.y - 40;
   const slope = -g.size * 4 * (1 - 2 * f);
   return {
@@ -321,7 +324,7 @@ export function fishPose(g: Gadget, time: number): { x: number; y: number; angle
     angle: Math.atan2(slope, BOWL.apart * 2),
     f,
     from,
-    swim: u < 0.36 ? u / 0.36 : 0,
+    swim: u < 0.52 ? u / 0.52 : 0,
   };
 }
 
@@ -332,9 +335,46 @@ export function pancakePose(g: Gadget, time: number): { x: number; y: number; f:
   return { x: g.x - 98, y: FLOOR - 146 - g.size * 4 * f * (1 - f), f, flick: b < 0.42 ? clamp01((b - 0.28) / 0.14) : 0 };
 }
 
+/** How far the basket is from the player. */
+export const HOOP = 350;
+/** Worked out when needed, as FLOOR isn't there yet when this file loads. */
+export const rimY = () => FLOOR - 150;
+/** The basketball: bounced on the spot, then thrown. f is 0 until it leaves their hands, and past 1 as it drops out of the net. */
+export function hoopsPose(g: Gadget, time: number): { x: number; y: number; f: number } {
+  const c = beat(g, time) * g.period;
+  const hold = g.period - 1.95;
+  if (c < hold) {
+    // Dribbles, then brings it up to throw.
+    const up = clamp01((c - hold + 0.35) / 0.35);
+    const bounce = Math.abs(Math.sin((c / 0.36) * Math.PI));
+    return { x: g.x - 50, y: mix(FLOOR - 20 - bounce * 120, g.y - 112, ease(up)), f: 0 };
+  }
+  const f = (c - hold) / 1.35;
+  if (f <= 1) return { x: g.x - 50 - (HOOP - 50) * f, y: mix(g.y - 112, rimY() - 12, f) - 1020 * f * (1 - f), f };
+  return { x: g.x - HOOP, y: Math.min(FLOOR - 20, rimY() - 12 + 700 * ((f - 1) * 1.35) ** 2 + 120 * (f - 1)), f };
+}
+
+export const CANNON = { reach: 470, ball: 17 };
+/** The ball, in the air or bouncing off across the floor, or null while it's loading. */
+export function cannonBall(g: Gadget, time: number): { x: number; y: number; f: number } | null {
+  const c = beat(g, time) * g.period - (g.period - 1.75);
+  if (c < 0) return null;
+  const f = c / 1.25;
+  if (f <= 1) return { x: g.x - 52 - (CANNON.reach - 52) * f, y: mix(FLOOR - 82, FLOOR - CANNON.ball, f) - g.size * 4 * f * (1 - f), f };
+  const u = c - 1.25;
+  return { x: g.x - CANNON.reach - u * 250, y: FLOOR - CANNON.ball - Math.max(0, 300 * u - 640 * u * u), f };
+}
+/** 0 to 1 as the fuse burns down. */
+export const cannonFuse = (g: Gadget, time: number) => clamp01((beat(g, time) * g.period) / (g.period - 1.75));
+
+/** How long, and how fast, the child with the drone runs. A little slower than a plane. */
+export const KID = { seconds: 3, speed: 215 };
+export const kidSpeed = (g: Gadget): number =>
+  g.kind !== 'drone' || g.t < 0 || g.t > KID.seconds ? 0 : KID.speed * clamp01(g.t / 0.35) * clamp01((KID.seconds - g.t) / 0.35);
+/** The drone keeps ahead of whoever's flying it. */
 export function dronePose(g: Gadget, time: number): { x: number; y: number; tilt: number } {
   const a = beat(g, time) * Math.PI * 2;
-  return { x: g.x + Math.sin(a) * 120, y: g.y + Math.sin(a * 2) * g.size, tilt: Math.cos(a) * 0.2 };
+  return { x: g.x + 135 + Math.sin(a) * 75, y: g.y + Math.sin(a * 2) * g.size, tilt: Math.cos(a) * 0.2 };
 }
 
 /** Height of the middle of a skipping rope, and of the feet hopping over it. */
@@ -584,11 +624,27 @@ export function shapesOf(g: Gadget, time: number): Shape[] {
     }
     case 'drone': {
       const { x, y } = dronePose(g, time);
-      return [[x - 40, y - 8, x + 40, y - 8, 8], circle(x, y + 2, 18)];
+      return [
+        [x - 40, y - 8, x + 40, y - 8, 8], circle(x, y + 2, 18),
+        circle(g.x, FLOOR - 262 * CHILD, 31 * CHILD), [g.x, FLOOR - 200 * CHILD, g.x, FLOOR - 118 * CHILD, 33 * CHILD], [g.x, FLOOR - 105 * CHILD, g.x, FLOOR - 28 * CHILD, 26 * CHILD],
+      ];
     }
     case 'skipper': {
       const { hop } = skipPose(g, time);
       return [...person(g.x, g.y - hop, FLOOR - hop), ...along(skipRope(g, time), 0.15, 0.85, 4)];
+    }
+    case 'hoops': {
+      const ball = hoopsPose(g, time);
+      const rim = rimY();
+      return [
+        ...person(g.x, g.y), circle(ball.x, ball.y, 19),
+        [g.x - HOOP - 34, rim, g.x - HOOP - 34, rim - 56, 6], [g.x - HOOP - 46, rim - 20, g.x - HOOP - 46, FLOOR, 7],
+        circle(g.x - HOOP + 30, rim, 4),
+      ];
+    }
+    case 'cannon': {
+      const ball = cannonBall(g, time);
+      return [[g.x - 40, FLOOR - 74, g.x + 22, FLOOR - 34, 23], ...(ball ? [circle(ball.x, ball.y, CANNON.ball)] : [])];
     }
     case 'sheep':
       return sheepPoses(g, time).flatMap((s): Shape[] => (s.there > 0.7 ? [[s.x - 14, s.y, s.x + 14, s.y, 21]] : []));
@@ -657,4 +713,5 @@ export function stepGadget(g: Gadget, plane: Plane, dt: number, time: number): v
     const notice = NOTICES[g.kind];
     if (notice && g.x > plane.x && g.x - plane.x < notice) g.t = 0;
   }
+  g.x += kidSpeed(g) * dt;
 }

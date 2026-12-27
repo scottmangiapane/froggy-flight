@@ -2,6 +2,7 @@ import { drawOwlTree, drawPond, GARDEN } from './draw-garden.ts';
 import { OVERHEAD } from './draw-overhead.ts';
 import { drawArm, drawHead, drawPersonBody, features, figure, GASP_SECONDS } from './draw-people.ts';
 import {
+  CANNON, cannonBall, kidSpeed, cannonFuse, HOOP, hoopsPose, rimY,
   AXE, axeAngle, axeGrip, balloonPose, BARK_REACH, barkFrom, barkPower, batPose, beePoses, BOWL, dronePose, fishPose, type Gadget, ghostPose, jackPose,
   metronomeAngle, mobilePoses, pancakePose, sheepPoses, skipPose, skipRope, slideEnd, spiderY, SPRAY, sprinklerAim, trapPose, trapStem, TRAIN,
   trainX, tubaBell, tubaPower, umbrellaPose,
@@ -10,7 +11,7 @@ import { blend, type Palette } from './palettes.ts';
 import type { Plane } from './plane.ts';
 import { box, circle, type Ctx, curve, drawGlow, line, outline, oval, type Point, polygon } from './shapes.ts';
 import { DARK_AIR, softSpray } from './soft.ts';
-import { CEILING, FLOOR } from './world.ts';
+import { CEILING, CHILD, FLOOR } from './world.ts';
 
 /** What the artwork needs to know about its surroundings. */
 export interface Light {
@@ -269,26 +270,25 @@ const drawJackbox: Artist = (ctx, g, { p, dark, plane, now }) => {
     circle(ctx, x + 5, y - 66, 7);
   }
   ctx.translate(shiver, 0);
-  // Its lid flips back.
+  // Its lid swings on a hinge: rattling as it winds up, then flipping right back.
   ctx.fillStyle = p.solid;
-  if (out > 0) {
-    ctx.save();
-    ctx.translate(g.x + 48, top);
-    ctx.rotate(1.9);
-    box(ctx, -96, -6, 96, 10, 4);
-    ctx.fill();
-    ctx.restore();
-  } else {
-    box(ctx, g.x - 52, top - 6 - winding * 5, 104, 11, 4);
-    ctx.fill();
-  }
-  box(ctx, g.x - 50, top, 100, 74, 7);
+  ctx.save();
+  ctx.translate(g.x + 47, top - 1);
+  ctx.rotate(out > 0 ? 1.9 * out : winding * (0.05 + Math.sin(now * 47) * 0.02));
+  box(ctx, -99, -5, 104, 11, 4);
+  ctx.fill();
+  ctx.restore();
+  box(ctx, g.x - 50, top, 100, 74, [7, 2, 7, 7]);
   ctx.fill();
   ctx.fillStyle = p.accent;
   box(ctx, g.x - 42, top + 8, 84, 58, 4);
   ctx.fill();
   ctx.fillStyle = night(p.bright, dark);
   star(ctx, g.x, top + 38, 23);
+  ctx.fillStyle = p.solid;
+  circle(ctx, g.x + 47, top - 1, 8);
+  ctx.fillStyle = whiteIn(dark);
+  circle(ctx, g.x + 47, top - 1, 3);
   // The handle turns as it winds up.
   const a = 0.6 + winding * 14;
   ctx.strokeStyle = p.solid;
@@ -304,17 +304,19 @@ const drawMobile: Artist = (ctx, g, { p, dark, now }) => {
   ctx.fillStyle = p.solid;
   ctx.lineWidth = 6;
   line(ctx, [[g.x, CEILING], [g.x, hub]]);
-  circle(ctx, g.x, hub, 10);
   const colors = [night(p.bright, dark), whiteIn(dark), p.accent, whiteIn(dark)];
   const ornaments = mobilePoses(g, now).map((o, i) => ({ ...o, i })).sort((a, b) => a.depth - b.depth);
+  // Paler than what they hold, as only the ornaments hurt, but not so pale that those seem to float.
+  ctx.strokeStyle = blend(p.wall, p.solid, dark ? 0.75 : 0.5);
   for (const o of ornaments) {
-    // Pale arms and strings, as only the ornaments hurt.
-    ctx.strokeStyle = p.decor;
+    const end = hub + 10 + o.depth * 7;
     ctx.lineWidth = 5;
-    line(ctx, [[g.x, hub], [o.x, hub + 10 + o.depth * 7]]);
-    ctx.strokeStyle = p.decor;
-    ctx.lineWidth = 2.5;
-    line(ctx, [[o.x, hub + 10 + o.depth * 7], [o.x, o.y - 16]]);
+    line(ctx, [[g.x, hub], [o.x, end]]);
+    ctx.lineWidth = 3;
+    line(ctx, [[o.x, end], [o.x, o.y - 16]]);
+  }
+  circle(ctx, g.x, hub, 10);
+  for (const o of ornaments) {
     const r = 23 + o.depth * 2;
     ctx.fillStyle = p.solid;
     if (o.i % 4 === 0) star(ctx, o.x, o.y, r + 6);
@@ -987,10 +989,6 @@ const drawSpider: Artist = (ctx, g, { p, dark, plane, now }) => {
   }
   ctx.fillStyle = p.solid;
   circle(ctx, g.x, y, 23);
-  // A bow tie, for the occasion.
-  ctx.fillStyle = p.accent;
-  polygon(ctx, [[g.x, y + 13], [g.x - 12, y + 7], [g.x - 12, y + 19]]);
-  polygon(ctx, [[g.x, y + 13], [g.x + 12, y + 7], [g.x + 12, y + 19]]);
   eyes(ctx, g.x, y - 5, falling ? 9 : 8, falling ? 9.5 : 7.5, Math.atan2(plane.y - y, plane.x - g.x));
 };
 
@@ -1195,8 +1193,150 @@ const drawChef: Artist = (ctx, g, light) => {
   ctx.restore();
 };
 
-const drawDrone: Artist = (ctx, g, { p, dark, now }) => {
+const drawHoops: Artist = (ctx, g, light) => {
+  const { p, dark, now } = light;
+  const ball = hoopsPose(g, now);
+  const hoop = g.x - HOOP;
+  const rim = rimY();
+  // Pole and backboard, behind the ball.
+  ctx.fillStyle = p.solid;
+  ctx.fillRect(hoop - 52, rim - 22, 12, FLOOR - rim + 22);
+  box(ctx, hoop - 82, FLOOR - 14, 70, 14, [8, 8, 0, 0]);
+  ctx.fill();
+  box(ctx, hoop - 40, rim - 62, 12, 68, 3);
+  ctx.fill();
+  const spin = ball.f > 0 ? -ball.f * 7 : 0;
+  body(ctx, g, light);
+  ctx.save();
+  ctx.translate(ball.x, ball.y);
+  ctx.rotate(spin);
+  if (dark) drawGlow(ctx, 0, 0, 40, '#ff9f43');
+  ctx.fillStyle = p.solid;
+  circle(ctx, 0, 0, 20);
+  ctx.fillStyle = '#f4803a';
+  circle(ctx, 0, 0, 16.5);
+  ctx.strokeStyle = p.solid;
+  ctx.lineWidth = 2.5;
+  line(ctx, [[-16, 0], [16, 0]]);
+  line(ctx, [[0, -16], [0, 16]]);
+  ctx.restore();
+  // The net, in front of it.
+  const swish = ball.f > 0.97 ? Math.sin((ball.f - 0.97) * 30) * 5 * Math.max(0, 1.4 - ball.f) : 0;
+  ctx.strokeStyle = whiteIn(dark);
+  ctx.lineWidth = 2.5;
+  for (let i = 0; i < 4; i++) {
+    const x = -24 + i * 16;
+    line(ctx, [[hoop + x, rim], [hoop + x * 0.6 + 8 + swish, rim + 22], [hoop + x * 0.6 - 2 + swish, rim + 42]]);
+    line(ctx, [[hoop + x, rim], [hoop + x * 0.6 - 8 + swish, rim + 22], [hoop + x * 0.6 + 2 + swish, rim + 42]]);
+  }
+  ctx.fillStyle = night('#e63946', dark);
+  box(ctx, hoop - 32, rim - 4, 66, 8, 4);
+  ctx.fill();
+  // Both hands follow the ball until it's gone, then stay up to watch.
+  const hand: Point = ball.f > 0 ? [g.x - 48, g.y - 116] : [ball.x + 8, Math.min(ball.y, g.y + 32) - 6];
+  limb(ctx, g, light, [g.x - 27, g.y - 47], hand, -14);
+  limb(ctx, g, light, [g.x + 27, g.y - 47], ball.f > 0 ? [g.x - 14, g.y - 128] : [g.x + 40, g.y + 40], ball.f > 0 ? -18 : 12);
+};
+
+const drawCannon: Artist = (ctx, g, { p, dark, now }) => {
+  const ball = cannonBall(g, now);
+  const fuse = cannonFuse(g, now);
+  const kick = ball ? Math.max(0, 1 - ball.f * 5) : 0;
+  if (ball) {
+    // A puff of smoke, then the ball: soft foam, with a stripe.
+    ctx.fillStyle = whiteIn(dark);
+    const u = ball.f * 1.8;
+    if (u < 1) {
+      ctx.globalAlpha = 0.8 * (1 - u);
+      for (const [dx, dy, r] of [[-62, -96, 15], [-84, -104, 11], [-76, -80, 10], [-50, -112, 9]] as const) circle(ctx, g.x + dx - u * 26, FLOOR + dy - u * 24, r * (0.7 + u));
+      ctx.globalAlpha = 1;
+    }
+    ctx.save();
+    ctx.globalAlpha = clamp01((1.4 - ball.f) / 0.12);
+    ctx.translate(ball.x, ball.y);
+    ctx.rotate(-ball.f * 9);
+    if (dark) drawGlow(ctx, 0, 0, 40, '#ffffff');
+    ctx.fillStyle = p.solid;
+    circle(ctx, 0, 0, CANNON.ball + 1);
+    ctx.fillStyle = night('#ff5d8f', dark);
+    circle(ctx, 0, 0, CANNON.ball - 3);
+    ctx.fillStyle = whiteIn(dark);
+    ctx.fillRect(-CANNON.ball + 4, -3.5, CANNON.ball * 2 - 8, 7);
+    ctx.restore();
+  }
+  // The barrel swells just before it goes.
+  ctx.save();
+  ctx.translate(g.x + 10, FLOOR - 42);
+  ctx.rotate(0.57);
+  const swell = !ball && fuse > 0.8 ? 1 + Math.sin(now * 45) * 0.03 + (fuse - 0.8) * 0.5 : 1;
+  ctx.translate(kick * 10, 0);
+  ctx.scale(1, swell);
+  ctx.fillStyle = p.solid;
+  box(ctx, -64, -24, 92, 48, [6, 24, 24, 6]);
+  ctx.fill();
+  ctx.fillStyle = p.accent;
+  box(ctx, -52, -18, 72, 36, [3, 18, 18, 3]);
+  ctx.fill();
+  ctx.fillStyle = p.solid;
+  box(ctx, -72, -27, 18, 54, 5);
+  ctx.fill();
+  ctx.fillStyle = whiteIn(dark);
+  star(ctx, -16, 0, 12);
+  ctx.restore();
+  // A sparkling fuse, burning down.
+  if (!ball) {
+    const [fx, fy] = [g.x + 36 + 16 * (1 - fuse), FLOOR - 44 - 24 * (1 - fuse)];
+    ctx.strokeStyle = whiteIn(dark);
+    ctx.lineWidth = 4;
+    line(ctx, [[g.x + 32, FLOOR - 42], [fx, fy]]);
+    if (dark) drawGlow(ctx, fx, fy, 50, '#ffb347');
+    ctx.fillStyle = '#ffd43b';
+    star(ctx, fx, fy, 10 + Math.sin(now * 30) * 3, now * 6);
+  }
+  // A big toy wheel.
+  ctx.fillStyle = p.solid;
+  circle(ctx, g.x + 6, FLOOR - 27, 27);
+  ctx.fillStyle = night(p.bright, dark);
+  circle(ctx, g.x + 6, FLOOR - 27, 19);
+  ctx.fillStyle = p.solid;
+  circle(ctx, g.x + 6, FLOOR - 27, 6);
+};
+
+/** The child flying it, who runs off with it when a plane turns up. */
+function drawPilot(ctx: Ctx, g: Gadget, light: Light): void {
+  const { p, dark, plane, now } = light;
+  const running = kidSpeed(g) > 0;
+  const chest = FLOOR - 167;
+  const scared = frightened(g, now) ? g.startledAt : -1;
+  ctx.save();
+  ctx.translate(g.x, FLOOR);
+  // Leans into it.
+  ctx.rotate(running ? 0.09 : 0);
+  ctx.scale(CHILD, CHILD);
+  ctx.translate(-g.x, -FLOOR);
+  drawPersonBody(ctx, figure({ x: g.x, y: chest, look: g.look, startledAt: scared, walk: running ? 1 : 0 }), dark, plane, now, 17);
+  const bob = running ? Math.sin(now * 17) * 5 : 0;
+  const pad: Point = [g.x + 10, chest + 2 + bob];
+  limb(ctx, g, light, [g.x - 27, chest - 47], [pad[0] - 20, pad[1] + 2], -14);
+  limb(ctx, g, light, [g.x + 27, chest - 47], [pad[0] + 20, pad[1] + 2], 14);
+  // The controls, with an aerial.
+  ctx.strokeStyle = p.solid;
+  ctx.lineWidth = 4;
+  line(ctx, [[pad[0] + 12, pad[1] - 8], [pad[0] + 22, pad[1] - 36]]);
+  ctx.fillStyle = p.solid;
+  box(ctx, pad[0] - 21, pad[1] - 11, 42, 24, 6);
+  ctx.fill();
+  ctx.fillStyle = p.accent;
+  for (const side of [-1, 1]) circle(ctx, pad[0] + side * 11, pad[1] + 1, 5);
+  ctx.fillStyle = Math.sin(now * 6) > 0 ? '#ff4d4d' : '#5a1f2a';
+  circle(ctx, pad[0] + 22, pad[1] - 37, 4.5);
+  ctx.restore();
+}
+
+const drawDrone: Artist = (ctx, g, light) => {
+  const { p, dark, now } = light;
   const { x, y, tilt } = dronePose(g, now);
+  drawPilot(ctx, g, light);
   // Air pushed down.
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 3;
@@ -1365,24 +1505,43 @@ const drawDog: Artist = (ctx, g, { p, plane, now }) => {
   ctx.fill();
   ctx.fillStyle = '#fbe9cf';
   circle(ctx, 14, -44, 11);
-  // Its head tips back to bark.
   ctx.translate(-34, -66);
+  // The collar stays on the neck, however far back the head goes.
+  ctx.strokeStyle = '#e63946';
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'butt';
+  ctx.beginPath();
+  ctx.arc(0, 0, 30, 0.4, 1.5);
+  ctx.stroke();
+  // Its head tips back to bark, and its jaw drops.
   ctx.rotate(power * 0.3);
+  const jaw = (draw: () => void) => {
+    ctx.save();
+    ctx.translate(-6, 9);
+    ctx.rotate(-power * 0.6);
+    draw();
+    ctx.restore();
+  };
   ctx.fillStyle = p.solid;
   circle(ctx, 0, 0, 27);
-  box(ctx, -44, -7, 40, 24 + power * 13, 10);
+  box(ctx, -44, -7, 40, 21, 10);
   ctx.fill();
-  if (power > 0) {
-    ctx.fillStyle = '#e4577a';
-    box(ctx, -36, 6, 30, 7 + power * 9, 4);
+  jaw(() => {
+    box(ctx, -32, -4, 34, 15, 7);
     ctx.fill();
-  }
+    // The inside of its mouth, back where the jaws meet.
+    polygon(ctx, [[0, -6], [-24, -power * 14], [-24, 2], [0, 4]]);
+    ctx.fillStyle = '#e4577a';
+    if (power > 0.15) polygon(ctx, [[-4, -3], [-23, 1 - power * 7], [-23, 1], [-4, 2]]);
+  });
   ctx.fillStyle = fur;
   circle(ctx, 0, 0, 23);
   ctx.fillStyle = '#fbe9cf';
+  jaw(() => {
+    box(ctx, -28, 0, 26, 7, 3.5);
+    ctx.fill();
+  });
   box(ctx, -40, -3, 34, 13, 6);
-  ctx.fill();
-  box(ctx, -32, 10 + power * 11, 26, 6, 3);
   ctx.fill();
   ctx.fillStyle = INK;
   circle(ctx, -39, -2, 5.5);
@@ -1390,12 +1549,9 @@ const drawDog: Artist = (ctx, g, { p, plane, now }) => {
   circle(ctx, -8, -8, 7);
   ctx.fillStyle = INK;
   circle(ctx, -10, -8, 3.8);
-  // A floppy ear, and a collar.
+  // A floppy ear.
   ctx.fillStyle = '#8a4b2a';
   oval(ctx, 14, -2 - power * 4, 9, 19, -0.25 - power * 0.5);
-  ctx.strokeStyle = '#e63946';
-  ctx.lineWidth = 7;
-  line(ctx, [[-10, 25], [13, 21]]);
   ctx.restore();
 
   if (power > 0) {
@@ -1520,4 +1676,6 @@ const ARTISTS: Record<Gadget['kind'], Artist> = {
   drone: drawDrone,
   skipper: drawSkipper,
   sheep: drawSheep,
+  hoops: drawHoops,
+  cannon: drawCannon,
 };

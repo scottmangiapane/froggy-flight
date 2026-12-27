@@ -1781,10 +1781,20 @@ function drawBed(ctx: Ctx, b: Bed, p: Palette, worldTime: number, dark: boolean,
     ctx.fillStyle = p.solid;
     ctx.lineCap = 'round';
     if (b.kind === 'beanbag') {
-      ctx.lineWidth = 5;
+      // Chunky stripes right across, as wide as it is at each height, and a loop to carry it by.
+      const height = FLOOR - b.y;
+      const reach = (up: number) => (b.w / 2) * (1 - (up / height) ** 2.6) ** (1 / 2.6);
+      ctx.fillStyle = dark ? p.decor2 : '#fff8e6';
+      for (const top of [0.86, 0.5]) {
+        const ups = [0, 1, 2, 3, 4].map((i) => height * (top - i * 0.045));
+        polygon(ctx, [
+          ...ups.map((up): Point => [middle - reach(up), FLOOR - up]),
+          ...[...ups].reverse().map((up): Point => [middle + reach(up), FLOOR - up]),
+        ]);
+      }
+      ctx.lineWidth = 6;
       ctx.beginPath();
-      ctx.moveTo(middle - 10, b.y + 6);
-      ctx.quadraticCurveTo(middle + 28, b.y + 26, middle + 22, FLOOR - 14);
+      ctx.arc(middle, b.y + 1, 10, Math.PI, 0);
       ctx.stroke();
     } else {
       // Polka dots, like the quilts, with a dimple where it's buttoned.
