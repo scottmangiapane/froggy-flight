@@ -36,7 +36,10 @@ export class Game {
     private readonly sound: Sound,
     private best: number,
   ) {
-    input.onTap = (x, y) => {
+    // Nobody can turn a phone and fly at the same time.
+    display.onTurn = () => this.pause();
+    input.onTap = (pageX, pageY) => {
+      const [x, y] = display.locate(pageX, pageY);
       if (this.showsSound && onSoundButton(display, x, y)) {
         this.toggleSound();
         return true;

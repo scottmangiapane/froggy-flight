@@ -6,7 +6,7 @@ export class Input {
   private pointers = new Set<number>();
   private keys = new Set<string>();
   private pressed = false;
-  /** Offered each touch or click first; returns whether it took it, e.g. for a button. */
+  /** Offered each touch or click first, as a place on the page; returns whether it took it, e.g. for a button. */
   onTap: (x: number, y: number) => boolean = () => false;
   onPauseKey: () => void = () => {};
   onSoundKey: () => void = () => {};
@@ -22,6 +22,8 @@ export class Input {
     canvas.addEventListener('pointerup', release);
     canvas.addEventListener('pointercancel', release);
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    // Stops iPhones from treating a long hold as the start of a text selection.
+    canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 
     window.addEventListener('keydown', (e) => {
       if (PAUSE_KEYS.has(e.code) && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) this.onPauseKey();

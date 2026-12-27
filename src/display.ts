@@ -5,13 +5,26 @@ export interface Insets {
   left: number;
 }
 
-/** Keeps the canvas sharp and full-size. All game coordinates are CSS pixels. */
+/** Bigger touch screens have room for the game upright. */
+const PHONE_WIDTH = 600;
+
+/**
+ * Keeps the canvas sharp and full-size. All game coordinates are CSS pixels.
+ *
+ * On a phone held upright, everything is drawn a quarter turn clockwise. Turning
+ * the phone puts it right, even if its rotation is locked. If it isn't, the
+ * browser turns too, and the game goes back to being drawn the usual way.
+ */
 export class Display {
   readonly ctx: CanvasRenderingContext2D;
   width = 0;
   height = 0;
   /** Space covered by notches, rounded corners and system bars. */
   safe: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  /** Whether it's being drawn sideways. */
+  turned = false;
+  /** Called when that changes, because the phone was turned. */
+  onTurn: () => void = () => {};
 
   constructor(readonly canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext('2d');
@@ -28,23 +41,29 @@ export class Display {
 
   private resize(): void {
     const dpr = window.devicePixelRatio || 1;
-    this.width = this.canvas.clientWidth;
-    this.height = this.canvas.clientHeight;
-    this.canvas.width = Math.round(this.width * dpr);
-    this.canvas.height = Math.round(this.height * dpr);
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    this.canvas.width = Math.round(w * dpr);
+    this.canvas.height = Math.round(h * dpr);
+    const turned = h > w && w < PHONE_WIDTH && window.matchMedia('(pointer: coarse)').matches;
+    const changed = turned !== this.turned;
+    this.turned = turned;
+    [this.width, this.height] = turned ? [h, w] : [w, h];
     // Setting the canvas size resets the transform, so reapply it here.
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (turned) this.ctx.setTransform(0, dpr, -dpr, 0, w * dpr, 0);
+    else this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.readInsets();
+    if (changed) this.onTurn();
+  }
+
+  /** Where a touch or click on the page is in the game. */
+  locate(pageX: number, pageY: number): [x: number, y: number] {
+    return this.turned ? [pageY, this.height - pageX] : [pageX, pageY];
   }
 
   private readInsets(): void {
     const style = getComputedStyle(document.documentElement);
     const inset = (side: string) => parseFloat(style.getPropertyValue(`--safe-${side}`)) || 0;
-    this.safe = {
-      top: inset('top'),
-      right: inset('right'),
-      bottom: inset('bottom'),
-      left: inset('left'),
-    };
+    const [top, right, bottom, left] = [inset('top'), inset('right'), inset('bottom'), inset('left')];
+    this.safe = this.turned ? { top: right, right: bottom, bottom: left, left: top } : { top, right, bottom, left };
   }
 }

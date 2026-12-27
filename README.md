@@ -25,7 +25,7 @@ Hold (touch, mouse, Space, Up or W) to climb; release to dive. Escape, P or the 
 - `src/synth.ts`: every sound, made in code, so there are no audio files or credits to keep track of
 - `src/listen.ts`, `src/sound.ts`: what can be heard near the plane, and playing it
 - `src/draw-gadgets.ts`, `src/draw-rooms.ts`, `src/draw-people.ts`, `src/shapes.ts`: artwork that `render.ts` uses
-- `src/display.ts`: canvas sizing, pixel density and safe areas
+- `src/display.ts`: canvas sizing, pixel density, safe areas, and drawing sideways on a phone held upright
 - `src/input.ts`: the single hold control
 - `src/loop.ts`: frame timing
 - `src/platform.ts`, `src/native.ts`: saves, haptics and app lifecycle, on the web and in the app

@@ -3336,6 +3336,30 @@ function drawHint(ctx: Ctx, x: number, y: number, time: number): void {
   ctx.restore();
 }
 
+/** A phone turning on its side, which stands the frog on it upright. Seen the right way up by someone holding theirs upright. */
+function drawTurningPhone(ctx: Ctx, x: number, y: number, time: number): void {
+  const t = time % 2.8;
+  const u = Math.min(1, Math.max(0, (t - 0.7) / 0.7));
+  const turn = u * u * (3 - 2 * u);
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, t / 0.25, (2.8 - t) / 0.25);
+  ctx.translate(x, y);
+  // From how the game is drawn to how the phone is held, then the turn itself.
+  ctx.rotate(-Math.PI / 2 - (turn * Math.PI) / 2);
+  ctx.fillStyle = '#26324a';
+  box(ctx, -23, -40, 46, 80, 9);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  box(ctx, -18, -33, 36, 66, 4);
+  ctx.fill();
+  ctx.rotate(Math.PI / 2);
+  ctx.translate(0, 12);
+  ctx.scale(0.75, 0.75);
+  drawFrog(ctx, { ...EAGER, time });
+  drawFrogHaunch(ctx);
+  ctx.restore();
+}
+
 function drawTitle(display: Display, shelfEnd: number, time: number, alpha: number): void {
   const { ctx, width, height, safe } = display;
   if (alpha === 0) return;
@@ -3356,7 +3380,12 @@ function drawTitle(display: Display, shelfEnd: number, time: number, alpha: numb
   ctx.strokeText('Froggy Flight', x, y);
   ctx.fillStyle = '#d9f99d';
   ctx.fillText('Froggy Flight', x, y);
-  if (alpha === 1) drawHint(ctx, x, beside ? y + size * 1.55 : height - safe.bottom - height * 0.1, time);
+  if (alpha === 1) {
+    const hintY = beside ? y + size * 1.55 : height - safe.bottom - height * 0.1;
+    // Side by side with a phone to copy, if theirs is the wrong way round.
+    drawHint(ctx, display.turned ? x - 48 : x, hintY, time);
+    if (display.turned) drawTurningPhone(ctx, x + 56, hintY + 4, time);
+  }
   ctx.restore();
 }
 
