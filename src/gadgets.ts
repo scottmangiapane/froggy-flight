@@ -1,5 +1,5 @@
 import type { Plane } from './plane.ts';
-import { CEILING, FLOOR, type Wind } from './world.ts';
+import { CEILING, FLOOR, rush, type Wind } from './world.ts';
 
 /**
  * Everything that has its own little routine: toys, instruments, plants, ghosts.
@@ -403,9 +403,9 @@ export function gadgetWind(g: Gadget, time: number, x: number, y: number, wind: 
   const room = clamp01((y - CEILING) / 140);
   if (g.kind === 'tuba') {
     const bell = tubaBell(g);
-    if (Math.abs(x - bell.x) < 75 && y < bell.y + 10) wind.up += 560 * tubaPower(g, time) * room;
+    if (Math.abs(x - bell.x) < 75 && y < bell.y + 10) wind.up += 560 * tubaPower(g, time) * rush(bell.y, y, bell.y - CEILING) * room;
   } else if (g.kind === 'washer') {
-    if (Math.abs(x - g.x) < 88) wind.up += 400 * room;
+    if (Math.abs(x - g.x) < 88) wind.up += 400 * rush(g.y - 122, y) * room;
   } else if (g.kind === 'drone') {
     const drone = dronePose(g, time);
     if (Math.abs(x - drone.x) < 55 && y > drone.y) wind.up -= 190 * clamp01(1 - (y - drone.y) / 260);

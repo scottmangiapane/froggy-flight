@@ -1372,7 +1372,8 @@ function drawVent(ctx: Ctx, v: Vent, p: Palette, time: number, dark: boolean): v
   for (let i = 0; i < count; i++) {
     const x = v.x + ((i + 0.5) * v.w) / count;
     const u = (time * 0.55 + i * 0.381) % 1;
-    const y = FLOOR - 10 - u * travel;
+    // Rushes out of the grille, then slows as it rises.
+    const y = FLOOR - 10 - u * (1.4 - 0.4 * u) * travel;
     ctx.globalAlpha = 0.75 * Math.sin(u * Math.PI);
     ctx.lineWidth = 5;
     ctx.beginPath();
@@ -1409,9 +1410,11 @@ function drawAir(ctx: Ctx, f: Fan, power: number, time: number): void {
   const down = f.up < 0;
   const count = down ? 7 : 6;
   for (let i = 0; i < count; i++) {
-    const u = (time * (down ? 0.9 : 1.1) + i * 0.381) % 1;
+    const t = (time * (down ? 0.9 : 1.1) + i * 0.381) % 1;
+    // Quickest near the blades.
+    const u = t * (1.3 - 0.3 * t);
     const across = (i + 0.5) / count;
-    ctx.globalAlpha = 0.8 * power * Math.sin(u * Math.PI);
+    ctx.globalAlpha = 0.8 * power * Math.sin(t * Math.PI);
     ctx.beginPath();
     for (let k = 0; k <= 8; k++) {
       const along = k * 9;

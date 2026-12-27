@@ -487,6 +487,12 @@ export interface Wind {
   rain: number;
 }
 
+/**
+ * How much harder rising air blows for being near where it comes from, which
+ * rescues anyone low down. There's nothing extra by the end of its reach.
+ */
+export const rush = (source: number, y: number, reach = 272) => 1 + 0.45 * clamp01(1 - (source - y) / reach);
+
 export function windAt(w: World, x: number, y: number): Wind {
   const wind = { up: 0, push: 0, rain: 0 };
   for (const s of w.storms) {
@@ -518,25 +524,28 @@ export function windAt(w: World, x: number, y: number): Wind {
     wind.rain -= 1;
   }
   for (const v of w.vents) {
+    if (x < v.x || x > v.x + v.w) continue;
     // Fades near the ceiling so the plane isn't pinned against it.
-    if (x > v.x && x < v.x + v.w) wind.up += v.strength * clamp01((y - CEILING) / 140);
+    wind.up += v.strength * rush(FLOOR, y) * clamp01((y - CEILING) / 140);
   }
   for (const v of w.vacuums) {
     if (Math.abs(x - vacuumX(v, w.time)) < VACUUM_DRAFT / 2) {
-      wind.up += 420 * clamp01((y - 250) / 130);
+      wind.up += 420 * rush(FLOOR - VACUUM_HEIGHT, y) * clamp01((y - 250) / 130);
     }
   }
   for (const s of w.stoves) {
     if (Math.abs(x - s.x) < STOVE_DRAFT / 2 && flameHeight(s, w.time) === 0) {
-      wind.up += 400 * clamp01((y - 200) / 130);
+      wind.up += 400 * rush(s.y, y) * clamp01((y - 200) / 130);
     }
   }
   for (const f of w.fans) {
     if (x > f.x && x < f.x + f.w && y > f.y && y < f.y + f.h) {
       const power = fanPower(f, w.time);
       // A ceiling fan's downdraft weakens towards the floor.
-      wind.up += f.up * power * (f.up < 0 ? 1 - (0.7 * (y - f.y)) / f.h : 1);
-      wind.push += f.push * power;
+      wind.up += f.up * power * (f.up < 0 ? 1 - (0.7 * (y - f.y)) / f.h : rush(f.y + f.h, y));
+      // A desk fan is strongest beside it, and weakest at the far end.
+      const along = f.push > 0 ? (x - f.x) / f.w : 1 - (x - f.x) / f.w;
+      wind.push += f.push * power * (f.up === 0 ? 1.3 - 0.6 * along : 1);
     }
   }
   return wind;
