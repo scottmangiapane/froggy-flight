@@ -5,14 +5,14 @@ import { blend, paletteFor, type Palette } from './palettes.ts';
 import { introPose, LAUNCH_SECONDS, LAUNCH_SPEED, SHELF, TERRARIUM } from './intro.ts';
 import { drawArm, drawChair, drawHead, drawPersonArm, drawPersonBody, drawSurprise, features, figure, GASP_SECONDS, TROUSERS } from './draw-people.ts';
 import { drawGadget, drawGadgetBehind } from './draw-gadgets.ts';
-import { drawOverheadSolid } from './draw-overhead.ts';
+import { drawCatFace, drawOverheadSolid } from './draw-overhead.ts';
 import { drawRoomDecor, drawRoomSolid } from './draw-rooms.ts';
 import type { Plane } from './plane.ts';
 import { recoveryPose } from './recovery.ts';
 import { box, circle, type Ctx, drawGlow, line, outline, type Point, oval, polygon } from './shapes.ts';
 import { DARK_AIR, softAir, softSpray } from './soft.ts';
 import { type Catch, MAX_STREAK, mouthOf, type Run } from './run.ts';
-import { flameHeight, roomAt, sizzle, STOVE_DRAFT, toasterHeat, toastPoses, type World } from './world.ts';
+import { flameHeight, roomAt, sizzle, sockCat, STOVE_DRAFT, toasterHeat, toastPoses, type World } from './world.ts';
 import { gustPower, gustWarning, lightning, stoveHeat } from './world.ts';
 import type { PullCord, Storm, Stove, Toaster } from './world.ts';
 import { birdPose, type BugKind, bugPose, CEILING, catPose, fanPower, FLOOR, VACUUM_DRAFT, VACUUM_HEIGHT } from './world.ts';
@@ -183,6 +183,7 @@ export function render(display: Display, scene: Scene): void {
   }
   for (const t of world.toasters) {
     if (visible(t.x, t.x)) drawToast(ctx, t, world.time, darkAt(t.x));
+    if (visible(t.x, t.x)) drawSockCat(ctx, t, paletteAt(t.x), world.time);
   }
   for (const s of world.solids) {
     if (s.kind !== 'seat' && visible(s.x, s.x + s.w)) drawSolid(ctx, s, paletteAt(s.x), time, darkAt(s.x), wake);
@@ -190,6 +191,7 @@ export function render(display: Display, scene: Scene): void {
   }
   for (const t of world.toasters) {
     if (visible(t.x, t.x)) drawToasterGlow(ctx, t, world.time);
+    if (visible(t.x, t.x)) drawSockCatPaws(ctx, t, paletteAt(t.x), world.time);
   }
   for (const g of world.gadgets) {
     // Wide enough for a bat that has flown off.
@@ -947,6 +949,27 @@ function drawPrinterLight(ctx: Ctx, t: Toaster, worldTime: number): void {
   }
 }
 
+/** Who's been kicking the socks out. It goes behind the basket, and its paws in front. */
+function drawSockCat(ctx: Ctx, t: Toaster, p: Palette, worldTime: number): void {
+  const peek = sockCat(t, worldTime);
+  if (peek === 0) return;
+  const sock = toastPoses(t, worldTime)[0];
+  ctx.save();
+  ctx.translate(t.x, t.y + 44 - peek * 60);
+  drawCatFace(ctx, p, sock ? (sock.y - t.y + 120) / 120 : 0);
+  ctx.restore();
+}
+
+function drawSockCatPaws(ctx: Ctx, t: Toaster, p: Palette, worldTime: number): void {
+  const peek = sockCat(t, worldTime);
+  if (peek < 0.6) return;
+  ctx.fillStyle = p.cat;
+  for (const side of [-1, 1]) {
+    box(ctx, t.x + side * 36 - 9, t.y - 6, 18, 17, 8);
+    ctx.fill();
+  }
+}
+
 /** The slots glow as the toast is about to pop. */
 function drawToasterGlow(ctx: Ctx, t: Toaster, worldTime: number): void {
   if (t.kind === 'paper') return drawPrinterLight(ctx, t, worldTime);
@@ -958,7 +981,10 @@ function drawToasterGlow(ctx: Ctx, t: Toaster, worldTime: number): void {
     ctx.strokeStyle = '#26324a';
     ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.ellipse(t.x + Math.sin(worldTime * 34) * 7 * heat, t.y + 2 - heat * 10, 24, 16, 0, Math.PI, 0);
+    const lump = t.x + Math.sin(worldTime * 34) * 7 * heat;
+    ctx.moveTo(lump - 24, t.y + 1);
+    ctx.ellipse(lump, t.y + 2 - heat * 10, 24, 16, 0, Math.PI, 0);
+    ctx.lineTo(lump + 24, t.y + 1);
     ctx.stroke();
     ctx.fill();
     return;

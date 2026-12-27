@@ -708,6 +708,13 @@ export function toastPoses(t: Toaster, time: number): { x: number; y: number; an
   return poses;
 }
 
+/** The cat in the washing, from 0 to 1: up to watch the socks it kicked out, and down before they land on it. */
+export function sockCat(t: Toaster, time: number): number {
+  if (t.kind !== 'sock') return 0;
+  const c = cycle(t, time) - TOAST_WARNING;
+  return clamp01((c - 0.22) / 0.16) * clamp01((1.26 - c) / 0.12);
+}
+
 const PERSON_NOTICE = 340;
 export const WALK_RATE = 1.1;
 const PERSON_REACH = 160;

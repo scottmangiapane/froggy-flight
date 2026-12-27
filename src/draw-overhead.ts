@@ -316,6 +316,22 @@ const drawRings: Artist = (ctx, g, { p, dark, now }) => {
   }
 };
 
+/** A cat's head, looking left. Gaze is -1 for up to 1 for down. */
+export function drawCatFace(ctx: Ctx, p: Palette, gaze: number): void {
+  ctx.fillStyle = p.cat;
+  circle(ctx, 0, 0, 27);
+  for (const side of [-1, 1]) polygon(ctx, [[side * 25, -6], [side * 24, -40], [side * 5, -24]]);
+  const look = Math.max(-1, Math.min(1, gaze));
+  for (const side of [-1, 1]) {
+    ctx.fillStyle = '#ffe066';
+    circle(ctx, side * 10 - 3, -4, 7.5);
+    ctx.fillStyle = INK;
+    oval(ctx, side * 10 - 5, -4 + look * 3, 2.6, 6);
+  }
+  ctx.fillStyle = '#ff8fab';
+  polygon(ctx, [[-7, 6], [1, 6], [-3, 11]]);
+}
+
 /** A door that's shut, but for the cat's own way through. */
 const drawCatflap: Artist = (ctx, g, { p, dark, plane, now }) => {
   const { angle, peek } = flapPose(g, now);
@@ -324,18 +340,7 @@ const drawCatflap: Artist = (ctx, g, { p, dark, plane, now }) => {
     // Its owner looks out to see who's coming, and thinks better of it.
     ctx.save();
     ctx.translate(g.x + 26 - peek * 52, bottom - 62);
-    ctx.fillStyle = p.cat;
-    circle(ctx, 0, 0, 27);
-    for (const side of [-1, 1]) polygon(ctx, [[side * 25, -6], [side * 24, -40], [side * 5, -24]]);
-    const gaze = Math.max(-1, Math.min(1, (plane.y - bottom + 62) / 260));
-    for (const side of [-1, 1]) {
-      ctx.fillStyle = '#ffe066';
-      circle(ctx, side * 10 - 3, -4, 7.5);
-      ctx.fillStyle = INK;
-      oval(ctx, side * 10 - 5, -4 + gaze * 3, 2.6, 6);
-    }
-    ctx.fillStyle = '#ff8fab';
-    polygon(ctx, [[-7, 6], [1, 6], [-3, 11]]);
+    drawCatFace(ctx, p, (plane.y - bottom + 62) / 260);
     ctx.restore();
   }
   // Hinged along the top.
