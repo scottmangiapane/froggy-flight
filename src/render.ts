@@ -7,7 +7,7 @@ import { gustPower, gustWarning, lightning, SEAT, stoveHeat } from './world.ts';
 import type { Person, PullCord, Storm, Stove, Toaster } from './world.ts';
 import { birdPose, type BugKind, bugPose, CEILING, catPose, fanPower, FLOOR, VACUUM_DRAFT, VACUUM_HEIGHT } from './world.ts';
 import { SWING_RADIUS, swingPose, VACUUM_WIDTH, vacuumX, WORLD_HEIGHT } from './world.ts';
-import type { Bed, Bird, Cat, Swing, Fan, Room, Solid, Theme, Vacuum, Vent } from './world.ts';
+import type { Bed, Bird, Bug, Cat, Swing, Fan, Room, Solid, Theme, Vacuum, Vent } from './world.ts';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -105,21 +105,21 @@ export function render(display: Display, scene: Scene): void {
     if (visible(s.x, s.x)) drawStove(ctx, s, paletteAt(s.x), world.time, time, darkAt(s.x));
   }
   for (const p of world.people) {
-    if (visible(p.x - 200, p.x + 200)) drawPersonArm(ctx, p, paletteAt(p.x), darkAt(p.x));
+    if (visible(p.x - 200, p.x + 200)) drawPersonArm(ctx, p, paletteAt(p.x), darkAt(p.x), world.time);
   }
   for (const c of world.cords) {
     if (visible(c.x, c.x)) drawPullCord(ctx, c, paletteAt(c.x), world.time, time, darkAt(c.x));
   }
   for (const c of world.cats) {
-    if (visible(c.x, c.x)) drawCat(ctx, c, paletteAt(c.x), world.time, time);
+    if (visible(c.x, c.x)) drawCat(ctx, c, paletteAt(c.x), world.time, time, bugNear(world.bugs, c, world.time));
   }
 
   for (const s of world.swings) {
     if (visible(s.x - 250, s.x + 250)) drawSwing(ctx, s, paletteAt(s.x), world.time, darkAt(s.x));
   }
   for (const b of world.birds) {
-    const x = birdPose(b).x;
-    if (visible(Math.min(x, b.x), b.x)) drawBird(ctx, b, paletteAt(b.x), time);
+    const x = birdPose(b, world.time).x;
+    if (visible(Math.min(x, b.x), Math.max(x, b.x))) drawBird(ctx, b, paletteAt(b.x), world.time, time);
   }
 
   drawTrail(ctx, scene.trail);
@@ -574,13 +574,28 @@ function drawChair(ctx: Ctx, s: Solid, p: Palette): void {
   ctx.fill();
 }
 
+type Reaction = 'gasp' | 'fist' | null;
+const GASP_SECONDS = 1.3;
+
+/** What someone does after a fright, once their hand is no longer dangerous. */
+function reactionOf(person: Person, worldTime: number): Reaction {
+  if (person.startledAt < 0 || personPose(person).phase === 'grab') return null;
+  const t = worldTime - person.startledAt;
+  if (t < GASP_SECONDS) return 'gasp';
+  // Then those who tried to catch the frog shake a fist at it.
+  return person.grabs && person.t >= 0 && t < GASP_SECONDS + 2 ? 'fist' : null;
+}
+
 function drawPersonBody(ctx: Ctx, person: Person, dark: boolean, plane: Plane, worldTime: number): void {
   const shade = (color: string) => (dark ? blend(color, '#0a0d22', 0.84) : color);
   const look = features(person.look);
   const skin = shade(look.skin);
   const hair = shade(look.hair);
   const headY = person.y - 95;
-  const alert = personPose(person).phase !== 'rest';
+  const reaction = reactionOf(person, worldTime);
+  const phase = personPose(person).phase;
+  const alert = phase === 'windup' || phase === 'grab' || reaction === 'gasp';
+  const lostPhone = !person.grabs && person.startledAt >= 0;
   const walking = person.walk > 0 && person.t < 0;
   const stride = walking ? Math.sin(worldTime * 7) * 17 : 0;
   // Sitting, the knees are at the chair's edge; standing, the legs start at the hip.
@@ -621,25 +636,48 @@ function drawPersonBody(ctx: Ctx, person: Person, dark: boolean, plane: Plane, w
   ctx.fill();
   if (look.style === 1) circle(ctx, 6, headY - 40, 14);
 
-  // The eyes follow the plane, or stay on the phone.
-  const angle = person.grabs ? Math.atan2(plane.y - headY, plane.x - person.x) : 2.3;
+  // The eyes follow the plane, or stay on the phone, even after it's been dropped.
+  const watching = person.grabs || reaction === 'gasp';
+  const angle = watching ? Math.atan2(plane.y - headY, plane.x - person.x) : lostPhone ? 1.9 : 2.3;
   for (const x of [-12, 11]) {
     ctx.fillStyle = '#ffffff';
-    circle(ctx, x, headY + 2, alert ? 8.5 : 7);
+    circle(ctx, x, headY + 2, reaction === 'gasp' ? 10 : alert ? 8.5 : 7);
     ctx.fillStyle = '#1b1b2f';
     circle(ctx, x + Math.cos(angle) * 3.5, headY + 2 + Math.sin(angle) * 3.5, 3.6);
   }
   ctx.fillStyle = shade('#7a2331');
   ctx.beginPath();
-  if (alert) ctx.ellipse(0, headY + 19, 7, 6, 0, 0, Math.PI * 2);
+  if (reaction === 'gasp') ctx.ellipse(0, headY + 21, 7, 9, 0, 0, Math.PI * 2);
+  else if (alert) ctx.ellipse(0, headY + 19, 7, 6, 0, 0, Math.PI * 2);
+  else if (reaction === 'fist' || lostPhone) ctx.arc(0, headY + 23, 7, Math.PI, 0);
   else ctx.arc(0, headY + 14, 7, 0, Math.PI);
   ctx.fill();
+  if (reaction === 'fist') {
+    // Cross eyebrows.
+    ctx.strokeStyle = hair;
+    ctx.lineWidth = 5;
+    line(ctx, [[-21, headY - 12], [-5, headY - 6]]);
+    line(ctx, [[20, headY - 12], [4, headY - 6]]);
+  } else if (reaction === 'gasp') {
+    // Lines of surprise bursting from the head.
+    const t = (worldTime - person.startledAt) / GASP_SECONDS;
+    ctx.strokeStyle = dark ? '#8e98d8' : '#ffffff';
+    ctx.lineWidth = 6;
+    ctx.globalAlpha = Math.max(0, 1 - t);
+    for (const a of [-2.3, -1.85, -1.3, -0.85]) {
+      const from = 50 + t * 16;
+      line(ctx, [
+        [Math.cos(a) * from, headY + Math.sin(a) * from],
+        [Math.cos(a) * (from + 17), headY + Math.sin(a) * (from + 17)],
+      ]);
+    }
+  }
   ctx.restore();
 }
 
-function drawPersonArm(ctx: Ctx, person: Person, p: Palette, dark: boolean): void {
+function drawPersonArm(ctx: Ctx, person: Person, p: Palette, dark: boolean, worldTime: number): void {
   const pose = personPose(person);
-  const { handX, handY } = pose;
+  let { handX, handY, open } = pose;
   const look = features(person.look);
   const sleeve = dark ? blend(look.shirt, '#0a0d22', 0.84) : look.shirt;
   const skin = dark ? blend(look.skin, '#0a0d22', 0.55) : look.skin;
@@ -647,20 +685,42 @@ function drawPersonArm(ctx: Ctx, person: Person, p: Palette, dark: boolean): voi
   ctx.save();
   ctx.lineCap = 'round';
   // The idle arm: on the table, or hanging at their side.
-  const idleX = person.x + (person.standing ? 43 : 34);
-  const idleY = person.y + (person.standing ? 48 : -8);
+  let idleX = person.x + (person.standing ? 43 : 34);
+  let idleY = person.y + (person.standing ? 48 : -8);
+
+  const reaction = reactionOf(person, worldTime);
+  const since = worldTime - person.startledAt;
+  if (reaction) {
+    // Both hands fly to the cheeks; then one comes away as a shaking fist.
+    const ease = Math.min(1, since / 0.14);
+    const settle = reaction === 'gasp' ? 0 : Math.min(1, (since - GASP_SECONDS) / 0.2);
+    const cheekY = person.y - 74;
+    const toward = (from: number, to: number, u: number) => from + (to - from) * u;
+    const shake = Math.sin(worldTime * 17) * 11;
+    handX = toward(toward(handX, person.x - 31, ease), person.x - 66, settle);
+    handY = toward(toward(handY, cheekY, ease), person.y - 96 + shake, settle);
+    idleX = toward(idleX, person.x + 31, ease * (1 - settle));
+    idleY = toward(idleY, cheekY, ease * (1 - settle));
+    open = 0;
+  }
   drawArm(ctx, [person.x + 27, shoulderY], [idleX, idleY], 14, 0, p.solid, sleeve, skin);
   // The other one straightens as it reaches.
   const bend = pose.phase === 'grab' ? 0 : -14;
-  drawArm(ctx, [person.x - 27, shoulderY], [handX, handY], bend, pose.open, p.solid, sleeve, skin);
+  drawArm(ctx, [person.x - 27, shoulderY], [handX, handY], bend, open, p.solid, sleeve, skin);
   if (!person.grabs) {
     // Absorbed in a phone.
+    const dropped = person.startledAt >= 0;
+    // Once dropped, it tumbles to the floor and stays there.
+    const landing = FLOOR - 9 - (pose.handY - 18);
+    const fall = dropped ? Math.min(landing, 620 * since * since) : 0;
+    ctx.translate(pose.handX - 3, pose.handY - 18 + fall);
+    ctx.rotate((fall / landing) * Math.PI * 2.5);
     ctx.fillStyle = p.solid;
-    box(ctx, handX - 12, handY - 34, 17, 32, 4);
+    box(ctx, -9, -16, 17, 32, 4);
     ctx.fill();
     ctx.fillStyle = '#a5e8ff';
-    ctx.fillRect(handX - 3, handY - 30, 5, 23);
-    if (dark) drawGlow(ctx, handX + 6, handY - 20, 60, '#a5e8ff');
+    ctx.fillRect(0, -12, 5, 23);
+    if (dark) drawGlow(ctx, 9, -2, 60, '#a5e8ff');
   }
   ctx.restore();
 }
@@ -918,8 +978,8 @@ function drawSwing(ctx: Ctx, s: Swing, p: Palette, worldTime: number, dark: bool
   ctx.restore();
 }
 
-function drawBird(ctx: Ctx, b: Bird, p: Palette, time: number): void {
-  const pose = birdPose(b);
+function drawBird(ctx: Ctx, b: Bird, p: Palette, worldTime: number, time: number): void {
+  const pose = birdPose(b, worldTime);
   // The perch is a pale ring: background, not an obstacle.
   ctx.strokeStyle = p.decor;
   ctx.lineWidth = 6;
@@ -928,10 +988,30 @@ function drawBird(ctx: Ctx, b: Bird, p: Palette, time: number): void {
   ctx.arc(b.x, b.y - 14, 34, 0, Math.PI * 2);
   ctx.stroke();
 
+  const fleeing = pose.phase === 'flee';
+  if (fleeing) {
+    // A few feathers left behind.
+    const t = worldTime - b.fledAt;
+    ctx.fillStyle = p.accent;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1 - t / 1.8);
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      const fx = b.x + (i - 1.5) * 20 + Math.sin(t * 4 + i * 2) * 12;
+      ctx.ellipse(fx, b.y + t * (45 + i * 14), 9, 3.5, Math.sin(t * 4 + i) * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
   ctx.save();
   ctx.translate(pose.x, pose.y);
+  // It faces the way it's going, and it's no longer a threat.
+  if (fleeing) {
+    ctx.scale(-0.9, 0.9);
+    ctx.rotate(0.3);
+  }
   ctx.lineJoin = 'round';
-  const flying = pose.phase === 'fly';
+  const flying = pose.phase === 'fly' || fleeing;
   const flap = pose.phase === 'perch' ? 0.25 : Math.sin(time * (flying ? 22 : 34));
   ctx.fillStyle = p.solid;
   polygon(ctx, [[12, -4], [40, -13], [37, 5]]);
@@ -1303,7 +1383,31 @@ function drawFrog(ctx: Ctx, mood: FrogMood): void {
   ctx.restore();
 }
 
-function drawCat(ctx: Ctx, cat: Cat, p: Palette, worldTime: number, time: number): void {
+/** The nearest bug a sitting cat can't resist, as an offset from its feet. */
+function bugNear(bugs: Bug[], cat: Cat, worldTime: number): { x: number; y: number } | null {
+  const at = catPose(cat, worldTime);
+  let best: { x: number; y: number } | null = null;
+  let nearest = 330;
+  for (const b of bugs) {
+    if (b.state === 'caught' || Math.abs(b.x - at.x) > 400) continue;
+    const pose = bugPose(b, worldTime);
+    const distance = Math.hypot(pose.x - at.x, pose.y - (at.y - 50));
+    if (distance < nearest) {
+      nearest = distance;
+      best = { x: pose.x - at.x, y: pose.y - at.y };
+    }
+  }
+  return best;
+}
+
+function drawCat(
+  ctx: Ctx,
+  cat: Cat,
+  p: Palette,
+  worldTime: number,
+  time: number,
+  bug: { x: number; y: number } | null,
+): void {
   const pose = catPose(cat, worldTime);
   ctx.save();
   ctx.translate(pose.x, pose.y);
@@ -1326,6 +1430,19 @@ function drawCat(ctx: Ctx, cat: Cat, p: Palette, worldTime: number, time: number
     ctx.bezierCurveTo(-24, -40, -16, -58, 0, -58);
     ctx.bezierCurveTo(20, -54, 30, -24, 27, 0);
     ctx.fill();
+    if (bug) {
+      // Two quick swats, then a pause to think about it.
+      const beat = (time * 0.9 + cat.x) % 1;
+      const swat = beat < 0.6 ? Math.sin((beat / 0.6) * Math.PI * 2) ** 2 : 0;
+      const side = bug.x < 0 ? -1 : 1;
+      // Out to the side, so the paw isn't lost behind its head.
+      const up = bug.y + 34;
+      const angle = Math.atan2(up, side * Math.max(Math.abs(bug.x), Math.abs(up) * 0.7));
+      const reach = 14 + swat * 48;
+      ctx.lineWidth = 12;
+      line(ctx, [[side * 14, -32], [side * 14 + Math.cos(angle) * reach, -32 + Math.sin(angle) * reach]]);
+      headX += side * 5;
+    }
   } else if (pose.phase === 'crouch') {
     const wiggle = Math.sin(time * 38) * 3;
     ctx.lineWidth = 9;
@@ -1362,10 +1479,13 @@ function drawCat(ctx: Ctx, cat: Cat, p: Palette, worldTime: number, time: number
   polygon(ctx, [[-19, -5], [-17, -31], [-2, -17]]);
   polygon(ctx, [[19, -5], [17, -31], [2, -17]]);
   const alert = pose.phase !== 'sit';
+  // Wide eyes when it's hunting, and they follow the bug.
+  const keen = !alert && bug !== null;
+  const glance = keen ? Math.sign(bug.x) * 2 : 0;
   ctx.fillStyle = p.bright;
-  for (const x of [-10, 5]) {
+  for (const x of [-10 + glance, 5 + glance]) {
     ctx.beginPath();
-    ctx.ellipse(x, -1, 4.5, alert ? 6.5 : 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, keen ? -3 : -1, 4.5, alert || keen ? 6.5 : 3, 0, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();

@@ -23,10 +23,10 @@ const REACTS_WITHIN = 800;
 function clone(run: Run): Run {
   const { world } = run;
   const { x } = run.plane;
-  const copy = <T extends { x: number }>(list: T[]) => {
+  const copy = <T extends { x: number }>(list: T[], within = REACTS_WITHIN) => {
     const kept: T[] = [];
     for (const o of list) {
-      if (o.x > x - 350) kept.push(o.x < x + REACTS_WITHIN ? { ...o } : o);
+      if (o.x > x - 350) kept.push(o.x < x + within ? { ...o } : o);
     }
     return kept;
   };
@@ -38,7 +38,8 @@ function clone(run: Run): Run {
       solids: world.solids.filter((s) => s.x + s.w > x - 60),
       bugs: copy(world.bugs),
       cats: copy(world.cats),
-      birds: copy(world.birds),
+      // A light switch can scare off birds anywhere in the room.
+      birds: copy(world.birds, Infinity),
       people: copy(world.people),
     },
   };

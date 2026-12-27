@@ -110,6 +110,8 @@ export interface Bird {
   t: number;
   /** Height it's flying to, fixed at take-off so it can be dodged. */
   targetY: number;
+  /** World time it was scared off its perch, or -1. */
+  fledAt: number;
 }
 
 /** A lamp swinging from the ceiling. x is its pivot. */
@@ -157,6 +159,8 @@ export interface Person {
   look: number;
   /** Seconds since they noticed the plane, or -1. */
   t: number;
+  /** World time they last got a fright, or -1. */
+  startledAt: number;
   /** Where they grab, fixed when the arm shoots out. */
   targetX: number;
   targetY: number;
@@ -503,6 +507,23 @@ export function bugPose(b: Bug, time: number): { x: number; y: number } {
   }
 }
 
+/** Everyone in the room notices the lights change, and birds still on a perch leave. */
+export function flipLights(w: World, room: Room): void {
+  room.dark = !room.dark;
+  for (const b of w.birds) {
+    if (roomAt(w, b.x) === room && b.t < BIRD_WINDUP && b.fledAt < 0) b.fledAt = w.time;
+  }
+  for (const p of w.people) {
+    if (roomAt(w, p.x) === room) startle(p, w.time);
+  }
+}
+
+/** Makes someone gasp. Only for show: it doesn't change where they grab. */
+export function startle(p: Person, time: number): void {
+  // A phone can only be dropped once.
+  if (p.grabs || p.startledAt < 0) p.startledAt = time;
+}
+
 export const roomAt = (w: World, x: number): Room => w.rooms.find((r) => x < r.x1) ?? w.rooms[0]!;
 
 export const SWING_RADIUS = 38;
@@ -517,7 +538,19 @@ const BIRD_NOTICE = 620;
 export const BIRD_WINDUP = 0.5;
 const BIRD_SPEED = 290;
 
-export function birdPose(b: Bird): { x: number; y: number; phase: 'perch' | 'flap' | 'fly' } {
+export interface BirdPose {
+  x: number;
+  y: number;
+  phase: 'perch' | 'flap' | 'fly' | 'flee';
+}
+
+export function birdPose(b: Bird, time: number): BirdPose {
+  if (b.fledAt >= 0) {
+    // Up and away from the plane, faster than it can follow.
+    const t = time - b.fledAt;
+    const y = Math.max(CEILING + 26, b.y - 260 * t) + Math.sin(t * 9) * 5;
+    return { x: b.x + 260 * t + 420 * t * t, y, phase: 'flee' };
+  }
   if (b.t < 0) return { x: b.x, y: b.y, phase: 'perch' };
   if (b.t < BIRD_WINDUP) return { x: b.x, y: b.y, phase: 'flap' };
   const t = b.t - BIRD_WINDUP;
@@ -559,6 +592,7 @@ export function stepWorld(w: World, plane: Plane, dt: number): void {
     if (p.t >= 0 && p.t < PERSON_WINDUP) aim(p, plane);
   }
   for (const b of w.birds) {
+    if (b.fledAt >= 0) continue;
     if (b.t < 0) {
       if (b.x - planeX < BIRD_NOTICE && b.x > planeX) b.t = 0;
       continue;
@@ -762,7 +796,8 @@ function addChunk(w: World): void {
     case 'cat': {
       const x = vent(undefined, true);
       w.cats.push({ x: x + 60, y: FLOOR, jump: range(150, mix(200, 290, d)), t: -1 });
-      if (rng() < 0.5) bug(x + 60, range(200, 270));
+      // Either safely high, or right where the cat is batting at it.
+      bug(x + 20, rng() < 0.5 ? range(200, 270) : FLOOR - range(150, 210));
       finish(x + 120);
       break;
     }
@@ -807,11 +842,11 @@ function addChunk(w: World): void {
     case 'birds': {
       const x = vent(0, true) + 480;
       const perch = range(170, 260);
-      w.birds.push({ x, y: perch, offset: 0, t: -1, targetY: 0 });
+      w.birds.push({ x, y: perch, offset: 0, t: -1, targetY: 0, fledAt: -1 });
       // The second one covers the obvious way out.
       if (pattern === 'birds') {
         const offset = rng() < 0.5 ? -120 : 120;
-        w.birds.push({ x: x + 150, y: perch + 40, offset, t: -1, targetY: 0 });
+        w.birds.push({ x: x + 150, y: perch + 40, offset, t: -1, targetY: 0, fledAt: -1 });
       }
       bug(x - 120, range(280, 440));
       finish(x, pattern === 'birds' ? 190 : 60);
@@ -820,7 +855,7 @@ function addChunk(w: World): void {
     case 'birdSofa': {
       const x = w.cursor + 60;
       const width = addBed(w, 'sofa', x, 340);
-      w.birds.push({ x: x + width + 260, y: range(170, 260), offset: 0, t: -1, targetY: 0 });
+      w.birds.push({ x: x + width + 260, y: range(170, 260), offset: 0, t: -1, targetY: 0, fledAt: -1 });
       bug(x + width + 90, range(330, 400));
       finish(x + width + 260, 60);
       break;
@@ -1049,7 +1084,7 @@ function addPerson(
   look: number,
   how: Pick<Person, 'standing' | 'grabs' | 'walk'>,
 ): void {
-  w.people.push({ x, y, home: x, phase: look, look, t: -1, targetX: x, targetY: y, ...how });
+  w.people.push({ x, y, home: x, phase: look, look, t: -1, startledAt: -1, targetX: x, targetY: y, ...how });
 }
 
 function addBed(w: World, kind: Bed['kind'], x: number, width: number): number {

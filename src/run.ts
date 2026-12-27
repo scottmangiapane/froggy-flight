@@ -1,7 +1,7 @@
 import { bouncePlane, createPlane, stepPlane, type Plane } from './plane.ts';
 import { BED_KINDS, birdPose, bugPose, type BugKind, CEILING, catPose, createWorld, difficulty, extendWorld } from './world.ts';
-import { flameHeight, FLOOR, personPose, roomAt, toastPoses } from './world.ts';
-import { stepWorld, SWING_RADIUS, swingPose, VACUUM_HEIGHT, VACUUM_WIDTH, vacuumX, windAt } from './world.ts';
+import { flameHeight, flipLights, FLOOR, personPose, roomAt, toastPoses } from './world.ts';
+import { startle, stepWorld, SWING_RADIUS, swingPose, VACUUM_HEIGHT, VACUUM_WIDTH, vacuumX, windAt } from './world.ts';
 import type { World } from './world.ts';
 
 const BUG_POINTS = 10;
@@ -25,6 +25,11 @@ export interface Catch {
   points: number;
   kind: BugKind;
 }
+
+/** Passing this close to someone's head makes them gasp. */
+const NEAR_MISS = 190;
+/** Further for anyone who just tried to grab the plane, as dodging takes it high. */
+const DODGED = 300;
 
 /** One attempt, from launch to crash. */
 export interface Run {
@@ -105,10 +110,15 @@ export function stepRun(run: Run, hold: boolean, dt: number, padding = 0): void 
     const nose = plane.x + 22;
     if (lastX + 22 < c.x && nose >= c.x && plane.y > c.top - 8 && plane.y < c.bottom + 14) {
       const room = roomAt(world, c.x);
-      room.dark = !room.dark;
+      flipLights(world, room);
       c.pulledAt = world.time;
       run.flips++;
     }
+  }
+  for (const p of world.people) {
+    // A close shave: just as it passes overhead.
+    const head = p.y - 95;
+    if (lastX < p.x && plane.x >= p.x && Math.abs(plane.y - head) < (p.grabs ? DODGED : NEAR_MISS)) startle(p, world.time);
   }
   for (const b of world.beds) {
     const over = plane.x + 24 > b.x && plane.x - 16 < b.x + b.w;
@@ -163,7 +173,8 @@ function hits(run: Run, radius: number): boolean {
       }
     }
     for (const b of world.birds) {
-      const pose = birdPose(b);
+      if (b.fledAt >= 0) continue;
+      const pose = birdPose(b, world.time);
       if (Math.hypot(x - pose.x, y - pose.y) < 17 + radius) return true;
     }
     for (const s of world.swings) {
