@@ -1,3 +1,5 @@
+import { onTv, useSimpleStrokes } from './strokes.ts';
+
 export interface Insets {
   top: number;
   right: number;
@@ -30,6 +32,7 @@ export class Display {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas 2D is not supported');
     this.ctx = ctx;
+    if (onTv()) useSimpleStrokes(ctx);
     this.resize();
     window.addEventListener('resize', () => this.resize());
     // Phones can report their notch after the page has loaded, without a resize.

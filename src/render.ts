@@ -34,6 +34,9 @@ const MIN_VIEW_WIDTH_UPRIGHT = 760;
 const PLANE_SCREEN_X = 0.26;
 const FONT = 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
 
+/** A button picked out without a pointer. */
+export type Choice = 'music' | 'sound' | null;
+
 export interface Scene {
   run: Run;
   time: number;
@@ -48,6 +51,7 @@ export interface Scene {
   /** Whether each is switched on. */
   sound: boolean;
   music: boolean;
+  chosen: Choice;
   /** Seconds since the crash, or null while flying. */
   crashTime: number | null;
   crashPose: CrashPose;
@@ -253,6 +257,7 @@ export function render(display: Display, scene: Scene): void {
     drawSoundButton(display, palette, scene.sound);
     // It makes no difference while everything is muted.
     drawMusicButton(display, palette, scene.music, scene.sound);
+    if (scene.chosen) drawChosen(ctx, scene.chosen === 'music' ? musicButton(display) : soundButton(display));
   }
 }
 
@@ -3552,6 +3557,20 @@ const soundButton = ({ safe, width }: Display) => ({ x: width - safe.right - 38,
 export function onSoundButton(display: Display, x: number, y: number): boolean {
   const button = soundButton(display);
   return Math.hypot(x - button.x, y - button.y) < button.r + 17;
+}
+
+/** A ring around the button that pressing would use. */
+function drawChosen(ctx: Ctx, { x, y, r }: { x: number; y: number; r: number }): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, r + 3.5, 0, Math.PI * 2);
+  ctx.strokeStyle = FROG_DARK;
+  ctx.lineWidth = 7;
+  ctx.stroke();
+  ctx.strokeStyle = '#ffd43b';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.restore();
 }
 
 /** A loudspeaker, with waves coming out of it or a line through it. */

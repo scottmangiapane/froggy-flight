@@ -570,6 +570,13 @@ const drawDisco: Artist = (ctx, g, { p, dark, now }) => {
   ctx.fill();
 };
 
+/** Whether a place is inside a shape. */
+const within = (shape: readonly Point[], x: number, y: number): boolean =>
+  shape.reduce((inside, [x0, y0], i) => {
+    const [x1, y1] = shape[(i + 1) % shape.length]!;
+    return y0 > y !== y1 > y && x < x0 + ((x1 - x0) * (y - y0)) / (y1 - y0) ? !inside : inside;
+  }, false);
+
 const drawWashing: Artist = (ctx, g, { p, dark, plane, now }) => {
   // The line hangs from the ceiling between each garment.
   ctx.strokeStyle = p.decor;
@@ -604,15 +611,27 @@ const drawWashing: Artist = (ctx, g, { p, dark, plane, now }) => {
   ctx.lineWidth = 6;
   outline(ctx, shape);
   polygon(ctx, shape);
-  ctx.save();
-  ctx.clip();
   ctx.fillStyle = kind === 2 ? p.accent : dark ? p.decor2 : '#ffffff';
   if (kind === 0) star(ctx, x + sway * 0.5, y + h * 0.5, 13);
-  else if (kind === 2) for (const up of [18, 32]) ctx.fillRect(x - 45, y + h - up, 90, 7);
-  else if (kind === 4 || kind === 3) {
-    for (let r = 0; r < 9; r++) for (let k = -2; k <= 2; k++) circle(ctx, x + (k + (r % 2) / 2) * 20 + sway * 0.5, y + 14 + r * 21, 3.6);
+  else if (kind === 2) {
+    // Stripes, following the towel as it swings.
+    const [[left], [right], [hemRight], [hemLeft]] = shape as [Point, Point, Point, Point];
+    for (const up of [18, 32]) {
+      const across = (from: number, to: number, at: number): Point => [to + ((from - to) * at) / h, y + h - at];
+      polygon(ctx, [
+        across(left + 3, hemLeft + 3, up), across(right - 3, hemRight - 3, up),
+        across(right - 3, hemRight - 3, up - 7), across(left + 3, hemLeft + 3, up - 7),
+      ]);
+    }
   }
-  ctx.restore();
+  else if (kind === 4 || kind === 3) {
+    for (let r = 0; r < 9; r++) for (let k = -2; k <= 2; k++) {
+      const dx = x + (k + (r % 2) / 2) * 20 + sway * 0.5;
+      const dy = y + 14 + r * 21;
+      // Only whole dots, as cutting them off at the edges is slow to draw.
+      if ([-7, 7].every((side) => within(shape, dx + side, dy) && within(shape, dx, dy + side))) circle(ctx, dx, dy, 3.6);
+    }
+  }
   ctx.fillStyle = night('#e0a860', dark);
   for (const side of [-15, 15]) {
     box(ctx, x + side - 3, y - 7, 6, 18, 2);

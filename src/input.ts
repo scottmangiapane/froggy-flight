@@ -1,5 +1,8 @@
 const KEYS = new Set(['Space', 'ArrowUp', 'KeyW', 'Enter']);
-const PAUSE_KEYS = new Set(['Escape', 'KeyP']);
+const PAUSE_KEYS = new Set(['Escape', 'KeyP', 'MediaPlayPause']);
+
+/** TV remotes don't all fill in which physical key it was, only what it means. */
+const codeOf = (e: KeyboardEvent): string => e.code || e.key;
 
 /** The game's single control: held or not, by touch, mouse, pen or keyboard. */
 export class Input {
@@ -11,6 +14,12 @@ export class Input {
   onPauseKey: () => void = () => {};
   onSoundKey: () => void = () => {};
   onMusicKey: () => void = () => {};
+  /** Left (-1) or right (1), to choose a button without a pointer. Returns whether it did anything. */
+  onSideKey: (side: -1 | 1) => boolean = () => false;
+  /** Down, to go back to no button being chosen. */
+  onDownKey: () => void = () => {};
+  /** Offered each press of Enter or space first; returns whether it took it, e.g. for a chosen button. */
+  onPressKey: () => boolean = () => false;
 
   constructor(canvas: HTMLCanvasElement) {
     canvas.addEventListener('pointerdown', (e) => {
@@ -27,16 +36,23 @@ export class Input {
     canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 
     window.addEventListener('keydown', (e) => {
-      if (PAUSE_KEYS.has(e.code) && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) this.onPauseKey();
-      if (e.code === 'KeyM' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) this.onSoundKey();
-      if (e.code === 'KeyN' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) this.onMusicKey();
-      if (!KEYS.has(e.code) || e.metaKey || e.ctrlKey || e.altKey) return;
+      const code = codeOf(e);
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!e.repeat) {
+        if (PAUSE_KEYS.has(code)) this.onPauseKey();
+        if (code === 'KeyM') this.onSoundKey();
+        if (code === 'KeyN') this.onMusicKey();
+        if (code === 'ArrowDown') this.onDownKey();
+        if (code === 'ArrowLeft' && this.onSideKey(-1)) e.preventDefault();
+        if (code === 'ArrowRight' && this.onSideKey(1)) e.preventDefault();
+      }
+      if (!KEYS.has(code)) return;
       e.preventDefault();
-      if (e.repeat) return;
-      this.keys.add(e.code);
+      if (e.repeat || ((code === 'Enter' || code === 'Space') && this.onPressKey())) return;
+      this.keys.add(code);
       this.pressed = true;
     });
-    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('keyup', (e) => this.keys.delete(codeOf(e)));
     // Key-up events are lost while another window has focus.
     window.addEventListener('blur', () => this.release());
   }

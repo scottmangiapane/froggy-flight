@@ -3,7 +3,7 @@ import type { Input } from './input.ts';
 import { LANDED, LAUNCH_SECONDS } from './intro.ts';
 import { platform } from './platform.ts';
 import { HOP_OUT, HOP_REACH } from './recovery.ts';
-import { onMusicButton, onPauseButton, onSoundButton, render } from './render.ts';
+import { type Choice, onMusicButton, onPauseButton, onSoundButton, render } from './render.ts';
 import { type Catch, createRun, hitsAt, score, stepRun, type Run } from './run.ts';
 import type { Sound } from './sound.ts';
 import type { SoundName } from './synth.ts';
@@ -29,6 +29,8 @@ export class Game {
   private trail: { x: number; y: number; t: number }[] = [];
   private wipe = 0;
   private popups: (Catch & { t: number })[] = [];
+  /** The button picked out with the arrow keys, or null for the usual: fly. */
+  private chosen: Choice = null;
 
   constructor(
     private readonly display: Display,
@@ -52,9 +54,26 @@ export class Game {
       this.pause();
       return true;
     };
+    // Without a pointer, e.g. on a TV: left and right choose a button, and pressing uses it.
+    input.onSideKey = (side) => {
+      if (!this.showsSound) return false;
+      const at = CHOICES.indexOf(this.chosen) + side;
+      this.chosen = CHOICES[(at + CHOICES.length) % CHOICES.length]!;
+      return true;
+    };
+    input.onDownKey = () => {
+      this.chosen = null;
+    };
+    input.onPressKey = () => {
+      if (!this.showsSound || !this.chosen) return false;
+      if (this.chosen === 'music') this.toggleMusic();
+      else this.toggleSound();
+      return true;
+    };
     input.onSoundKey = () => this.toggleSound();
     input.onMusicKey = () => this.toggleMusic();
     input.onPauseKey = () => {
+      this.chosen = null;
       if (this.paused) this.paused = false;
       else this.pause();
     };
@@ -88,6 +107,7 @@ export class Game {
   pause(): void {
     this.input.release();
     if (!this.canPause) return;
+    this.chosen = null;
     this.paused = true;
     this.sound.sleep(true);
   }
@@ -148,6 +168,7 @@ export class Game {
       paused: this.paused,
       sound: this.sound.enabled,
       music: this.sound.musicEnabled,
+      chosen: this.chosen,
       crashTime: this.state === 'crashed' ? this.crashTime : null,
       crashPose: this.crash,
       wipe: this.wipe,
@@ -241,6 +262,9 @@ export class Game {
     this.state = 'flying';
   }
 }
+
+/** In the order they're reached by going right from flying. */
+const CHOICES: readonly Choice[] = [null, 'music', 'sound'];
 
 /** What each soft thing sounds like. */
 const BOUNCES: Record<BedKind, SoundName[]> = {

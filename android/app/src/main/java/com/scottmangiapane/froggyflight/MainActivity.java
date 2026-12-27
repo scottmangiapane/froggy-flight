@@ -34,6 +34,8 @@ public class MainActivity extends BridgeActivity {
         web.setLongClickable(false);
         web.setOnLongClickListener((v) -> true);
         web.setHapticFeedbackEnabled(false);
+        // A TV remote's buttons go to whatever has focus, and there's no touch to give it any.
+        web.requestFocus();
 
         long started = SystemClock.uptimeMillis();
         splash.setKeepOnScreenCondition(

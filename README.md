@@ -21,6 +21,7 @@ Hold (touch, mouse, Space, Up or W) to climb; release to dive. Escape, P or the 
 - `src/game.ts`: launching, pausing, crashing, restarting and saving the best score
 - `src/gadgets.ts`: toys, instruments, plants, ghosts and other things with their own routine: how they move and what they hit
 - `src/render.ts`, `src/palettes.ts`: drawing and colours
+- `src/strokes.ts`: a quicker way of drawing lines, for TVs
 - `src/backdrop.ts`: what's on each room's walls, and keeping it from overlapping
 - `src/soft.ts`: air and water with edges that fade away
 - `src/synth.ts`: every sound, made in code, so there are no audio files or credits to keep track of
@@ -50,6 +51,8 @@ npm run android
 
 That builds the game, copies it into the app and installs a debug version.
 `MainActivity.java` handles full screen, the splash screen and pausing for the notification shade.
+It also runs on Android TV. On a remote, the centre button flies, back or play/pause pauses, and
+left and right choose the music and sound buttons while paused. `drawable-xxhdpi/tv_banner.png` is its picture there.
 The logo is `ic_launcher_foreground.xml`; `public/favicon.svg` is the same drawing.
 
 For iOS, `npm install @capacitor/ios && npx cap add ios`.
