@@ -1,7 +1,9 @@
 # Froggy Flight
 
 An endless game about a frog riding a paper plane and catching bugs, drawn on canvas with Vite and TypeScript.
-Hold (touch, mouse, Space, Up or W) to climb; release to dive. Escape, P or the corner button pauses.
+Hold (touch, mouse, Space, Up or W) to climb; release to dive. Escape, P or the corner button pauses. M mutes.
+
+**Play it at [scottmangiapane.com/froggy-flight](https://scottmangiapane.com/froggy-flight/).**
 
 - `npm run dev`: start the dev server
 - `npm run dev:lan`: same, but reachable from a phone on your network
@@ -27,6 +29,10 @@ Hold (touch, mouse, Space, Up or W) to climb; release to dive. Escape, P or the 
 - `src/loop.ts`: frame timing
 - `src/platform.ts`, `src/native.ts`: saves, haptics and app lifecycle, on the web and in the app
 - `public/`: files copied into the build as they are
+
+## Website
+
+Every push to `main` is built and published to GitHub Pages by `.github/workflows/pages.yml`.
 
 ## Android app
 
