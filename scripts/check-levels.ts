@@ -41,6 +41,7 @@ function clone(run: Run): Run {
       // A light switch can scare off birds anywhere in the room.
       birds: copy(world.birds, Infinity),
       people: copy(world.people),
+      athletes: copy(world.athletes, Infinity),
     },
   };
 }
@@ -65,6 +66,7 @@ function solve(seed: number, maxStates: number): number {
       toasters: inside(level.toasters),
       stoves: inside(level.stoves),
       people: inside(level.people),
+      athletes: inside(level.athletes),
       storms: inside(level.storms),
     };
   };
@@ -95,6 +97,7 @@ function solve(seed: number, maxStates: number): number {
         w.swings = w.swings.concat(added.swings);
         w.toasters = w.toasters.concat(added.toasters);
         w.stoves = w.stoves.concat(added.stoves);
+        w.athletes = w.athletes.concat(added.athletes.map((a) => ({ ...a })));
         w.storms = w.storms.concat(added.storms);
         w.people = w.people.concat(added.people.map((p) => ({ ...p })));
       }

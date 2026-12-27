@@ -96,7 +96,7 @@ export class Game {
     this.crashTime = 0;
     // Being caught means being crumpled and tossed away.
     const [vx, vy] = this.run.caught ? [-190, -480] : [-70, -160];
-    this.crash = { x: plane.x, y: plane.y, vx, vy, angle: 0 };
+    this.crash = { x: plane.x, y: plane.y, vx, vy, angle: -plane.angle };
     platform.haptic();
     const final = score(this.run);
     if (final > this.best) {
@@ -111,12 +111,15 @@ export class Game {
     const ground = FLOOR - 14;
     if (c.y >= ground && c.vy >= 0) {
       c.y = ground;
+      // Flops flat.
+      c.angle -= c.angle * Math.min(1, dt * 16);
       return;
     }
     c.vy += 1100 * dt;
     c.x += c.vx * dt;
     c.y = Math.min(ground, c.y + c.vy * dt);
-    c.angle -= 7 * dt;
+    // Tips forward, nose first.
+    c.angle += (0.55 - c.angle) * Math.min(1, dt * 4);
   }
 
   private restart(): void {

@@ -1,16 +1,14 @@
 import { bouncePlane, createPlane, stepPlane, type Plane } from './plane.ts';
-import { BED_KINDS, birdPose, bugPose, type BugKind, CEILING, catPose, createWorld, difficulty, extendWorld } from './world.ts';
-import { flameHeight, flipLights, FLOOR, personPose, roomAt, toastPoses } from './world.ts';
+import { athletePose, BAG, BED_KINDS, bedTop, birdPose, bugPose, type BugKind, CEILING, catPose, createWorld, difficulty, extendWorld } from './world.ts';
+import { flameHeight, flipLights, FLOOR, personPose, PLATE_RADIUS, roomAt, TUCKED, toastPoses } from './world.ts';
 import { startle, stepWorld, SWING_RADIUS, swingPose, VACUUM_HEIGHT, VACUUM_WIDTH, vacuumX, windAt } from './world.ts';
-import type { World } from './world.ts';
+import type { Athlete, Bed, World } from './world.ts';
 
 const BUG_POINTS = 10;
 /** Bugs in a row multiply their points, up to this. */
 export const MAX_STREAK = 5;
 /** Time itself speeds up by this much as difficulty approaches 1. */
 const SPEED_UP = 0.35;
-/** How far below a bed's top still counts as landing on it. */
-const BED_DEPTH = 34;
 const BUG_BOOST = 70;
 const UNITS_PER_POINT = 50;
 const HIT_RADIUS = 6;
@@ -128,19 +126,68 @@ export function stepRun(run: Run, hold: boolean, dt: number, padding = 0): void 
       run.lastScare = { x: p.x, y: head, points: NEAR_MISS_POINTS, kind: null };
     }
   }
+  for (const a of world.athletes) {
+    if (lastX < a.x && plane.x >= a.x && skims(a, world.time, plane.y)) {
+      a.startledAt = world.time;
+      run.bonus += NEAR_MISS_POINTS;
+      run.lastScare = { x: a.x, y: plane.y + 20, points: NEAR_MISS_POINTS, kind: null };
+    }
+  }
   for (const b of world.beds) {
-    const over = plane.x + 24 > b.x && plane.x - 16 < b.x + b.w;
-    // The nose leads in a dive, so measure from the lowest end.
-    const lowest = plane.y + Math.abs(Math.sin(plane.angle)) * 22 + HIT_RADIUS;
-    if (over && lowest > b.y && lowest < b.y + BED_DEPTH && plane.angle < 0.45) {
+    if (plane.x + 30 < b.x || plane.x - 30 > b.x + b.w || sunk(plane, b) <= 0) continue;
+    // Already climbing means it's on its way off, so it just slides clear.
+    if (plane.angle < 0.45) {
       bouncePlane(plane, BED_KINDS[b.kind].power);
-      plane.y = Math.min(plane.y, b.y - 24);
       b.hitAt = world.time;
       b.hitX = plane.x;
       run.bounces++;
     }
+    plane.y -= sunk(plane, b);
   }
   run.crashed = hits(run, HIT_RADIUS + padding);
+}
+
+/** Whether passing an athlete at this height is close enough to alarm them. */
+function skims(a: Athlete, time: number, y: number): boolean {
+  const pose = athletePose(a, time);
+  if (a.kind === 'bench') return pose.y - PLATE_RADIUS - y < 75;
+  if (a.kind === 'chinups') return y - (pose.y + TUCKED) < 85;
+  return Math.abs(y - (pose.y - 95)) < NEAR_MISS;
+}
+
+function hitsAthlete(a: Athlete, time: number, x: number, y: number, radius: number): boolean {
+  const pose = athletePose(a, time);
+  const across = x - a.x;
+  const side = Math.abs(across);
+  switch (a.kind) {
+    case 'bench':
+      return (
+        Math.hypot(across, y - pose.y) < PLATE_RADIUS + radius ||
+        (side < 10 + radius && y > pose.y) ||
+        (across > -140 - radius && across < 100 + radius && y + radius > a.y - 40)
+      );
+    case 'chinups':
+      return (side < 66 + radius && y - radius < a.y + 6) || (side < 31 + radius && y - radius < pose.y + TUCKED);
+    case 'runner':
+      return (
+        Math.hypot(across, y - (pose.y - 95)) < 31 + radius ||
+        (side < 34 + radius && y > pose.y - 62) ||
+        (across > 72 - radius && across < 112 + radius && y + radius > FLOOR - 168) ||
+        (side < 118 + radius && y + radius > FLOOR - 30)
+      );
+  }
+}
+
+/** How far the plane has sunk into a soft surface. Anything lower down is a crash instead. */
+function sunk(plane: Plane, b: Bed): number {
+  const limit = b.y + BED_KINDS[b.kind].depth;
+  let deepest = 0;
+  for (const along of [-18, 2, 22]) {
+    const y = plane.y - Math.sin(plane.angle) * along;
+    if (y > limit) continue;
+    deepest = Math.max(deepest, y + HIT_RADIUS - bedTop(b, plane.x + Math.cos(plane.angle) * along));
+  }
+  return deepest;
 }
 
 function hits(run: Run, radius: number): boolean {
@@ -158,7 +205,10 @@ function hits(run: Run, radius: number): boolean {
     }
     for (const b of world.beds) {
       // Flying into the side is still a crash.
-      if (x + radius > b.x && x < b.x + b.w && y > b.y + BED_DEPTH) return true;
+      if (x + radius < b.x || x - radius > b.x + b.w || y < b.y + BED_KINDS[b.kind].depth) continue;
+      if (b.kind === 'ball') {
+        if (Math.hypot(x - b.x - b.w / 2, y - b.y - b.w / 2) < b.w / 2 + radius) return true;
+      } else if (y > Math.min(bedTop(b, x - radius), bedTop(b, x), bedTop(b, x + radius))) return true;
     }
     for (const t of world.toasters) {
       if (Math.abs(t.x - x) > 100) continue;
@@ -186,15 +236,20 @@ function hits(run: Run, radius: number): boolean {
       const pose = birdPose(b, world.time);
       if (Math.hypot(x - pose.x, y - pose.y) < 17 + radius) return true;
     }
+    for (const a of world.athletes) {
+      if (Math.abs(a.x - x) < 200 && hitsAthlete(a, world.time, x, y, radius)) return true;
+    }
     for (const s of world.swings) {
       if (Math.abs(s.x - x) > 330) continue;
       const lamp = swingPose(s, world.time);
-      if (Math.hypot(x - lamp.x, y - lamp.y) < SWING_RADIUS + radius) return true;
+      if (s.kind === 'lamp' && Math.hypot(x - lamp.x, y - lamp.y) < SWING_RADIUS + radius) return true;
       // The cord: distance to the nearest point along it.
-      const along = Math.min(s.length, Math.max(0, (x - s.x) * Math.sin(lamp.angle) + (y - CEILING) * Math.cos(lamp.angle)));
+      const end = s.kind === 'bag' ? s.length + BAG.half - BAG.radius : s.length;
+      const along = Math.min(end, Math.max(0, (x - s.x) * Math.sin(lamp.angle) + (y - CEILING) * Math.cos(lamp.angle)));
       const cordX = s.x + Math.sin(lamp.angle) * along;
       const cordY = CEILING + Math.cos(lamp.angle) * along;
-      if (Math.hypot(x - cordX, y - cordY) < 3 + radius) return true;
+      const thickness = s.kind === 'bag' && along > s.length - BAG.half + BAG.radius ? BAG.radius : 3;
+      if (Math.hypot(x - cordX, y - cordY) < thickness + radius) return true;
     }
     for (const v of world.vacuums) {
       const dx = Math.abs(x - vacuumX(v, world.time));

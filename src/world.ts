@@ -6,8 +6,8 @@ export const WORLD_HEIGHT = 720;
 export const CEILING = 36;
 export const FLOOR = 672;
 
-export type SolidKind = 'table' | 'lamp' | 'cord' | 'bookcase' | 'wall' | 'blades' | 'fan' | 'cabinet' | 'crate' | 'counter' | 'stove' | 'toaster' | 'kettle' | 'fridge' | 'seat';
-export type Theme = 'living' | 'bedroom' | 'workshop' | 'kitchen';
+export type SolidKind = 'table' | 'lamp' | 'cord' | 'bookcase' | 'wall' | 'blades' | 'fan' | 'cabinet' | 'crate' | 'counter' | 'stove' | 'toaster' | 'kettle' | 'fridge' | 'seat' | 'rack';
+export type Theme = 'living' | 'bedroom' | 'workshop' | 'kitchen' | 'gym';
 
 export interface Solid {
   kind: SolidKind;
@@ -36,16 +36,38 @@ export interface Fan {
   period: number;
 }
 
-export type BedKind = 'bed' | 'sofa' | 'armchair' | 'beanbag' | 'trampoline';
+export type BedKind = 'bed' | 'sofa' | 'armchair' | 'beanbag' | 'pouf' | 'ball';
 
-/** Height, and how strongly it throws the plane back up. */
-export const BED_KINDS: Record<BedKind, { height: number; power: number }> = {
-  bed: { height: 84, power: 1 },
-  sofa: { height: 104, power: 1 },
-  armchair: { height: 118, power: 1 },
-  beanbag: { height: 78, power: 0.95 },
-  trampoline: { height: 70, power: 1.3 },
+interface BedShape {
+  height: number;
+  /** How strongly it throws the plane back up. */
+  power: number;
+  /** Radius of its top corners, or a shape that's round all over. */
+  round: number | 'dome' | 'ball';
+  /** Landing within this far of its top is a bounce; any lower is a crash. */
+  depth: number;
+}
+
+export const BED_KINDS: Record<BedKind, BedShape> = {
+  bed: { height: 84, power: 1, round: 16, depth: 34 },
+  sofa: { height: 104, power: 1, round: 28, depth: 34 },
+  armchair: { height: 118, power: 1, round: 36, depth: 40 },
+  beanbag: { height: 78, power: 0.95, round: 'dome', depth: 42 },
+  pouf: { height: 76, power: 1.3, round: 'dome', depth: 42 },
+  ball: { height: 150, power: 1.2, round: 'ball', depth: 62 },
 };
+
+/** Height of its surface at x, or Infinity beside it. Drawing and collisions share this. */
+export function bedTop(b: Bed, x: number): number {
+  const half = b.w / 2;
+  const across = Math.abs(x - b.x - half);
+  if (across >= half) return Infinity;
+  const { round, height } = BED_KINDS[b.kind];
+  if (round === 'dome') return FLOOR - height * (1 - (across / half) ** 2.6) ** (1 / 2.6);
+  const r = round === 'ball' ? half : round;
+  const inset = across - (half - r);
+  return inset > 0 ? b.y + r - Math.sqrt(r * r - inset * inset) : b.y;
+}
 
 /** Something soft to bounce on. y is its top. */
 export interface Bed {
@@ -116,8 +138,9 @@ export interface Bird {
   fledAt: number;
 }
 
-/** A lamp swinging from the ceiling. x is its pivot. */
+/** A lamp or punchbag swinging from the ceiling. x is its pivot. */
 export interface Swing {
+  kind: 'lamp' | 'bag';
   x: number;
   length: number;
   /** Radians either side. */
@@ -168,6 +191,20 @@ export interface Person {
   targetY: number;
 }
 
+/** Someone working out, over and over. They never go for the plane. */
+export interface Athlete {
+  kind: 'bench' | 'chinups' | 'runner';
+  x: number;
+  /** The bench, the bar they hang from, or a runner's chest. */
+  y: number;
+  period: number;
+  phase: number;
+  /** See LOOKS. */
+  look: number;
+  /** World time they last got a fright, or -9. */
+  startledAt: number;
+}
+
 /** Brushing it flips the lights in its room. Doesn't affect flight. */
 export interface PullCord {
   x: number;
@@ -212,6 +249,8 @@ export interface World {
   seen: Set<string>;
   /** Themes still to come. Each batch visits all of them, in a random order. */
   upcoming: Theme[];
+  /** Whether each of the next few rooms is dark: one in every five is. */
+  darkness: boolean[];
   rooms: Room[];
   solids: Solid[];
   vents: Vent[];
@@ -223,6 +262,7 @@ export interface World {
   toasters: Toaster[];
   stoves: Stove[];
   people: Person[];
+  athletes: Athlete[];
   cords: PullCord[];
   storms: Storm[];
   plants: Plant[];
@@ -254,7 +294,7 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** 0 at the start, 0.5 after roughly 20 seconds, approaching 1. */
 export const difficulty = (x: number) => Math.max(0, x) / (Math.max(0, x) + 6000);
 
-const THEMES: readonly Theme[] = ['living', 'bedroom', 'workshop', 'kitchen'];
+const THEMES: readonly Theme[] = ['living', 'bedroom', 'workshop', 'kitchen', 'gym'];
 
 function shuffle<T>(list: readonly T[], rng: () => number): T[] {
   const result = [...list];
@@ -273,6 +313,8 @@ export function createWorld(seed: number): World {
   const world: World = {
     rng,
     upcoming,
+    // The first room is always lit.
+    darkness: shuffle([true, false, false, false], rng),
     time: 0,
     cursor: mix(460, 640, rng()),
     chunksLeft: 2 + Math.floor(rng() * 3),
@@ -290,6 +332,7 @@ export function createWorld(seed: number): World {
     toasters: [],
     stoves: [],
     people: [],
+    athletes: [],
     cords: [],
     storms: [],
     plants: [],
@@ -325,6 +368,7 @@ export function trimWorld(w: World, x: number): void {
   w.swings = w.swings.filter((s) => s.x + 250 > x);
   w.toasters = w.toasters.filter((t) => t.x + 60 > x);
   w.stoves = w.stoves.filter((s) => s.x + 100 > x);
+  w.athletes = w.athletes.filter((a) => a.x + 200 > x);
   w.people = w.people.filter((p) => p.x + 300 > x);
   w.cords = w.cords.filter((c) => c.x > x);
   w.storms = w.storms.filter((s) => s.x + s.w > x);
@@ -531,6 +575,9 @@ export function flipLights(w: World, room: Room): void {
   for (const p of w.people) {
     if (roomAt(w, p.x) === room) startle(p, w.time);
   }
+  for (const a of w.athletes) {
+    if (roomAt(w, a.x) === room) a.startledAt = w.time;
+  }
 }
 
 /** Makes someone gasp. Only for show: it doesn't change where they grab. */
@@ -541,6 +588,22 @@ export function startle(p: Person, time: number): void {
 
 export const roomAt = (w: World, x: number): Room => w.rooms.find((r) => x < r.x1) ?? w.rooms[0]!;
 
+export const PLATE_RADIUS = 44;
+/** From an athlete's chest to their feet, tucked up behind them on the bar. */
+export const TUCKED = 148;
+
+/** How far through a lift they are, 0 to 1, and the height of the barbell or their chest. */
+export function athletePose(a: Athlete, time: number): { u: number; y: number } {
+  const wave = 0.5 - 0.5 * Math.cos((time / a.period + a.phase) * Math.PI * 2);
+  // Lingers at the top and bottom.
+  const u = wave * wave * (3 - 2 * wave);
+  if (a.kind === 'bench') return { u, y: a.y - mix(74, 158, u) };
+  if (a.kind === 'chinups') return { u, y: a.y + mix(168, 78, u) };
+  return { u, y: a.y };
+}
+
+/** Half the length and width of a punchbag. */
+export const BAG = { half: 62, radius: 30 };
 export const SWING_RADIUS = 38;
 
 /** Where the lamp at the end of the cord is, and the cord's angle. */
@@ -677,7 +740,7 @@ const PATTERNS: Record<Theme, Record<string, Pattern>> = {
     headwind: { weight: 2, from: 0 },
     tailwind: { weight: 2, from: 0 },
     ceilingFan: { weight: 1, from: 0 },
-    trampoline: { weight: 3, from: 0 },
+    pouf: { weight: 3, from: 0 },
     crates: { weight: 3, from: 0 },
     lamp: { weight: 1, from: 0 },
     tunnel: { weight: 3, from: 0.4 },
@@ -701,6 +764,18 @@ const PATTERNS: Record<Theme, Record<string, Pattern>> = {
     lamp: { weight: 1, from: 0 },
     tunnel: { weight: 1, from: 0.4 },
     cat: { weight: 1, from: 0.35 },
+  },
+  gym: {
+    ball: { weight: 3, from: 0 },
+    chinups: { weight: 3, from: 0 },
+    bench: { weight: 3, from: 0 },
+    runner: { weight: 2, from: 0 },
+    rack: { weight: 2, from: 0 },
+    bag: { weight: 2, from: 0.25 },
+    headwind: { weight: 1, from: 0 },
+    ceilingFan: { weight: 1, from: 0 },
+    swarm: { weight: 1, from: 0 },
+    person: { weight: 1, from: 0.25 },
   },
 };
 
@@ -835,10 +910,10 @@ function addChunk(w: World): void {
     }
     case 'bed':
     case 'sofa':
-    case 'trampoline': {
+    case 'pouf': {
       // No vent: the bounce is the way back up.
       const x = w.cursor + 60;
-      const width = addBed(w, pattern, x, pattern === 'trampoline' ? 230 : range(300, 380));
+      const width = addBed(w, pattern, x, pattern === 'pouf' ? 230 : range(300, 380));
       bug(x + width + 90, range(330, 400));
       finish(x + width + 90, 170);
       break;
@@ -881,10 +956,71 @@ function addChunk(w: World): void {
       finish(x + width + 260, 60);
       break;
     }
+    case 'ball': {
+      const x = vent(undefined, true) + 40;
+      const size = BED_KINDS.ball.height;
+      const step = size + mix(230, 260, d);
+      const count = d > 0.4 && rng() < 0.6 ? 2 : 1;
+      for (let i = 0; i < count; i++) {
+        addBed(w, 'ball', x + i * step, size);
+        bug(x + i * step + size + 100, range(300, 380));
+      }
+      finish(x + (count - 1) * step + size + 90, 150);
+      break;
+    }
+    case 'chinups': {
+      // Down and under, so no vent straight before it when that can be helped.
+      const x = vent(260, true) + 70;
+      const count = !isNew && d > 0.35 && rng() < 0.6 ? 2 : 1;
+      const bar = CEILING + mix(60, 105, d);
+      const look = Math.floor(rng() * LOOKS);
+      for (let i = 0; i < count; i++) {
+        const period = mix(3.2, 2.5, d);
+        w.athletes.push({ kind: 'chinups', x: x + i * 200, y: bar, period, phase: rng(), look: (look + i * 111) % LOOKS, startledAt: -9 });
+      }
+      bug(x + (count - 1) * 100, range(520, 570));
+      finish(x + (count - 1) * 200 + 70, mix(190, 100, d));
+      break;
+    }
+    case 'bench': {
+      const x = vent() + 150;
+      const period = mix(3, 2.3, d);
+      w.athletes.push({ kind: 'bench', x, y: FLOOR - 96, period, phase: rng(), look: Math.floor(rng() * LOOKS), startledAt: -9 });
+      // Later on, something overhead means timing the bar instead of clearing it.
+      if (!isNew && rng() < d) addLamp(w, x, range(120, 170));
+      else bug(x, range(240, 300));
+      finish(x + 120);
+      break;
+    }
+    case 'runner': {
+      const x = vent() + 120;
+      w.athletes.push({ kind: 'runner', x, y: FLOOR - 197, period: 1, phase: 0, look: Math.floor(rng() * LOOKS), startledAt: -9 });
+      bug(x + 200, range(300, 400));
+      finish(x + 120);
+      break;
+    }
+    case 'rack': {
+      const x = vent(undefined, true);
+      const shelves = d > 0.3 && rng() < 0.5 ? 3 : 2;
+      const width = range(180, 260);
+      const h = shelves * 62 + 8;
+      w.solids.push({ kind: 'rack', x, y: FLOOR - h, w: width, h });
+      bug(x + width / 2, FLOOR - h - 85);
+      finish(x + width);
+      break;
+    }
+    case 'bag': {
+      const x = vent(230, true);
+      const length = range(230, 290);
+      w.swings.push({ kind: 'bag', x, length, swing: mix(0.35, 0.6, d), period: mix(3.4, 2.7, d), phase: rng() });
+      bug(x, CEILING + length + 130);
+      finish(x + 120, 130);
+      break;
+    }
     case 'swing': {
       const x = vent(230, true);
       const length = range(260, 330);
-      w.swings.push({ x, length, swing: mix(0.5, 0.75, d), period: mix(3.4, 2.7, d), phase: rng() });
+      w.swings.push({ kind: 'lamp', x, length, swing: mix(0.5, 0.75, d), period: mix(3.4, 2.7, d), phase: rng() });
       bug(x, CEILING + length + 95);
       finish(x + 120, 110);
       break;
@@ -1151,7 +1287,8 @@ function addWall(w: World): void {
   const theme = w.upcoming.pop()!;
   // Any colours but the last room's.
   const palette = (room.palette + 1 + Math.floor(w.rng() * (PALETTE_COUNT - 1))) % PALETTE_COUNT;
-  const dark = room.index >= 2 && w.rng() < 0.35;
+  if (w.darkness.length === 0) w.darkness = shuffle([true, false, false, false, false], w.rng);
+  const dark = w.darkness.pop()!;
   w.rooms.push({ x0: room.x1, x1: Infinity, index: room.index + 1, palette, theme, dark });
   w.chunksLeft = 4 + Math.floor(w.rng() * 3);
   w.cursor = x + WALL_WIDTH + mix(260, 190, d);
