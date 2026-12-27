@@ -46,6 +46,7 @@ function clone(run: Run): Run {
       // Long enough to outlast the usual cut-off.
       dominoes: world.dominoes.filter((o) => dominoEnd(o) > x - 60).map((o) => (o.x < x + REACTS_WITHIN ? { ...o } : o)),
       performers: copy(world.performers, Infinity),
+      gadgets: world.gadgets.filter((g) => g.x > x - 450).map((g) => (g.x < x + REACTS_WITHIN ? { ...g } : g)),
     },
   };
 }
@@ -73,6 +74,7 @@ function solve(seed: number, maxStates: number): number {
       performers: inside(level.performers),
       dishwashers: inside(level.dishwashers),
       dominoes: inside(level.dominoes),
+      gadgets: inside(level.gadgets),
       showers: inside(level.showers),
       storms: inside(level.storms),
     };
@@ -107,6 +109,7 @@ function solve(seed: number, maxStates: number): number {
         w.showers = w.showers.concat(added.showers);
         w.dishwashers = w.dishwashers.concat(added.dishwashers.map((p) => ({ ...p })));
         w.dominoes = w.dominoes.concat(added.dominoes.map((o) => ({ ...o })));
+        w.gadgets = w.gadgets.concat(added.gadgets.map((g) => ({ ...g })));
         w.performers = w.performers.concat(added.performers.map((a) => ({ ...a })));
         w.storms = w.storms.concat(added.storms);
         w.people = w.people.concat(added.people.map((p) => ({ ...p })));

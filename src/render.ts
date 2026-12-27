@@ -1,22 +1,25 @@
 import type { Display } from './display.ts';
 import { blend, paletteFor, type Palette } from './palettes.ts';
 import { introPose, LAUNCH_SECONDS, LAUNCH_SPEED, SHELF, TERRARIUM } from './intro.ts';
+import { drawArm, drawChair, drawHead, drawPersonArm, drawPersonBody, drawSurprise, features, figure, GASP_SECONDS, TROUSERS } from './draw-people.ts';
+import { drawGadget, drawGadgetBehind } from './draw-gadgets.ts';
+import { drawRoomDecor, drawRoomSolid } from './draw-rooms.ts';
 import type { Plane } from './plane.ts';
+import { box, circle, type Ctx, drawGlow, line, outline, type Point, polygon } from './shapes.ts';
 import { type Catch, MAX_STREAK, mouthOf, type Run } from './run.ts';
-import { flameHeight, personPose, roomAt, sizzle, STOVE_DRAFT, toasterHeat, toastPoses } from './world.ts';
-import { gustPower, gustWarning, lightning, SEAT, stoveHeat } from './world.ts';
-import type { Person, PullCord, Storm, Stove, Toaster } from './world.ts';
+import { flameHeight, roomAt, sizzle, STOVE_DRAFT, toasterHeat, toastPoses } from './world.ts';
+import { gustPower, gustWarning, lightning, stoveHeat } from './world.ts';
+import type { PullCord, Storm, Stove, Toaster } from './world.ts';
 import { birdPose, type BugKind, bugPose, CEILING, catPose, fanPower, FLOOR, VACUUM_DRAFT, VACUUM_HEIGHT } from './world.ts';
 import { SWING_RADIUS, swingPose, VACUUM_WIDTH, vacuumX, WORLD_HEIGHT, WORLD_TOP } from './world.ts';
 import { BALL_RADIUS, ballPose, CHILD, DRYER_REACH, dryerPose, LOOKS, PILLOW_RADIUS, PILLOW_SPAN, pillowPose, TOSS } from './world.ts';
 import { DISH_RADIUS, dishPose, SHOWER_HEAD } from './world.ts';
-import type { Dishwasher, Mirror, Shower } from './world.ts';
+import type { Dishwasher, Mirror, Mouse, Shower } from './world.ts';
 import { performerPose, BAG, bedTop, PLATE_RADIUS, TUCKED } from './world.ts';
 import type { Performer, Bed, Bird, Bug, Plant, Cat, Swing, Fan, Room, Solid, Theme, Vacuum, Vent } from './world.ts';
 
-import { BOOK_RADIUS, CASE_WIDTH, catBookPose, cuckooPose, type Domino, DOMINO_WOBBLE, dominoEnd, dominoPoses, flungBooks } from './world.ts';
+import { BOOK_RADIUS, CASE_WIDTH, catBookPose, cuckooPose, type Domino, DOMINO_WOBBLE, dominoEnd, dominoPoses, dominoSway, flungBooks } from './world.ts';
 
-type Ctx = CanvasRenderingContext2D;
 /** How far something at this spot is swaying, -1 to 1. */
 type Wake = (x: number, y: number) => number;
 
@@ -133,6 +136,13 @@ export function render(display: Display, scene: Scene): void {
   for (const s of world.showers) {
     if (visible(s.x, s.x + s.w)) drawShower(ctx, s, paletteAt(s.x), time);
   }
+  const lightAt = (x: number) => ({ p: paletteAt(x), dark: darkAt(x), plane, now: world.time });
+  for (const g of world.gadgets) {
+    if (visible(g.x - 320, g.x + 320)) drawGadgetBehind(ctx, g, lightAt(g.x));
+  }
+  for (const m of world.mice) {
+    if (visible(m.x - 150, m.x + 60)) drawMouse(ctx, m, paletteAt(m.x), world.time);
+  }
   for (const p of world.dishwashers) {
     if (visible(p.x - 200, p.x + 200)) drawDishwasherBody(ctx, p, darkAt(p.x), plane, world.time);
   }
@@ -164,6 +174,10 @@ export function render(display: Display, scene: Scene): void {
   }
   for (const t of world.toasters) {
     if (visible(t.x, t.x)) drawToasterGlow(ctx, t, world.time);
+  }
+  for (const g of world.gadgets) {
+    // Wide enough for a bat that has flown off.
+    if (visible(g.x - 900, g.x + 320)) drawGadget(ctx, g, lightAt(g.x));
   }
   for (const s of world.stoves) {
     if (visible(s.x, s.x)) drawStove(ctx, s, paletteAt(s.x), world.time, time, darkAt(s.x));
@@ -244,9 +258,9 @@ function drawRoom(ctx: Ctx, room: Room, dark: boolean, left: number, right: numb
   ctx.fillStyle = p.wall;
   ctx.fillRect(x0, y0, x1 - x0 + 1, y1 - y0);
 
-  if (room.theme === 'kitchen' || room.theme === 'bathroom') {
+  if (room.theme === 'kitchen' || room.theme === 'bathroom' || room.theme === 'laundry') {
     // Tiles along the lower wall.
-    const rows = room.theme === 'kitchen' ? 4 : 6;
+    const rows = room.theme === 'kitchen' ? 4 : room.theme === 'laundry' ? 3 : 6;
     const tile = 44;
     const from = FLOOR - rows * tile;
     ctx.fillStyle = p.decor2;
@@ -259,6 +273,31 @@ function drawRoom(ctx: Ctx, room: Room, dark: boolean, left: number, right: numb
     }
     ctx.fillStyle = p.decor;
     ctx.fillRect(x0, from - 10, x1 - x0 + 1, 10);
+  }
+
+  if (room.theme === 'greenhouse') {
+    // Glass from floor to ceiling, with hills beyond that barely move.
+    ctx.fillStyle = p.decor2;
+    ctx.fillRect(x0, CEILING, x1 - x0 + 1, FLOOR - CEILING);
+    ctx.fillStyle = blend(p.decor2, p.wall, 0.6);
+    const far = left * 0.7;
+    for (let i = Math.floor((left - far) / 330) - 1; i * 330 + far < right + 330; i++) {
+      circle(ctx, i * 330 + far, FLOOR + 90 + (i & 1) * 50, 270);
+    }
+    ctx.fillStyle = p.wall;
+    for (let i = Math.floor(x0 / 215); i * 215 < x1; i++) ctx.fillRect(i * 215, CEILING, 13, FLOOR - CEILING);
+    for (const y of [CEILING + 120, FLOOR - 150]) ctx.fillRect(x0, y, x1 - x0 + 1, 11);
+  } else if (room.theme === 'attic') {
+    // Boards along the walls, and rafters.
+    ctx.fillStyle = blend(p.wall, p.decor, 0.45);
+    for (let y = CEILING + 62; y < FLOOR; y += 74) ctx.fillRect(x0, y, x1 - x0 + 1, 4);
+    ctx.fillStyle = p.decor;
+    for (let i = Math.floor(x0 / 520) - 1; i * 520 < x1 + 200; i++) {
+      const x = i * 520;
+      ctx.fillRect(x - 13, CEILING, 26, FLOOR - CEILING);
+      polygon(ctx, [[x, CEILING + 128], [x, CEILING + 98], [x - 128, CEILING], [x - 92, CEILING]].map(([a, b]): Point => [a!, b!]));
+      polygon(ctx, [[x, CEILING + 128], [x, CEILING + 98], [x + 92, CEILING], [x + 128, CEILING]].map(([a, b]): Point => [a!, b!]));
+    }
   }
 
   // Background shapes scroll slightly slower than the room for depth.
@@ -281,8 +320,49 @@ function drawRoom(ctx: Ctx, room: Room, dark: boolean, left: number, right: numb
   ctx.restore();
 }
 
-/** Background shapes that stand on the floor: the arch, bookshelves and fireplace. */
-const ON_FLOOR = [4, 16, 17];
+/** A hole in the skirting board, and someone in a hurry to get back to it. */
+function drawMouse(ctx: Ctx, m: Mouse, p: Palette, now: number): void {
+  ctx.fillStyle = blend(p.decor, '#1b1b2f', 0.45);
+  box(ctx, m.x - 21, FLOOR - 38, 42, 38, [21, 21, 0, 0]);
+  ctx.fill();
+  const run = m.ranAt < 0 ? 0 : (now - m.ranAt) / 0.42;
+  if (run >= 1) {
+    // Safe inside, watching you go.
+    ctx.fillStyle = '#ffffff';
+    if (now - m.ranAt > 0.8) for (const dx of [-6, 6]) circle(ctx, m.x + dx, FLOOR - 17, 3.4);
+    return;
+  }
+  ctx.save();
+  ctx.translate(m.x - 118 * (1 - run), FLOOR);
+  ctx.fillStyle = ctx.strokeStyle = blend(p.decor, '#5a5f78', 0.55);
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-18, -8);
+  ctx.quadraticCurveTo(-36, -4, -42, -16 + Math.sin(now * (run > 0 ? 40 : 4)) * 5);
+  ctx.stroke();
+  // Sitting up over a crumb, until it isn't.
+  const up = run > 0 ? 0 : 1;
+  ctx.beginPath();
+  ctx.ellipse(-3, -13 - up * 3, 18 - up * 4, 12 + up * 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const nibble = up * Math.sin(now * 17) * 1.2;
+  circle(ctx, 11, -18 - up * 9 + nibble, 10);
+  circle(ctx, 5, -28 - up * 9 + nibble, 7.5);
+  ctx.fillStyle = p.decor2;
+  circle(ctx, 5, -28 - up * 9 + nibble, 4);
+  if (up) {
+    ctx.fillStyle = '#ffd43b';
+    polygon(ctx, [[17, -8], [32, -8], [32, -18]]);
+  }
+  ctx.fillStyle = '#1b1b2f';
+  circle(ctx, 14, -20 - up * 9 + nibble, 2.2);
+  circle(ctx, 21, -17 - up * 9 + nibble, 2.4);
+  ctx.restore();
+}
+
+/** Background shapes that stand on the floor. */
+const ON_FLOOR = [4, 16, 17, 20, 27, 30, 32];
 
 /** Each theme has its own background shapes. */
 function decorFor(theme: Theme, i: number): number {
@@ -291,6 +371,11 @@ function decorFor(theme: Theme, i: number): number {
     bathroom: [13, 14, 1],
     office: [15, 3, 0, 5],
     library: [16, 17, 16, 0],
+    playroom: [18, 19, 20, 0],
+    music: [21, 22, 23, 1],
+    laundry: [24, 25, 13],
+    greenhouse: [26, 27, 28],
+    attic: [29, 30, 31, 29, 32],
   }[theme];
   return kinds[((i % kinds.length) + kinds.length) % kinds.length]!;
 }
@@ -567,7 +652,9 @@ function drawDecor(ctx: Ctx, x: number, kind: number, p: Palette, dark: boolean,
       }
       break;
     }
-    default: // Arch.
+    default:
+      if (kind >= 18) return drawRoomDecor(ctx, x, kind, p, dark, time);
+      // Arch.
       ctx.beginPath();
       ctx.arc(x + 100, 440, 100, Math.PI, 0);
       ctx.lineTo(x + 200, FLOOR);
@@ -738,14 +825,6 @@ function drawGust(ctx: Ctx, s: Storm, power: number, time: number, dark: boolean
 }
 
 /** Flat rings of light, for things that glow in the dark. */
-function drawGlow(ctx: Ctx, x: number, y: number, r: number, color: string): void {
-  ctx.save();
-  ctx.fillStyle = color;
-  ctx.globalAlpha = 0.07;
-  for (const size of [1, 0.72, 0.45]) circle(ctx, x, y, r * size);
-  ctx.restore();
-}
-
 /** Puffs drifting up and away from a kettle. */
 function drawSteam(ctx: Ctx, f: Fan, time: number): void {
   ctx.save();
@@ -775,6 +854,23 @@ function drawToast(ctx: Ctx, t: Toaster, worldTime: number, dark: boolean): void
       ctx.fill();
       ctx.fillStyle = '#9aa7bf';
       for (const y of [-12, -4, 4, 12]) ctx.fillRect(-9, y, y === 12 ? 11 : 18, 3);
+      ctx.restore();
+      continue;
+    }
+    if (t.kind === 'sock') {
+      ctx.save();
+      ctx.translate(pose.x, pose.y);
+      ctx.rotate(pose.angle);
+      const left = pose.x < t.x;
+      for (const [color, w] of [['#26324a', 27], [dark ? '#8e98d8' : left ? '#ef476f' : '#ffc300', 20]] as const) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = w;
+        ctx.lineCap = ctx.lineJoin = 'round';
+        line(ctx, [[-5, -14], [-5, 9], [10, 11]]);
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-15, -17, 20, 6);
+      ctx.fillRect(-15, -6, 20, 4);
       ctx.restore();
       continue;
     }
@@ -811,6 +907,17 @@ function drawToasterGlow(ctx: Ctx, t: Toaster, worldTime: number): void {
   if (t.kind === 'paper') return drawPrinterLight(ctx, t, worldTime);
   const heat = toasterHeat(t, worldTime);
   if (heat === 0) return;
+  if (t.kind === 'sock') {
+    // The washing wriggles first.
+    ctx.fillStyle = '#ef476f';
+    ctx.strokeStyle = '#26324a';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.ellipse(t.x + Math.sin(worldTime * 34) * 7 * heat, t.y + 2 - heat * 10, 24, 16, 0, Math.PI, 0);
+    ctx.stroke();
+    ctx.fill();
+    return;
+  }
   const rattle = Math.sin(worldTime * 70) * 2 * heat;
   ctx.save();
   ctx.fillStyle = '#ff6b35';
@@ -876,238 +983,6 @@ function drawStove(ctx: Ctx, s: Stove, p: Palette, worldTime: number, time: numb
 }
 
 // None close to a wall colour, so people always stand out.
-const SHIRTS = ['#2a9d8f', '#ef476f', '#7b4fa3', '#3a6ea5', '#f4803c'];
-const SKINS = ['#f6c9a4', '#c98d5f', '#8a5535', '#ffdcc0', '#a86b43'];
-const HAIR = ['#2b1d1a', '#7a3e1d', '#e0a030', '#1d2440', '#b7472a'];
-
-/** Splits a look into independent features. */
-const features = (look: number) => ({
-  skin: SKINS[look % 5]!,
-  hair: HAIR[Math.floor(look / 5) % 5]!,
-  style: Math.floor(look / 25) % 3,
-  shirt: SHIRTS[Math.floor(look / 75) % 5]!,
-});
-
-const TROUSERS = ['#2f3e63', '#6b4a3a', '#4a5759', '#5b3a6b'];
-
-/** A chair seen from the front, wide enough to show around whoever is in it. Look 1 is an office chair. */
-function drawChair(ctx: Ctx, s: Solid, p: Palette): void {
-  const middle = s.x + s.w / 2;
-  const office = s.look === 1;
-  ctx.strokeStyle = p.solid;
-  ctx.fillStyle = p.solid;
-  ctx.lineCap = 'round';
-  if (office) {
-    // The same star base and castors as the empty ones.
-    ctx.lineWidth = 11;
-    line(ctx, [[middle, s.y + 10], [middle, FLOOR - 22]]);
-    ctx.lineWidth = 9;
-    line(ctx, [[middle - 48, FLOOR - 13], [middle, FLOOR - 25], [middle + 48, FLOOR - 13]]);
-    for (const x of [-48, 48]) circle(ctx, middle + x, FLOOR - 7, 7);
-  } else {
-    ctx.lineWidth = 10;
-    for (const side of [-1, 1]) line(ctx, [[middle + side * 45, s.y + 8], [middle + side * 49, FLOOR - 5]]);
-  }
-  // A padded back, then the seat.
-  const half = office ? 56 : 52;
-  const top = s.y - (office ? 136 : 122);
-  box(ctx, middle - half, top, half * 2, s.y + 6 - top, office ? [34, 34, 18, 18] : [20, 20, 6, 6]);
-  ctx.fill();
-  ctx.fillStyle = p.accent;
-  box(ctx, middle - half + 7, top + 7, half * 2 - 14, s.y - 8 - top, office ? [27, 27, 12, 12] : [13, 13, 3, 3]);
-  ctx.fill();
-  ctx.fillStyle = p.solid;
-  box(ctx, middle - half - 5, s.y - 8, half * 2 + 10, 26, office ? 13 : 7);
-  ctx.fill();
-}
-
-type Reaction = 'gasp' | 'fist' | null;
-const GASP_SECONDS = 1.3;
-
-/** What someone does after a fright, once their hand is no longer dangerous. */
-function reactionOf(person: Person, worldTime: number): Reaction {
-  if (person.startledAt < 0 || personPose(person).phase === 'grab') return null;
-  const t = worldTime - person.startledAt;
-  if (t < GASP_SECONDS) return 'gasp';
-  // Then those who tried to catch the frog shake a fist at it.
-  return person.grabs && person.t >= 0 && t < GASP_SECONDS + 2 ? 'fist' : null;
-}
-
-interface Face {
-  /** Direction the eyes look, in radians. */
-  gaze: number;
-  mouth: 'smile' | 'open' | 'gasp' | 'frown';
-}
-
-/** A head from the front, centred on x = 0. */
-function drawHead(ctx: Ctx, y: number, skin: string, hair: string, bun: boolean, face: Face): void {
-  ctx.fillStyle = skin;
-  circle(ctx, 0, y, 33);
-  ctx.fillStyle = hair;
-  ctx.beginPath();
-  ctx.arc(0, y - 3, 34, Math.PI * 1.02, Math.PI * 1.98);
-  ctx.quadraticCurveTo(10, y - 22, -33, y - 5);
-  ctx.fill();
-  if (bun) circle(ctx, 6, y - 40, 14);
-  const { gaze, mouth } = face;
-  for (const x of [-12, 11]) {
-    ctx.fillStyle = '#ffffff';
-    circle(ctx, x, y + 2, mouth === 'gasp' ? 10 : mouth === 'open' ? 8.5 : 7);
-    ctx.fillStyle = '#1b1b2f';
-    circle(ctx, x + Math.cos(gaze) * 3.5, y + 2 + Math.sin(gaze) * 3.5, 3.6);
-  }
-  ctx.fillStyle = blend('#7a2331', skin, 0.12);
-  ctx.beginPath();
-  if (mouth === 'gasp') ctx.ellipse(0, y + 21, 7, 9, 0, 0, Math.PI * 2);
-  else if (mouth === 'open') ctx.ellipse(0, y + 19, 7, 6, 0, 0, Math.PI * 2);
-  else if (mouth === 'frown') ctx.arc(0, y + 23, 7, Math.PI, 0);
-  else ctx.arc(0, y + 14, 7, 0, Math.PI);
-  ctx.fill();
-}
-
-/** Lines bursting from the head at y. t goes from 0 to 1. */
-function drawSurprise(ctx: Ctx, y: number, t: number, dark: boolean): void {
-  ctx.save();
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = dark ? '#8e98d8' : '#ffffff';
-  ctx.lineWidth = 6;
-  ctx.globalAlpha = Math.max(0, 1 - t);
-  for (const a of [-2.3, -1.85, -1.3, -0.85]) {
-    const from = 50 + t * 16;
-    line(ctx, [
-      [Math.cos(a) * from, y + Math.sin(a) * from],
-      [Math.cos(a) * (from + 17), y + Math.sin(a) * (from + 17)],
-    ]);
-  }
-  ctx.restore();
-}
-
-function drawPersonBody(ctx: Ctx, person: Person, dark: boolean, plane: Plane, worldTime: number, cadence = 7): void {
-  const shade = (color: string) => (dark ? blend(color, '#0a0d22', 0.84) : color);
-  const look = features(person.look);
-  const skin = shade(look.skin);
-  const hair = shade(look.hair);
-  const headY = person.y - 95;
-  const reaction = reactionOf(person, worldTime);
-  const phase = personPose(person).phase;
-  const alert = phase === 'windup' || phase === 'grab' || reaction === 'gasp';
-  const lostPhone = !person.grabs && person.startledAt >= 0;
-  const walking = person.walk > 0 && person.t < 0;
-  const stride = walking ? Math.sin(worldTime * cadence) * 17 : 0;
-  // Sitting, the knees are at the chair's edge; standing, the legs start at the hip.
-  const hip = person.standing ? person.y + 78 : SEAT + 4;
-  const foot = person.standing ? FLOOR - 7 : FLOOR - 14;
-  ctx.save();
-  ctx.translate(person.x, walking ? -Math.abs(Math.cos(worldTime * cadence)) * 3 : 0);
-  ctx.lineCap = 'round';
-  const trousers = shade(TROUSERS[person.look % 4]!);
-  // Sitting, the knees come forward and apart.
-  const apart = person.standing ? 13 : 19;
-  for (const side of [-1, 1]) {
-    const footX = side * apart + side * stride;
-    ctx.strokeStyle = trousers;
-    ctx.lineWidth = 22;
-    line(ctx, [[side * apart, hip], [footX, foot - 10]]);
-    ctx.fillStyle = shade('#1f2233');
-    box(ctx, footX - 19, foot - 6, 31, 13, [9, 6, 3, 3]);
-    ctx.fill();
-  }
-  ctx.fillStyle = trousers;
-  if (person.standing) {
-    box(ctx, -31, person.y + 30, 62, hip + 10 - (person.y + 30), [0, 0, 14, 14]);
-    ctx.fill();
-  } else {
-    box(ctx, -35, person.y + 44, 70, hip - person.y - 40, 16);
-    ctx.fill();
-    ctx.fillStyle = blend(trousers, '#ffffff', dark ? 0.03 : 0.07);
-    for (const side of [-1, 1]) circle(ctx, side * apart, hip - 2, 16);
-  }
-  // Long hair falls behind the head.
-  ctx.fillStyle = hair;
-  if (look.style === 0) {
-    box(ctx, -38, headY - 26, 76, 74, [34, 34, 14, 14]);
-    ctx.fill();
-  }
-  ctx.fillStyle = shade(look.shirt);
-  // Narrow enough that the arms cover its shoulders.
-  box(ctx, -33, person.y - 62, 66, 112, [26, 26, 8, 8]);
-  ctx.fill();
-  ctx.fillStyle = skin;
-  box(ctx, -10, person.y - 74, 20, 20, 6);
-  ctx.fill();
-  // The eyes follow the plane, or stay on the phone, even after it's been dropped.
-  const watching = person.grabs || reaction === 'gasp';
-  drawHead(ctx, headY, skin, hair, look.style === 1, {
-    gaze: watching ? Math.atan2(plane.y - headY, plane.x - person.x) : lostPhone ? 1.9 : 2.3,
-    mouth: reaction === 'gasp' ? 'gasp' : alert ? 'open' : reaction === 'fist' || lostPhone ? 'frown' : 'smile',
-  });
-  if (reaction === 'fist') {
-    // Cross eyebrows.
-    ctx.strokeStyle = hair;
-    ctx.lineWidth = 5;
-    line(ctx, [[-21, headY - 12], [-5, headY - 6]]);
-    line(ctx, [[20, headY - 12], [4, headY - 6]]);
-  } else if (reaction === 'gasp') {
-    drawSurprise(ctx, headY, (worldTime - person.startledAt) / GASP_SECONDS, dark);
-  }
-  ctx.restore();
-}
-
-function drawPersonArm(ctx: Ctx, person: Person, p: Palette, dark: boolean, worldTime: number): void {
-  const pose = personPose(person);
-  let { handX, handY, open } = pose;
-  const look = features(person.look);
-  const sleeve = dark ? blend(look.shirt, '#0a0d22', 0.84) : look.shirt;
-  const skin = dark ? blend(look.skin, '#0a0d22', 0.55) : look.skin;
-  const shoulderY = person.y - 47;
-  ctx.save();
-  ctx.lineCap = 'round';
-  // The idle arm: on the table, or hanging at their side.
-  let idleX = person.x + (person.standing ? 40 : 34);
-  let idleY = person.y + (person.standing ? 48 : -8);
-
-  const reaction = reactionOf(person, worldTime);
-  const since = worldTime - person.startledAt;
-  if (reaction) {
-    // Both hands fly to the cheeks; then one comes away as a shaking fist.
-    const ease = Math.min(1, since / 0.14);
-    const settle = reaction === 'gasp' ? 0 : Math.min(1, (since - GASP_SECONDS) / 0.2);
-    const cheekY = person.y - 74;
-    const toward = (from: number, to: number, u: number) => from + (to - from) * u;
-    const shake = Math.sin(worldTime * 17) * 11;
-    handX = toward(toward(handX, person.x - 31, ease), person.x - 66, settle);
-    handY = toward(toward(handY, cheekY, ease), person.y - 96 + shake, settle);
-    idleX = toward(idleX, person.x + 31, ease * (1 - settle));
-    idleY = toward(idleY, cheekY, ease * (1 - settle));
-    open = 0;
-  }
-  drawArm(ctx, [person.x + 27, shoulderY], [idleX, idleY], 14, 0, p.solid, sleeve, skin);
-  // The other one straightens as it reaches.
-  const bend = pose.phase === 'grab' ? 0 : -14;
-  drawArm(ctx, [person.x - 27, shoulderY], [handX, handY], bend, open, p.solid, sleeve, skin);
-  if (!person.grabs) {
-    // Absorbed in a phone.
-    const dropped = person.startledAt >= 0;
-    // Once dropped, it tumbles to the floor and stays there.
-    const landing = FLOOR - 9 - (pose.handY - 18);
-    const fall = dropped ? Math.min(landing, 620 * since * since) : 0;
-    ctx.translate(pose.handX - 3, pose.handY - 18 + fall);
-    ctx.rotate((fall / landing) * Math.PI * 2.5);
-    ctx.fillStyle = p.solid;
-    box(ctx, -9, -16, 17, 32, 4);
-    ctx.fill();
-    ctx.fillStyle = '#a5e8ff';
-    ctx.fillRect(0, -12, 5, 23);
-    if (dark) drawGlow(ctx, 9, -2, 60, '#a5e8ff');
-  }
-  ctx.restore();
-}
-
-/** Someone to draw who isn't one of the world's people. */
-function figure(of: Pick<Person, 'x' | 'y' | 'look' | 'startledAt'> & Partial<Person>): Person {
-  return { home: of.x, standing: true, grabs: true, walk: 0, phase: 0, t: -1, targetX: 0, targetY: 0, ...of };
-}
-
 /** What the painter has done so far. */
 function drawFreshPaint(ctx: Ctx, a: Performer, p: Palette): void {
   ctx.fillStyle = blend(p.wall, p.accent, 0.3);
@@ -1515,41 +1390,6 @@ function drawAthlete(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane: P
   ctx.restore();
 }
 
-/** Bend pushes the elbow sideways. Fingers appear as the hand opens. */
-function drawArm(
-  ctx: Ctx,
-  [x0, y0]: Point,
-  [x1, y1]: Point,
-  bend: number,
-  open: number,
-  edge: string,
-  sleeve: string,
-  skin: string,
-): void {
-  // A dark edge separates the sleeve from the shirt, and the hand from the wall.
-  for (const [color, width] of [[edge, 23], [sleeve, 17]] as const) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.beginPath();
-    ctx.moveTo(x0, y0);
-    ctx.quadraticCurveTo((x0 + x1) / 2 + bend, (y0 + y1) / 2 + Math.abs(bend), x1, y1);
-    ctx.stroke();
-  }
-  const angle = Math.atan2(y1 - y0, x1 - x0);
-  const reach = 10 + open * 14;
-  for (const [color, grow] of [[edge, 3], [skin, 0]] as const) {
-    ctx.strokeStyle = color;
-    ctx.fillStyle = color;
-    ctx.lineWidth = 7 + grow * 2;
-    circle(ctx, x1, y1, 10 + open * 4 + grow);
-    if (open < 0.15) continue;
-    for (const finger of [-1.5, -0.5, 0.5, 1.5]) {
-      const a = angle + finger * 0.55 * open;
-      line(ctx, [[x1, y1], [x1 + Math.cos(a) * reach, y1 + Math.sin(a) * reach]]);
-    }
-  }
-}
-
 function drawPullCord(ctx: Ctx, c: PullCord, p: Palette, worldTime: number, time: number, dark: boolean): void {
   const since = worldTime - c.pulledAt;
   const kick = since < 1.2 ? Math.sin(since * 14) * 26 * (1 - since / 1.2) : Math.sin(time * 1.7 + c.x) * 3;
@@ -1779,12 +1619,78 @@ function drawBed(ctx: Ctx, b: Bed, p: Palette, worldTime: number, dark: boolean,
     ctx.fill();
     return;
   }
-  if (b.kind === 'beanbag' || b.kind === 'pouf') {
+  if (b.kind === 'drum') {
+    // Shell, hoops and pegs, under a skin that dips where it was hit.
+    ctx.fillStyle = p.solid;
+    box(ctx, b.x, b.y, b.w, FLOOR - b.y, 8);
+    ctx.fill();
+    ctx.fillStyle = p.accent;
+    ctx.fillRect(b.x + 7, b.y + 17, b.w - 14, FLOOR - b.y - 30);
+    ctx.strokeStyle = p.decor2;
+    ctx.lineWidth = 5;
+    ctx.lineJoin = 'round';
+    line(ctx, Array.from({ length: 9 }, (_, i): Point => [b.x + 11 + (i * (b.w - 22)) / 8, i % 2 ? b.y + 24 : FLOOR - 20]));
+    ctx.fillStyle = dark ? p.decor2 : '#fff8e6';
+    box(ctx, b.x + 4, b.y + 3, b.w - 8, 11, 5);
+    ctx.fill();
+    if (squash !== 0) {
+      ctx.fillStyle = p.solid;
+      ctx.beginPath();
+      ctx.ellipse(b.hitX, b.y + 2, 42, Math.max(0, squash) * 0.7, 0, 0, Math.PI);
+      ctx.fill();
+      // It rings.
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 4;
+      ctx.globalAlpha = Math.max(0, 1 - since / 0.6);
+      for (const side of [-1, 1]) {
+        for (const r of [16, 32]) {
+          ctx.beginPath();
+          ctx.arc(middle + side * (b.w / 2 + 4 + since * 40), b.y + 10, r, side < 0 ? 2.5 : -0.65, side < 0 ? 3.8 : 0.65);
+          ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+    return;
+  }
+  if (b.kind === 'beanbag' || b.kind === 'pouf' || b.kind === 'toadstool') {
     ctx.save();
     ctx.translate(0, FLOOR);
     ctx.scale(1, (FLOOR - y) / (FLOOR - b.y));
     ctx.translate(0, -FLOOR);
     ctx.fillStyle = p.accent;
+    if (b.kind === 'toadstool') {
+      // A fat stalk under a spotted cap.
+      const rim = FLOOR - 46;
+      ctx.fillStyle = dark ? p.decor2 : '#fff3df';
+      ctx.strokeStyle = p.solid;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(middle - 30, rim - 8);
+      ctx.quadraticCurveTo(middle - 24, FLOOR - 20, middle - 40, FLOOR);
+      ctx.lineTo(middle + 40, FLOOR);
+      ctx.quadraticCurveTo(middle + 24, FLOOR - 20, middle + 30, rim - 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(b.x + 1, rim);
+      for (let i = 1; i < 40; i++) {
+        const x = middle - (b.w / 2) * Math.cos((i / 40) * Math.PI);
+        ctx.lineTo(x, Math.min(rim, bedTop(b, x)));
+      }
+      ctx.lineTo(b.x + b.w - 1, rim);
+      ctx.quadraticCurveTo(middle, rim + 20, b.x + 1, rim);
+      ctx.fillStyle = dark ? p.accent : '#e63946';
+      ctx.fill();
+      ctx.stroke();
+      ctx.clip();
+      ctx.fillStyle = dark ? p.decor2 : '#ffffff';
+      for (const [dx, dy, r] of [[-58, 42, 13], [-20, 20, 16], [26, 46, 12], [54, 24, 13], [-24, 62, 9], [76, 58, 11]] as const) {
+        circle(ctx, middle + dx, b.y + dy, r);
+      }
+      ctx.restore();
+      return;
+    }
     ctx.beginPath();
     ctx.moveTo(b.x + 16, FLOOR);
     ctx.quadraticCurveTo(b.x, FLOOR, b.x + 0.5, bedTop(b, b.x + 0.5));
@@ -2757,6 +2663,11 @@ function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: boolean, 
       // Seen from the side, turning blades grow and shrink.
       const middle = s.x + s.w / 2;
       ctx.fillStyle = p.accent;
+      // A blur shows how far they really reach.
+      ctx.globalAlpha = 0.45;
+      box(ctx, s.x, s.y + 3, s.w, 9, 4);
+      ctx.fill();
+      ctx.globalAlpha = 1;
       for (const offset of [0, Math.PI / 2]) {
         const reach = Math.max(14, Math.abs(Math.cos(time * 11 + offset)) * (s.w / 2));
         box(ctx, middle - reach, s.y + 2, reach * 2, 11, 5);
@@ -2840,6 +2751,13 @@ function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: boolean, 
       circle(ctx, middle + Math.sin(swing) * drop, s.y + 124 + Math.cos(swing) * drop, 14);
       break;
     }
+    case 'piano':
+    case 'speaker':
+    case 'basket':
+    case 'planter':
+    case 'trunk':
+      drawRoomSolid(ctx, s, p, dark, time);
+      break;
     default:
       ctx.fillRect(s.x, s.y, s.w, s.h);
       if (s.kind === 'wall') {
@@ -2930,12 +2848,9 @@ function drawDominoes(ctx: Ctx, o: Domino, p: Palette, dark: boolean, plane: Pla
   const top = FLOOR - step;
   ctx.save();
   ctx.lineCap = 'round';
-  // Teeters more and more, lunges for the shelf, then slowly gets their balance back.
-  let sway = Math.sin(worldTime * 1.8) * 0.015;
-  if (o.t >= 0 && falling < 0) sway = Math.sin(o.t * 21) * 0.13 * (o.t / DOMINO_WOBBLE);
-  else if (falling >= 0) sway = Math.sin(falling * 11 + 0.6) * 0.17 * Math.exp(-falling * 1.3);
+  const { ladder, body: sway } = dominoSway(o, worldTime);
   ctx.translate(o.x, FLOOR);
-  ctx.rotate(sway * 0.35);
+  ctx.rotate(ladder);
   ctx.translate(-o.x, -FLOOR);
   ctx.strokeStyle = p.solid;
   ctx.lineWidth = 9;
@@ -3026,6 +2941,28 @@ function drawBug(ctx: Ctx, kind: BugKind, at: { x: number; y: number }, p: Palet
   const flap = Math.sin(time * (kind === 'moth' ? 16 : 45) + at.x * 0.01);
   ctx.save();
   ctx.translate(at.x, at.y);
+  if (kind === 'butterfly') {
+    drawGlow(ctx, 0, 0, 50, dark ? p.bright : '#ffffff');
+    const open = 0.35 + 0.65 * Math.abs(Math.sin(time * 7 + at.x * 0.01));
+    for (const [color, grow] of [['#1b1b2f', 2.5], [dark ? '#ffb3d9' : '#ff70a6', 0]] as const) {
+      ctx.fillStyle = color;
+      for (const side of [-1, 1]) {
+        for (const [wy, rx, ry] of [[-9, 15, 13], [10, 11, 10]] as const) {
+          ctx.beginPath();
+          ctx.ellipse(side * (rx * open + 2), wy, rx * open + grow, ry + grow, side * 0.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    ctx.fillStyle = '#ffffff';
+    for (const side of [-1, 1]) circle(ctx, side * 17 * open, -10, 4 * open);
+    ctx.fillStyle = '#1b1b2f';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 4, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
   if (kind === 'dragonfly') {
     drawGlow(ctx, 0, 0, 54, dark ? p.bright : '#ffffff');
     ctx.fillStyle = '#ffffff';
@@ -3717,38 +3654,4 @@ function drawScore({ ctx, width, safe }: Display, scene: Scene, p: Palette): voi
     outline(ctx, flag);
     polygon(ctx, flag.slice(0, 3));
   }
-}
-
-type Point = [number, number];
-
-function tracePath(ctx: Ctx, points: Point[]): void {
-  ctx.beginPath();
-  points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-}
-
-function polygon(ctx: Ctx, points: Point[]): void {
-  tracePath(ctx, points);
-  ctx.fill();
-}
-
-function outline(ctx: Ctx, points: Point[]): void {
-  tracePath(ctx, points);
-  ctx.closePath();
-  ctx.stroke();
-}
-
-function line(ctx: Ctx, points: Point[]): void {
-  tracePath(ctx, points);
-  ctx.stroke();
-}
-
-function circle(ctx: Ctx, x: number, y: number, r: number): void {
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fill();
-}
-
-function box(ctx: Ctx, x: number, y: number, w: number, h: number, r: number | number[]): void {
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
 }

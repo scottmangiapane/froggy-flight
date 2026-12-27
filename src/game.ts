@@ -106,7 +106,7 @@ export class Game {
 
   private fly(dt: number): void {
     const { run } = this;
-    const { lastCatch, lastScare, bounces, flips } = run;
+    const { lastCatch, lastScare, bounces, flips, pops } = run;
     const steps = Math.ceil(dt / MAX_PHYSICS_STEP);
     for (let i = 0; i < steps && !run.crashed; i++) stepRun(run, this.input.down, dt / steps);
 
@@ -122,7 +122,7 @@ export class Game {
       this.popups.push({ ...run.lastCatch, t: this.time });
       platform.haptic();
     }
-    if (run.bounces > bounces || run.flips > flips) platform.haptic();
+    if (run.bounces > bounces || run.flips > flips || run.pops > pops) platform.haptic();
     if (run.crashed) this.end();
   }
 

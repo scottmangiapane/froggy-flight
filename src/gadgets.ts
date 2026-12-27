@@ -1,0 +1,430 @@
+import type { Plane } from './plane.ts';
+import { CEILING, FLOOR, type Wind } from './world.ts';
+
+/**
+ * Everything that has its own little routine: toys, instruments, plants, ghosts.
+ * Each is a pure function of time, plus (for some) when it noticed the plane.
+ * This says how they move and what they hit; draw-gadgets.ts draws them.
+ */
+export type GadgetKind =
+  // Playroom
+  | 'train' | 'jackbox' | 'balloon' | 'mobile' | 'block'
+  // Music room
+  | 'tuba' | 'trombone' | 'metronome' | 'disco'
+  // Laundry
+  | 'washing' | 'washer' | 'bubble'
+  // Greenhouse
+  | 'flytrap' | 'sprinkler' | 'beehive' | 'gnome'
+  // Attic
+  | 'ghost' | 'bat' | 'spider' | 'knight'
+  // Elsewhere
+  | 'fish' | 'chef' | 'drone' | 'skipper' | 'sheep';
+
+export interface Gadget {
+  kind: GadgetKind;
+  x: number;
+  /** Depends on the kind: what it stands on, hangs from, or floats around. */
+  y: number;
+  /** Depends on the kind: a length, height or reach. */
+  size: number;
+  period: number;
+  phase: number;
+  /** Picks a person, letter, garment or colour. */
+  look: number;
+  /** Seconds since it noticed the plane, or -1. */
+  t: number;
+  /** World time it last got a fright, or -9. */
+  startledAt: number;
+  /** World time it was popped, or -9. */
+  poppedAt: number;
+}
+
+/** Only these wait for the plane, from this far away. */
+const NOTICES: Partial<Record<GadgetKind, number>> = { jackbox: 400, bat: 520, knight: 330 };
+
+/** Harmless: they pop and give the plane a nudge. */
+export const pops = (g: Gadget) => g.kind === 'balloon' || g.kind === 'bubble';
+export const POP_POINTS = 5;
+export const POP_LIFT = 95;
+
+/** Passing close to one of these is worth something. */
+const SCARY: readonly GadgetKind[] = [
+  'train', 'jackbox', 'mobile', 'tuba', 'trombone', 'metronome', 'flytrap', 'beehive', 'ghost', 'bat', 'spider', 'knight',
+  'fish', 'chef', 'drone', 'skipper', 'sheep',
+];
+export const isScary = (g: Gadget) => SCARY.includes(g.kind);
+
+/** A thick line. When both ends are the same, it's a circle. */
+export type Shape = [x0: number, y0: number, x1: number, y1: number, r: number];
+
+/** A curve's two ends, with its control points between them. */
+export type Curve = [[number, number], [number, number], [number, number], [number, number]];
+
+/** Part of a curve as short thick lines. */
+function along([a, b, c, d]: Curve, from: number, to: number, r: number): Shape[] {
+  const at = (t: number, i: 0 | 1) =>
+    a[i] * (1 - t) ** 3 + 3 * b[i] * (1 - t) ** 2 * t + 3 * c[i] * (1 - t) * t * t + d[i] * t ** 3;
+  return Array.from({ length: 6 }, (_, k): Shape => {
+    const [t, u] = [from + ((to - from) * k) / 6, from + ((to - from) * (k + 1)) / 6];
+    return [at(t, 0), at(t, 1), at(u, 0), at(u, 1), r];
+  });
+}
+
+const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const ease = (u: number) => u * u * (3 - 2 * u);
+/** 0 to 1 through its routine. */
+export const beat = (g: Gadget, time: number) => (((time / g.period + g.phase) % 1) + 1) % 1;
+
+export const TRAIN = { half: 250, length: 176, height: 48 };
+
+/** The front of the train, which comes out of the right-hand tunnel and leaves by the left. */
+export const trainX = (g: Gadget, time: number) =>
+  g.x + TRAIN.half - beat(g, time) * (TRAIN.half * 2 + TRAIN.length + 120);
+
+const JACK_WIND = 0.55;
+/** Out of its box from 0 to 1, with a wobble. */
+export function jackPose(g: Gadget): { x: number; y: number; out: number; winding: number } {
+  const t = g.t - JACK_WIND;
+  const top = FLOOR - 78;
+  if (t <= 0) return { x: g.x, y: top, out: 0, winding: g.t < 0 ? 0 : g.t / JACK_WIND };
+  const out = 1 - Math.exp(-t * 14) * Math.cos(t * 17);
+  return { x: g.x + Math.sin(t * 7) * 34 * Math.exp(-t * 0.8), y: top - out * g.size, out: Math.min(1, out), winding: 0 };
+}
+
+/** How the ornaments on a cot mobile are spaced as it turns. Depth is -1 at the back to 1 at the front. */
+export function mobilePoses(g: Gadget, time: number): { x: number; y: number; depth: number }[] {
+  return [0, 1, 2, 3].map((i) => {
+    const a = beat(g, time) * Math.PI * 2 + (i * Math.PI) / 2;
+    return { x: g.x + Math.sin(a) * 125, y: g.y + (i % 2) * 48, depth: Math.cos(a) };
+  });
+}
+
+export const PUFF = 0.42;
+/** How hard the tuba is blowing, 0 to 1. */
+export const tubaPower = (g: Gadget, time: number) => {
+  const b = beat(g, time);
+  return b < PUFF ? Math.min(1, Math.sin((b / PUFF) * Math.PI) * 1.7) : 0;
+};
+/** Just above a tuba's bell. */
+export const tubaBell = (g: Gadget) => ({ x: g.x - 62, y: g.y - 150 });
+
+/** The far end of a trombone's slide. */
+export const slideEnd = (g: Gadget, time: number) => g.x - 125 - 125 * ease(0.5 - 0.5 * Math.cos(beat(g, time) * Math.PI * 2));
+
+export const metronomeAngle = (g: Gadget, time: number) => 0.62 * Math.sin(beat(g, time) * Math.PI * 2);
+
+const TRAP_LUNGE = 0.09;
+/** The flytrap's head. Shut is 1 when its jaws are closed. */
+export function trapPose(g: Gadget, time: number): { x: number; y: number; out: number; shut: number; ready: number } {
+  const b = beat(g, time);
+  let out = 0;
+  let shut = 0;
+  if (b > 0.5 && b < 0.5 + TRAP_LUNGE) out = ease((b - 0.5) / TRAP_LUNGE);
+  else if (b >= 0.5 + TRAP_LUNGE) out = 1 - ease(clamp01((b - 0.68) / 0.25));
+  if (b > 0.5 + TRAP_LUNGE * 0.7) shut = 1 - ease(clamp01((b - 0.9) / 0.1));
+  const ready = b < 0.5 ? clamp01((b - 0.3) / 0.2) : 0;
+  const sway = Math.sin(time * 1.7 + g.phase * 9) * 8 * (1 - out);
+  return { x: g.x + sway - 70 * out, y: g.y + ready * 14 - g.size * out, out, shut, ready };
+}
+
+/** A curve from the pot up to its head. */
+export function trapStem(g: Gadget, time: number): Curve {
+  const { x, y, out } = trapPose(g, time);
+  return [[g.x, FLOOR - 40], [g.x + 46 * (1 - out), FLOOR - 95], [x + 40, y + 72], [x + 8, y + 24]];
+}
+
+/** Which way the sprinkler points: 0 is straight up. */
+export const sprinklerAim = (g: Gadget, time: number) => 0.95 * Math.sin(beat(g, time) * Math.PI * 2);
+export const SPRAY = 360;
+
+export function beePoses(g: Gadget, time: number): { x: number; y: number; dir: number }[] {
+  return Array.from({ length: g.look }, (_, i) => {
+    const a = beat(g, time) * Math.PI * 2 + (i * Math.PI * 2) / g.look;
+    const r = 92 + 22 * Math.sin(time * 1.6 + i * 2.1);
+    return { x: g.x + Math.cos(a) * r, y: g.y + 10 + Math.sin(a) * r * 0.8, dir: -Math.sin(a) };
+  });
+}
+
+/** A ghost fades in and out as it drifts. It can only be hit when it's nearly all there. */
+export function ghostPose(g: Gadget, time: number): { x: number; y: number; there: number } {
+  const b = beat(g, time);
+  const there = clamp01(0.5 + 1.5 * Math.sin(b * Math.PI * 2));
+  return { x: g.x + Math.sin(time * 0.9 + g.phase * 6) * 46, y: g.y + Math.sin(time * 1.35 + g.phase * 9) * g.size, there };
+}
+
+const BAT_WAKE = 0.42;
+export function batPose(g: Gadget): { x: number; y: number; flying: boolean; stirring: number } {
+  const t = g.t - BAT_WAKE;
+  if (t <= 0) return { x: g.x, y: g.y, flying: false, stirring: g.t < 0 ? 0 : g.t / BAT_WAKE };
+  // Down, along, and back up to the rafters.
+  const u = Math.min(1, t / 1.25);
+  return { x: g.x - 330 * t, y: g.y + g.size * Math.sin(u * Math.PI) + Math.sin(t * 16) * 5, flying: true, stirring: 0 };
+}
+
+/** Lowers itself, waits, then hauls itself back up. */
+export function spiderY(g: Gadget, time: number): number {
+  const b = beat(g, time);
+  const down = b < 0.35 ? ease(b / 0.35) : b < 0.55 ? 1 : b < 0.85 ? 1 - ease((b - 0.55) / 0.3) : 0;
+  return g.y + g.size * down;
+}
+
+const AXE_RAISE = 0.42;
+const AXE_FALL = 0.2;
+export const AXE = 176;
+/** Angle of a suit of armour's axe: 0 is upright, and it comes down to the left. */
+export function axeAngle(g: Gadget): number {
+  if (g.t < 0) return 0;
+  if (g.t < AXE_RAISE) return 0.3 * ease(g.t / AXE_RAISE) + Math.sin(g.t * 50) * 0.012;
+  const u = clamp01((g.t - AXE_RAISE) / AXE_FALL);
+  if (u < 1) return mix(0.3, -1.62, u * u);
+  const since = g.t - AXE_RAISE - AXE_FALL;
+  const back = ease(clamp01((since - 1.1) / 1.4));
+  return -1.62 * (1 - back) + 0.09 * Math.exp(-since * 7) * Math.abs(Math.sin(since * 24));
+}
+export const axeGrip = (g: Gadget) => ({ x: g.x - 38, y: FLOOR - 190 });
+
+/** Either end of a goldfish's leap. */
+export const BOWL = { apart: 135, radius: 42 };
+export function fishPose(g: Gadget, time: number): { x: number; y: number; angle: number; f: number; from: -1 | 1; swim: number } {
+  const b = beat(g, time) * 2;
+  const from = b < 1 ? -1 : 1;
+  const u = b % 1;
+  const f = clamp01((u - 0.36) / 0.64);
+  const start = g.y - 40;
+  const slope = -g.size * 4 * (1 - 2 * f);
+  return {
+    x: g.x + from * -1 * BOWL.apart * (2 * f - 1),
+    y: start - g.size * 4 * f * (1 - f),
+    angle: Math.atan2(slope, BOWL.apart * 2),
+    f,
+    from,
+    swim: u < 0.36 ? u / 0.36 : 0,
+  };
+}
+
+/** The pancake, going round over the pan. */
+export function pancakePose(g: Gadget, time: number): { x: number; y: number; f: number; flick: number } {
+  const b = beat(g, time);
+  const f = clamp01((b - 0.42) / 0.58);
+  return { x: g.x - 98, y: FLOOR - 146 - g.size * 4 * f * (1 - f), f, flick: b < 0.42 ? clamp01((b - 0.28) / 0.14) : 0 };
+}
+
+export function dronePose(g: Gadget, time: number): { x: number; y: number; tilt: number } {
+  const a = beat(g, time) * Math.PI * 2;
+  return { x: g.x + Math.sin(a) * 120, y: g.y + Math.sin(a * 2) * g.size, tilt: Math.cos(a) * 0.2 };
+}
+
+/** Height of the middle of a skipping rope, and of the feet hopping over it. */
+export function skipPose(g: Gadget, time: number): { rope: number; hop: number; front: boolean } {
+  const a = beat(g, time) * Math.PI * 2;
+  const hop = 34 * Math.max(0, -Math.cos(a)) ** 0.7;
+  const middle = FLOOR - 150;
+  return { rope: middle - Math.cos(a) * (Math.cos(a) > 0 ? 200 : 146), hop, front: Math.sin(a) > 0 };
+}
+
+/** The rope from hand to hand. */
+export function skipRope(g: Gadget, time: number): Curve {
+  const { rope, hop } = skipPose(g, time);
+  const turn = Math.sin(beat(g, time) * Math.PI * 2) * 7;
+  const [reach, y] = [66 - turn * 0.4, g.y + 12 - hop + turn];
+  const c = (8 * rope - 2 * y) / 6;
+  return [[g.x - reach, y], [g.x - 92, c], [g.x + 92, c], [g.x + reach, y]];
+}
+
+/** Sheep, one after another, over a sleeping head. there fades at both ends. */
+export function sheepPoses(g: Gadget, time: number): { x: number; y: number; angle: number; there: number }[] {
+  const b = beat(g, time);
+  return [0, 0.5].map((offset) => {
+    const f = clamp01(((b + offset) % 1) / 0.78);
+    return {
+      x: g.x + 215 - 430 * f,
+      y: g.y - g.size * 4 * f * (1 - f),
+      angle: 0.55 * (1 - 2 * f),
+      there: f <= 0 || f >= 1 ? 0 : Math.min(1, f / 0.12, (1 - f) / 0.12),
+    };
+  });
+}
+
+export const balloonPose = (g: Gadget, time: number) => ({
+  x: g.x + Math.sin(time * 0.8 + g.phase * 7) * 7,
+  y: g.y + Math.sin(time * 1.5 + g.phase * 12) * 13,
+});
+
+const circle = (x: number, y: number, r: number): Shape => [x, y, x, y, r];
+
+const GARMENTS = ['shirt', 'trousers', 'towel', 'pyjamas', 'dress'] as const;
+/** What's hanging from this bit of the line. */
+export const garment = (g: Gadget) => GARMENTS[g.look % GARMENTS.length]!;
+
+/** Someone at full height, with this chest height. */
+const person = (x: number, chest: number, feet = FLOOR): Shape[] => [
+  circle(x, chest - 95, 31),
+  [x, chest - 36, x, chest + 50, 33],
+  [x, chest + 60, x, feet - 26, 26],
+];
+
+/** Everything about it that the plane can hit. */
+export function shapesOf(g: Gadget, time: number): Shape[] {
+  switch (g.kind) {
+    case 'balloon':
+    case 'bubble': {
+      if (g.poppedAt >= 0) return [];
+      const { x, y } = balloonPose(g, time);
+      return [circle(x, y, g.size)];
+    }
+    case 'train': {
+      const shapes: Shape[] = [
+        [g.x - TRAIN.half - 20, g.y + 8, g.x + TRAIN.half + 20, g.y + 8, 8],
+        [g.x - TRAIN.half - 14, g.y - 34, g.x - TRAIN.half - 14, g.y - 10, 30],
+        [g.x + TRAIN.half + 14, g.y - 34, g.x + TRAIN.half + 14, g.y - 10, 30],
+      ];
+      const front = trainX(g, time);
+      const from = Math.max(front, g.x - TRAIN.half);
+      const to = Math.min(front + TRAIN.length, g.x + TRAIN.half);
+      if (to - from > 20) shapes.push([from + 20, g.y - 26, Math.max(from + 20, to - 20), g.y - 26, 22]);
+      return shapes;
+    }
+    case 'jackbox': {
+      const { x, y, out } = jackPose(g);
+      const crate: Shape = [g.x - 12, FLOOR - 36, g.x + 12, FLOOR - 36, 38];
+      return out > 0.1 ? [crate, circle(x, y, 32), [g.x, FLOOR - 78, x, y, 11]] : [crate];
+    }
+    case 'mobile':
+      return [[g.x, CEILING, g.x, g.y - 70, 5], ...mobilePoses(g, time).map((o) => circle(o.x, o.y, 21))];
+    case 'block':
+      return [[g.x - 14, g.y - 45, g.x + 14, g.y - 45, 17], [g.x - 14, g.y - 17, g.x + 14, g.y - 17, 17]];
+    case 'tuba': {
+      const bell = tubaBell(g);
+      return [...person(g.x, g.y), [bell.x - 22, bell.y + 12, bell.x + 22, bell.y + 12, 14], [bell.x, bell.y + 24, bell.x + 8, g.y + 20, 24]];
+    }
+    case 'trombone':
+      return [...person(g.x, g.y), circle(g.x - 98, g.y - 118, 22), [g.x - 80, g.y - 117, g.x - 30, g.y - 117, 6], [slideEnd(g, time), g.y - 82, g.x - 30, g.y - 82, 9]];
+    case 'metronome': {
+      const a = metronomeAngle(g, time);
+      const at = (along: number): [number, number] => [g.x + Math.sin(a) * along, g.y - 14 - Math.cos(a) * along];
+      return [[g.x, g.y - 24, g.x, g.y - 60, 30], [...at(0), ...at(g.size), 4], [...at(g.size * 0.74), ...at(g.size * 0.74), 17]];
+    }
+    case 'disco':
+      return [[g.x, CEILING, g.x, g.y, 4], circle(g.x, g.y, g.size)];
+    case 'washing':
+      switch (garment(g)) {
+        case 'shirt':
+          return [[g.x - 15, g.y + 20, g.x + 15, g.y + 20, 17], [g.x, g.y + 26, g.x, g.y + g.size - 21, 22]];
+        case 'dress':
+          return [
+            [g.x, g.y + 15, g.x, g.y + g.size * 0.45, 15], [g.x, g.y + g.size * 0.6, g.x, g.y + g.size - 20, 20],
+            [g.x - 18, g.y + g.size - 13, g.x + 18, g.y + g.size - 13, 13],
+          ];
+        case 'towel':
+          return [[g.x - 14, g.y + 16, g.x - 14, g.y + g.size - 16, 16], [g.x + 14, g.y + 16, g.x + 14, g.y + g.size - 16, 16]];
+        default:
+          return [
+            [g.x - 11, g.y + 14, g.x + 11, g.y + 14, 14],
+            [g.x - 13, g.y + 14, g.x - 17, g.y + g.size - 12, 11], [g.x + 13, g.y + 14, g.x + 17, g.y + g.size - 12, 11],
+          ];
+      }
+    case 'washer':
+      return [[g.x - 22, FLOOR - 88, g.x + 22, FLOOR - 88, 34], [g.x - 22, FLOOR - 34, g.x + 22, FLOOR - 34, 34]];
+    case 'flytrap': {
+      const { x, y } = trapPose(g, time);
+      return [circle(x, y, 38), ...along(trapStem(g, time), 0, 1, 7), [g.x - 12, FLOOR - 24, g.x + 12, FLOOR - 24, 26]];
+    }
+    case 'sprinkler':
+      return [circle(g.x, FLOOR - 14, 16)];
+    case 'beehive':
+      return [[g.x, CEILING, g.x, g.y - 40, 4], circle(g.x, g.y - 1, 39), [g.x, g.y - 28, g.x, g.y + 26, 22], ...beePoses(g, time).map((b) => circle(b.x, b.y, 10))];
+    case 'gnome':
+      return [[g.x, FLOOR - 30, g.x, FLOOR - 74, 30], [g.x, FLOOR - 90, g.x + 5, FLOOR - 142, 12]];
+    case 'ghost': {
+      const { x, y, there } = ghostPose(g, time);
+      return there > 0.75 ? [[x, y - 14, x, y + 22, 33]] : [];
+    }
+    case 'bat': {
+      const { x, y } = batPose(g);
+      return [circle(x, y, 17)];
+    }
+    case 'spider': {
+      const y = spiderY(g, time);
+      return [[g.x, CEILING, g.x, y, 2], circle(g.x, y, 23)];
+    }
+    case 'knight': {
+      const a = axeAngle(g);
+      const grip = axeGrip(g);
+      const at = (along: number, ahead = 0): [number, number] =>
+        [grip.x + Math.sin(a) * along - Math.cos(a) * ahead, grip.y - Math.cos(a) * along - Math.sin(a) * ahead];
+      return [
+        circle(g.x, FLOOR - 262, 28), [g.x, FLOOR - 205, g.x, FLOOR - 30, 32],
+        [...at(-60), ...at(AXE), 6], [...at(AXE - 34, 19), ...at(AXE - 14, 19), 19],
+      ];
+    }
+    case 'fish': {
+      const pose = fishPose(g, time);
+      const bowls: Shape[] = [-1, 1].flatMap((side): Shape[] => {
+        const x = g.x + side * BOWL.apart;
+        return [circle(x, g.y - BOWL.radius + 4, BOWL.radius), [x - 46, g.y + 8, x + 46, g.y + 8, 8]];
+      });
+      return pose.f > 0 && pose.f < 1 ? [...bowls, circle(pose.x, pose.y, 16)] : bowls;
+    }
+    case 'chef': {
+      const { x, y } = pancakePose(g, time);
+      return [...person(g.x, g.y), [g.x, g.y - 130, g.x, g.y - 150, 24], [x - 12, y, x + 12, y, 9], [x - 30, FLOOR - 133, x + 30, FLOOR - 133, 7]];
+    }
+    case 'drone': {
+      const { x, y } = dronePose(g, time);
+      return [[x - 40, y - 8, x + 40, y - 8, 8], circle(x, y + 2, 18)];
+    }
+    case 'skipper': {
+      const { hop } = skipPose(g, time);
+      return [...person(g.x, g.y - hop, FLOOR - hop), ...along(skipRope(g, time), 0.15, 0.85, 4)];
+    }
+    case 'sheep':
+      return sheepPoses(g, time).flatMap((s): Shape[] => (s.there > 0.7 ? [[s.x - 14, s.y, s.x + 14, s.y, 21]] : []));
+  }
+}
+
+/** Distance from a point to the nearest part of it, or less than 0 inside. */
+export function distanceTo(g: Gadget, time: number, x: number, y: number): number {
+  let nearest = Infinity;
+  for (const shape of shapesOf(g, time)) nearest = Math.min(nearest, toShape(shape, x, y));
+  return nearest;
+}
+
+export function toShape([x0, y0, x1, y1, r]: Shape, x: number, y: number): number {
+  const [dx, dy] = [x1 - x0, y1 - y0];
+  const length = dx * dx + dy * dy;
+  const u = length === 0 ? 0 : clamp01(((x - x0) * dx + (y - y0) * dy) / length);
+  return Math.hypot(x - x0 - dx * u, y - y0 - dy * u) - r;
+}
+
+/** Adds whatever it's blowing, spraying or bubbling. */
+export function gadgetWind(g: Gadget, time: number, x: number, y: number, wind: Wind): void {
+  if (Math.abs(x - g.x) > SPRAY + 20) return;
+  const room = clamp01((y - CEILING) / 140);
+  if (g.kind === 'tuba') {
+    const bell = tubaBell(g);
+    if (Math.abs(x - bell.x) < 75 && y < bell.y + 10) wind.up += 560 * tubaPower(g, time) * room;
+  } else if (g.kind === 'washer') {
+    if (Math.abs(x - g.x) < 88) wind.up += 400 * room;
+  } else if (g.kind === 'drone') {
+    const drone = dronePose(g, time);
+    if (Math.abs(x - drone.x) < 55 && y > drone.y) wind.up -= 190 * clamp01(1 - (y - drone.y) / 260);
+  } else if (g.kind === 'sprinkler') {
+    const aim = sprinklerAim(g, time);
+    const [dx, dy] = [x - g.x, y - (FLOOR - 26)];
+    const along = dx * Math.sin(aim) - dy * Math.cos(aim);
+    const across = Math.abs(dx * Math.cos(aim) + dy * Math.sin(aim));
+    if (along > 0 && along < SPRAY && across < 16 + along * 0.17) {
+      wind.rain += 1.1;
+      wind.up += 60 * Math.cos(aim);
+    }
+  }
+}
+
+export function stepGadget(g: Gadget, plane: Plane, dt: number): void {
+  if (g.t >= 0) g.t += dt;
+  else {
+    const notice = NOTICES[g.kind];
+    if (notice && g.x > plane.x && g.x - plane.x < notice) g.t = 0;
+  }
+}

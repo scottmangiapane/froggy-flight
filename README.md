@@ -16,7 +16,9 @@ Hold (touch, mouse, Space, Up or W) to climb; release to dive. Escape, P or the 
 - `src/run.ts`: one attempt: collisions, catching bugs and score
 - `src/intro.ts`: the frog's escape from its terrarium
 - `src/game.ts`: launching, pausing, crashing, restarting and saving the best score
-- `src/render.ts`, `src/palettes.ts`: all drawing and colours
+- `src/gadgets.ts`: toys, instruments, plants, ghosts and other things with their own routine: how they move and what they hit
+- `src/render.ts`, `src/palettes.ts`: drawing and colours
+- `src/draw-gadgets.ts`, `src/draw-rooms.ts`, `src/draw-people.ts`, `src/shapes.ts`: artwork that `render.ts` uses
 - `src/display.ts`: canvas sizing, pixel density and safe areas
 - `src/input.ts`: the single hold control
 - `src/loop.ts`: frame timing

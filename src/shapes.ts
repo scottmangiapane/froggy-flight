@@ -1,0 +1,43 @@
+export type Ctx = CanvasRenderingContext2D;
+
+export type Point = [number, number];
+
+export function tracePath(ctx: Ctx, points: Point[]): void {
+  ctx.beginPath();
+  points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+}
+
+export function polygon(ctx: Ctx, points: Point[]): void {
+  tracePath(ctx, points);
+  ctx.fill();
+}
+
+export function outline(ctx: Ctx, points: Point[]): void {
+  tracePath(ctx, points);
+  ctx.closePath();
+  ctx.stroke();
+}
+
+export function line(ctx: Ctx, points: Point[]): void {
+  tracePath(ctx, points);
+  ctx.stroke();
+}
+
+export function circle(ctx: Ctx, x: number, y: number, r: number): void {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+export function box(ctx: Ctx, x: number, y: number, w: number, h: number, r: number | number[]): void {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+}
+
+export function drawGlow(ctx: Ctx, x: number, y: number, r: number, color: string): void {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.globalAlpha = 0.07;
+  for (const size of [1, 0.72, 0.45]) circle(ctx, x, y, r * size);
+  ctx.restore();
+}
