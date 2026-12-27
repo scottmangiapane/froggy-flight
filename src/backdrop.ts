@@ -2,7 +2,9 @@ import { CEILING, FLOOR, type Room, type Theme, type World } from './world.ts';
 
 /** Which background shapes each kind of room has, and where they fit on its walls. */
 
-const KINDS: Record<Theme, readonly number[]> = { living: [0, 1, 4, 3], bedroom: [6, 1, 0, 3], workshop: [5, 3, 7], kitchen: [11, 8, 0, 12, 3],
+const KINDS: Record<Theme, readonly number[]> = {
+    outside: [],
+    living: [0, 1, 4, 3], bedroom: [6, 1, 0, 3], workshop: [5, 3, 7], kitchen: [11, 8, 0, 12, 3],
     gym: [9, 3, 10],
     bathroom: [13, 14, 1],
     office: [15, 3, 0, 5],

@@ -36,6 +36,12 @@ Catching one must leave room to survive: spots low down in front of something ta
 as the plane can't climb out in time. Just past an obstacle works well.
 `npm run check:levels` only proves that levels can be beaten, not that bugs can be caught.
 
+## Outside
+
+Every few rooms, `addOutside` in `src/world.ts` puts a garden between two front doors: a room with the theme 'outside'.
+It has no vents. An updraft across the whole garden every 4 seconds keeps the plane up instead.
+It must fade near the next house (`SHELTER`), or it throws planes at the wall above the door.
+
 ## Randomness
 
 Levels come from one seeded sequence, so an extra or missing `rng()` call changes every level after it.

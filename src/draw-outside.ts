@@ -1,0 +1,213 @@
+import { blend, type Palette, paletteFor } from './palettes.ts';
+import { box, circle, type Ctx, drawGlow, line, type Point, polygon } from './shapes.ts';
+import { softAir } from './soft.ts';
+import {
+  CEILING, type Door, FLOOR, type Room, roomAt, SHELTER, skyFlash, updraft, updraftAge, updraftWarning, WALL_WIDTH, type World,
+} from './world.ts';
+
+/** Always the same number from 0 to 1 for the same i. */
+const scatter = (i: number) => (((i * 0.7549) % 1) + 1) % 1;
+
+/** Which numbered things are in view, when there's one every so often. */
+function* spaced(from: number, to: number, spacing: number): Generator<[i: number, x: number]> {
+  for (let i = Math.floor(from / spacing) - 1; i * spacing < to + spacing; i++) yield [i, i * spacing];
+}
+
+/** A stormy night over somebody's garden. The nearer something is, the faster it goes by. */
+export function drawOutside(ctx: Ctx, room: Room, p: Palette, [x0, x1, y0, y1]: [number, number, number, number], left: number, time: number, now: number): void {
+  const flash = skyFlash(now);
+  const lit = (color: string) => blend(color, '#ffffff', flash * 0.3);
+  ctx.fillStyle = lit(p.wall);
+  ctx.fillRect(x0, y0, x1 - x0 + 1, y1 - y0);
+
+  if (flash > 0.15) {
+    ctx.fillStyle = '#fff6c2';
+    const bx = left + 300 + ((Math.floor(now / 7.3) * 197) % 700);
+    const top = CEILING + 40;
+    polygon(ctx, [[bx, top], [bx + 40, top], [bx + 18, top + 95], [bx + 46, top + 95], [bx - 20, top + 250], [bx - 2, top + 130], [bx - 28, top + 130]]);
+  }
+
+  // Low cloud, which is as high as a paper plane can go.
+  const sky = left * 0.8;
+  ctx.fillStyle = lit(blend(p.wall, p.solid, 0.3));
+  for (const [i, x] of spaced(x0 - sky, x1 - sky, 150)) {
+    circle(ctx, x + sky + Math.sin(time * 0.25 + i) * 12, CEILING - 12 + scatter(i) * 14, 76 + scatter(i * 3) * 18);
+  }
+
+  // Hills, then the neighbours, still up.
+  const far = left * 0.6;
+  ctx.fillStyle = lit(blend(p.wall, p.decor, 0.6));
+  for (const [i, x] of spaced(x0 - far, x1 - far, 380)) circle(ctx, x + far, FLOOR + 150 + (i & 1) * 45, 330);
+  const street = left * 0.4;
+  for (const [i, x] of spaced(x0 - street, x1 - street, 360)) {
+    const at = x + street + scatter(i) * 90;
+    const w = 130 + scatter(i * 5) * 50;
+    const h = 120 + scatter(i * 7) * 60;
+    ctx.fillStyle = lit(p.decor);
+    ctx.fillRect(at, FLOOR - h, w, h);
+    ctx.fillRect(at + w * 0.68, FLOOR - h - 62, 20, 50);
+    polygon(ctx, [[at - 16, FLOOR - h], [at + w / 2, FLOOR - h - 66], [at + w + 16, FLOOR - h]]);
+    for (const [k, dx] of [0.2, 0.62].entries()) {
+      ctx.fillStyle = scatter(i * 11 + k * 3) < 0.6 ? blend(p.accent, p.decor, 0.45) : lit(p.decor2);
+      ctx.fillRect(at + w * dx, FLOOR - h + 22, 26, 30);
+    }
+  }
+
+  // A picket fence.
+  ctx.fillStyle = lit(p.decor2);
+  for (const dy of [82, 40]) ctx.fillRect(x0, FLOOR - dy, x1 - x0 + 1, 9);
+  for (const [, x] of spaced(x0, x1, 38)) {
+    ctx.fillRect(x, FLOOR - 96, 17, 96);
+    polygon(ctx, [[x, FLOOR - 95], [x + 8.5, FLOOR - 108], [x + 17, FLOOR - 95]]);
+  }
+
+  // Grass, leaning with the wind.
+  ctx.fillStyle = lit(p.floor);
+  ctx.fillRect(x0, FLOOR, x1 - x0 + 1, y1 - FLOOR);
+  const stir = updraftWarning(now) + updraft(now);
+  for (const [i, x] of spaced(x0, x1, 27)) {
+    const lean = 7 + Math.sin(time * 3 + i) * 3 + Math.sin(time * 21 + i * 2) * 4 * stir;
+    const h = 13 + scatter(i) * 13;
+    polygon(ctx, [[x - 6, FLOOR + 1], [x + lean, FLOOR - h], [x + 6, FLOOR + 1]]);
+  }
+
+  // The updraft's haze goes behind everything, unlike the rest of it.
+  const w = room.x1 - SHELTER - room.x0;
+  softAir(ctx, [room.x0, CEILING, w, FLOOR - CEILING], 0.22 * updraft(now), { left: 0, right: 300 / w, top: 0.25, bottom: 0.05 });
+}
+
+/** A front door standing open, with the light on. The wall it's in is drawn apart. */
+export function drawDoor(ctx: Ctx, o: Door, world: World): void {
+  const { out } = o;
+  const p = paletteFor(roomAt(world, o.x + WALL_WIDTH / 2 + out * 60).palette);
+  const house = paletteFor(roomAt(world, o.x + WALL_WIDTH / 2 - out * 60).palette);
+  const edge = out > 0 ? o.x + WALL_WIDTH : o.x;
+  /** So far away from the wall, on the outside. */
+  const at = (away: number) => edge + out * away;
+  ctx.save();
+  // Light spills out onto the grass.
+  ctx.fillStyle = '#ffe6a3';
+  ctx.globalAlpha = 0.2;
+  polygon(ctx, [[edge, o.y], [at(300), FLOOR], [edge, FLOOR]]);
+  ctx.globalAlpha = 1;
+
+  // The door itself, swung right back.
+  const slab = (from: number, to: number, top: number, bottom: number): Point[] => {
+    const slope = (away: number) => (away / 128) * 12;
+    return [[at(from), top + slope(from)], [at(to), top + slope(to)], [at(to), bottom - slope(to)], [at(from), bottom - slope(from)]];
+  };
+  ctx.fillStyle = blend(house.accent, p.wall, 0.5);
+  polygon(ctx, slab(0, 128, o.y + 2, FLOOR));
+  ctx.fillStyle = blend(house.accent, p.wall, 0.72);
+  polygon(ctx, slab(20, 108, o.y + 178, FLOOR - 28));
+  ctx.fillStyle = blend('#ffe6a3', p.wall, 0.35);
+  for (const from of [22, 68]) polygon(ctx, slab(from, from + 38, o.y + 26, o.y + 108));
+  ctx.fillStyle = blend('#ffd43b', p.wall, 0.4);
+  box(ctx, Math.min(at(44), at(84)), o.y + 138, 40, 10, 4);
+  ctx.fill();
+  circle(ctx, at(116), o.y + 172, 7);
+
+  // Doormat.
+  ctx.fillStyle = blend(house.floor, p.wall, 0.3);
+  box(ctx, Math.min(at(14), at(120)), FLOOR - 5, 106, 8, 3);
+  ctx.fill();
+
+  // Roof, and a lamp over the door.
+  ctx.fillStyle = house.floor;
+  polygon(ctx, [[edge, CEILING - 40], [at(96), CEILING + 14], [at(96), CEILING + 26], [edge, CEILING + 26]]);
+  const lamp = o.y - 40;
+  drawGlow(ctx, at(20), lamp + 8, 105, '#ffe6a3');
+  ctx.strokeStyle = p.solid;
+  ctx.lineWidth = 5;
+  line(ctx, [[edge, lamp - 12], [at(20), lamp - 12]]);
+  ctx.fillStyle = '#ffe08a';
+  circle(ctx, at(20), lamp + 6, 9);
+  ctx.fillStyle = p.solid;
+  polygon(ctx, [[at(7), lamp + 1], [at(20), lamp - 14], [at(33), lamp + 1]]);
+  ctx.restore();
+}
+
+/** The wall of a house, seen end on. */
+export function drawBricks(ctx: Ctx, x: number, y: number, h: number, p: Palette): void {
+  ctx.fillStyle = blend(p.solid, '#ffffff', 0.17);
+  for (let row = 0; row * 18 < h - 24; row++) {
+    const wide = row % 2 === 0;
+    ctx.fillRect(x + 4, y + 4 + row * 18, wide ? 16 : 7, 12);
+    ctx.fillRect(x + (wide ? 23 : 14), y + 4 + row * 18, wide ? 7 : 16, 12);
+  }
+}
+
+/** Rain and wind, in front of everything. */
+export function drawWeather(ctx: Ctx, room: Room, left: number, right: number, time: number, now: number): void {
+  const x0 = Math.max(room.x0, left - 20);
+  const x1 = Math.min(room.x1, right + 20);
+  const height = FLOOR - CEILING;
+  const power = updraft(now);
+  const calm = room.x1 - SHELTER;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x0, CEILING - 20, x1 - x0, height + 20);
+  ctx.clip();
+
+  // Rain, on its own way down as the plane goes through it.
+  ctx.strokeStyle = '#a9c8ff';
+  ctx.lineWidth = 3;
+  ctx.globalAlpha = 0.5;
+  const span = right - left + 160;
+  for (let i = 0; i < 64; i++) {
+    const u = (time * (1.5 + scatter(i * 3) * 0.5) + i * 0.381) % 1;
+    const drift = i * 137.3 + u * 130 - left * 1;
+    const x = left - 80 + (((drift % span) + span) % span);
+    const y = CEILING - 40 + u * (height + 40);
+    line(ctx, [[x, y], [x + 9, y + 27]]);
+  }
+
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#ffffff';
+  // The tailwind.
+  ctx.lineWidth = 4;
+  for (const [i, x] of spaced(x0, x1, 290)) {
+    const u = (time * 0.7 + scatter(i)) % 1;
+    const y = CEILING + 70 + scatter(i * 3) * (height - 190);
+    ctx.globalAlpha = 0.4 * Math.sin(u * Math.PI) * (1 - power);
+    ctx.beginPath();
+    for (let k = 0; k <= 6; k++) ctx.lineTo(x + u * 260 + k * 14, y + Math.sin(k * 0.7 + i) * 6);
+    ctx.stroke();
+  }
+
+  // The updraft.
+  if (power > 0) {
+    ctx.lineWidth = 5;
+    for (const [i, x] of spaced(x0, Math.min(x1, calm - 190), 125)) {
+      if (x > calm - 120) continue;
+      const u = (time * 1.3 + scatter(i)) % 1;
+      const y = FLOOR - 20 - u * (height - 130);
+      ctx.globalAlpha = 0.85 * power * Math.sin(u * Math.PI);
+      ctx.beginPath();
+      for (let k = 0; k <= 6; k++) ctx.lineTo(x + Math.sin(k * 0.6 + i) * 9, y - k * 14);
+      ctx.stroke();
+    }
+  }
+
+  // Leaves tremble on the grass, whirl up, then flutter down again.
+  ctx.globalAlpha = 1;
+  const age = updraftAge(now);
+  const warning = updraftWarning(now);
+  for (const [i, x] of spaced(x0, x1, 88)) {
+    if (x > calm - 60) continue;
+    const most = 130 + scatter(i * 7) * 330;
+    const up = age <= 0 ? 0 : Math.sin(Math.min(1, age * (1.05 + scatter(i) * 0.25)) ** 0.7 * Math.PI);
+    const flying = Math.min(1, up * 6);
+    ctx.save();
+    ctx.translate(x + Math.sin(age * 9 + i) * 34 * flying, FLOOR - 5 - most * up - Math.abs(Math.sin(now * 23 + i)) * 7 * warning);
+    ctx.rotate(Math.sin(i * 3) + age * 9 * flying * (i % 2 ? 1 : -1) + Math.sin(now * 31 + i) * 0.35 * warning);
+    ctx.fillStyle = ['#e9a23b', '#d9643a', '#c9c04a'][((i % 3) + 3) % 3]!;
+    ctx.beginPath();
+    ctx.moveTo(-10, 0);
+    ctx.quadraticCurveTo(0, -9, 10, 0);
+    ctx.quadraticCurveTo(0, 9, -10, 0);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}

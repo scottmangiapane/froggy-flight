@@ -1,4 +1,5 @@
 import { backdrop } from './backdrop.ts';
+import { drawBricks, drawDoor, drawOutside, drawWeather } from './draw-outside.ts';
 import type { Display } from './display.ts';
 import { blend, paletteFor, type Palette } from './palettes.ts';
 import { introPose, LAUNCH_SECONDS, LAUNCH_SPEED, SHELF, TERRARIUM } from './intro.ts';
@@ -110,6 +111,9 @@ export function render(display: Display, scene: Scene): void {
   };
   for (const room of world.rooms) {
     if (visible(room.x0, room.x1)) drawRoom(ctx, world, room, isDark(room), left, right, top, viewH, time);
+  }
+  for (const o of world.doors) {
+    if (visible(o.x - 300, o.x + 330)) drawDoor(ctx, o, world);
   }
   for (const s of world.storms) {
     if (visible(s.x, s.x + s.w)) drawWindow(ctx, s, paletteAt(s.x), world.time, time, darkAt(s.x), wake);
@@ -232,6 +236,9 @@ export function render(display: Display, scene: Scene): void {
       drawBug(ctx, b.kind, bugPose(b, world.time), paletteAt(b.x), darkAt(b.x), time);
     }
   }
+  for (const room of world.rooms) {
+    if (room.theme === 'outside' && visible(room.x0, room.x1)) drawWeather(ctx, room, left, right, time, world.time);
+  }
   for (const s of world.storms) {
     if (visible(s.x, s.x + s.w)) drawGust(ctx, s, gustPower(s, world.time), time, darkAt(s.x));
   }
@@ -271,6 +278,11 @@ function drawRoom(ctx: Ctx, world: World, room: Room, dark: boolean, left: numbe
   ctx.beginPath();
   ctx.rect(x0, y0, x1 - x0 + 0.5, y1 - y0);
   ctx.clip();
+  if (room.theme === 'outside') {
+    drawOutside(ctx, room, p, [x0, x1, y0, y1], left, time, world.time);
+    ctx.restore();
+    return;
+  }
   ctx.fillStyle = p.wall;
   ctx.fillRect(x0, y0, x1 - x0 + 1, y1 - y0);
 
@@ -2694,6 +2706,7 @@ function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: boolean, 
     default:
       ctx.fillRect(s.x, s.y, s.w, s.h);
       if (s.kind === 'wall') {
+        if (s.look === 1) drawBricks(ctx, s.x, s.y, s.h, p);
         // Trim marks the opening.
         ctx.fillStyle = p.accent;
         const y = s.y === CEILING ? s.y + s.h - 12 : s.y;

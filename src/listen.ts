@@ -6,7 +6,7 @@ import type { Plane } from './plane.ts';
 import type { HumName, SoundName } from './synth.ts';
 import {
   ballPose, birdPose, catBookPose, catPose, cuckooPose, difficulty, dishPose, DOMINO_WOBBLE, dominoPoses, fanPower,
-  flameHeight, gustPower, lightning, performerPose, personPose, pillowPose, sizzle, swingPose, toastPoses, vacuumX, windAt,
+  flameHeight, gustPower, lightning, performerPose, personPose, pillowPose, sizzle, skyFlash, swingPose, toastPoses, updraft, vacuumX, windAt,
   type World,
 } from './world.ts';
 
@@ -67,6 +67,9 @@ export class Listener {
       this.on(s, 'sizzle', sizzle(s, now) > 0, 'sizzle', s.x);
     }
     for (const s of near(world.storms, 400)) this.on(s, 'flash', lightning(s, now) > 0, 'thunder', s.x + s.w / 2, 0.8);
+    for (const r of world.rooms) {
+      if (r.theme === 'outside' && r.x0 < plane.x + 400 && r.x1 > plane.x) this.on(r, 'flash', skyFlash(now) > 0, 'thunder', plane.x + 200, 0.8);
+    }
     for (const s of near(world.swings)) this.each(s, 'way', Math.sign(swingPose(s, now).angle), 'creak', s.x, 0.4);
     for (const o of near(world.dominoes, 900)) {
       this.on(o, 'gasp', o.t > 0, 'gasp', o.x);
@@ -235,6 +238,12 @@ export function humsAround(world: World, plane: Plane, flying: boolean): Hums {
   for (const s of world.storms) {
     add('rain', s.x + s.w / 2);
     add('gust', s.x + s.w / 2, gustPower(s, now));
+  }
+  for (const r of world.rooms) {
+    if (r.theme !== 'outside') continue;
+    const x = Math.min(r.x1, Math.max(r.x0, plane.x));
+    add('rain', x);
+    add('gust', x, 0.15 + 0.6 * updraft(now));
   }
   for (const a of world.performers) {
     if (a.kind === 'dryer') add('dryer', a.x);

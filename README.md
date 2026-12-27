@@ -22,6 +22,7 @@ Hold (touch, mouse, Space, Up or W) to climb; release to dive. Escape, P or the 
 - `src/gadgets.ts`: toys, instruments, plants, ghosts and other things with their own routine: how they move and what they hit
 - `src/render.ts`, `src/palettes.ts`: drawing and colours
 - `src/strokes.ts`: a quicker way of drawing lines, for TVs
+- `src/draw-outside.ts`: the stormy garden between houses, and their front doors
 - `src/backdrop.ts`: what's on each room's walls, and keeping it from overlapping
 - `src/soft.ts`: air and water with edges that fade away
 - `src/synth.ts`: every sound, made in code, so there are no audio files or credits to keep track of

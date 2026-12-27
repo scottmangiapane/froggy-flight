@@ -1,5 +1,5 @@
 import { type Gadget, gadgetWind, type GadgetKind, stepGadget } from './gadgets.ts';
-import { PALETTE_COUNT } from './palettes.ts';
+import { OUTSIDE_PALETTE, PALETTE_COUNT } from './palettes.ts';
 import type { Plane } from './plane.ts';
 
 /** The house: data, cat behaviour and endless generation. No drawing here. */
@@ -13,7 +13,8 @@ export type SolidKind = 'table' | 'lamp' | 'cord' | 'bookcase' | 'wall' | 'blade
   | 'duct' | 'hood' | 'pan' | 'plates' | 'media' | 'tv' | 'wardrobe' | 'shelf' | 'trinket' | 'toilet' | 'cistern'
   | 'monitor' | 'printer' | 'filing' | 'cooler' | 'post' | 'perch' | 'basin' | 'bin'
   | 'clock' | 'globe' | 'books' | 'piano' | 'speaker' | 'basket' | 'planter' | 'trunk';
-export type Theme = 'living' | 'bedroom' | 'workshop' | 'kitchen' | 'gym' | 'bathroom' | 'office' | 'library'
+/** 'outside' is the way from one house to the next, rather than a room. */
+export type Theme = 'outside' | 'living' | 'bedroom' | 'workshop' | 'kitchen' | 'gym' | 'bathroom' | 'office' | 'library'
   | 'playroom' | 'music' | 'laundry' | 'greenhouse' | 'attic';
 
 export interface Solid {
@@ -301,6 +302,16 @@ export interface Mouse {
   ranAt: number;
 }
 
+/** A front door, standing open. Its opening goes all the way down to the ground. */
+export interface Door {
+  /** The left of the wall it's in. */
+  x: number;
+  /** The top of the opening. */
+  y: number;
+  /** Which side of the wall is outside: 1 for the right, -1 for the left. */
+  out: 1 | -1;
+}
+
 export interface World {
   rng: () => number;
   /** Seconds since launch; drives everything that moves by itself. */
@@ -315,6 +326,8 @@ export interface World {
   seen: Set<string>;
   /** Themes still to come, in a random order. */
   upcoming: Theme[];
+  /** Rooms still to come before going outside. */
+  roomsLeft: number;
   /** Whether each of the next few rooms is dark: one in every three is. */
   darkness: boolean[];
   rooms: Room[];
@@ -337,6 +350,7 @@ export interface World {
   mirrors: Mirror[];
   cords: PullCord[];
   storms: Storm[];
+  doors: Door[];
   plants: Plant[];
   bugs: Bug[];
   cats: Cat[];
@@ -345,7 +359,7 @@ export interface World {
 const CAT_NOTICE = 340;
 export const CAT_CROUCH = 0.55;
 export const CAT_LEAP = 0.95;
-const WALL_WIDTH = 34;
+export const WALL_WIDTH = 34;
 export const VACUUM_HEIGHT = 24;
 export const VACUUM_WIDTH = 88;
 export const VACUUM_DRAFT = 150;
@@ -401,6 +415,8 @@ export function createWorld(seed: number): World {
     time: 0,
     cursor: mix(460, 640, rng()),
     chunksLeft: 2 + Math.floor(rng() * 3),
+    // The first house is a small one, so it isn't long before the first trip outside.
+    roomsLeft: 1 + Math.floor(rng() * 2),
     lastPattern: '',
     hadVent: false,
     seen: new Set(),
@@ -424,6 +440,7 @@ export function createWorld(seed: number): World {
     mirrors: [],
     cords: [],
     storms: [],
+    doors: [],
     plants: [],
     bugs: [{ kind: 'fly', x: 360, y: mix(290, 380, rng()), phase: 0, reach: 100, state: 'free' }],
     cats: [],
@@ -468,6 +485,7 @@ export function trimWorld(w: World, x: number): void {
   w.cords = w.cords.filter((c) => c.x > x);
   w.storms = w.storms.filter((s) => s.x + s.w > x);
   w.plants = w.plants.filter((p) => p.x > x);
+  w.doors = w.doors.filter((o) => o.x + 250 > x);
 }
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
@@ -493,8 +511,47 @@ export interface Wind {
  */
 export const rush = (source: number, y: number, reach = 272) => 1 + 0.45 * clamp01(1 - (source - y) / reach);
 
+/** Outside, the wind swirls upwards this often, across the whole garden. */
+const UPDRAFT_PERIOD = 4;
+const UPDRAFT_WARNING = 0.7;
+const UPDRAFT_SECONDS = 1.6;
+/** Enough rain to keep paper damp, though an updraft dries it a little. */
+const DRIZZLE = 0.48;
+/** How far from the next house its shelter reaches. */
+export const SHELTER = 320;
+
+const updraftCycle = (time: number) => time % UPDRAFT_PERIOD;
+
+/** How hard the updraft outside is blowing, 0 to 1. */
+export function updraft(time: number): number {
+  const t = (updraftCycle(time) - UPDRAFT_WARNING) / UPDRAFT_SECONDS;
+  return t > 0 && t < 1 ? Math.min(1, Math.sin(t * Math.PI) * 1.7) : 0;
+}
+
+/** Rises from 0 to 1 as leaves stir before an updraft. */
+export function updraftWarning(time: number): number {
+  const t = updraftCycle(time);
+  return t < UPDRAFT_WARNING ? t / UPDRAFT_WARNING : 0;
+}
+
+/** From 0 as an updraft starts to 1 as the next is about to be. */
+export const updraftAge = (time: number): number =>
+  Math.max(0, (updraftCycle(time) - UPDRAFT_WARNING) / (UPDRAFT_PERIOD - UPDRAFT_WARNING));
+
+/** Lightning outside, fading from 1 to 0. */
+export const skyFlash = (time: number): number => Math.max(0, 1 - (time % 7.3) / 0.35);
+
 export function windAt(w: World, x: number, y: number): Wind {
   const wind = { up: 0, push: 0, rain: 0 };
+  const garden = roomAt(w, x);
+  if (garden.theme === 'outside') {
+    // The next house shelters its door, so nobody's thrown at the wall above it.
+    const rising = updraft(w.time) * clamp01((garden.x1 - SHELTER - x) / 300);
+    // A steady tailwind, easing off while it blows upwards instead.
+    wind.push += (110 + 35 * Math.sin(w.time * 0.9)) * (1 - 0.6 * rising);
+    wind.up += 390 * rising * rush(FLOOR, y) * clamp01((y - CEILING) / 160);
+    wind.rain += DRIZZLE;
+  }
   for (const s of w.storms) {
     if (x > s.x && x < s.x + s.w) {
       const power = gustPower(s, w.time);
@@ -1014,7 +1071,7 @@ interface Pattern {
   after?: string[];
 }
 
-const PATTERNS: Record<Theme, Record<string, Pattern>> = {
+const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
   living: {
     table: { weight: 2, from: 0 },
     swarm: { weight: 1, from: 0 },
@@ -1211,6 +1268,7 @@ const UNSEEN_BONUS = 3;
 
 function choosePattern(w: World, d: number): string {
   const { theme } = w.rooms[w.rooms.length - 1]!;
+  if (theme === 'outside') throw new Error('There are no obstacles outside');
   const choices = Object.entries(PATTERNS[theme]).filter(
     ([name, p]) => name !== w.lastPattern && d >= p.from && (p.after ?? []).every((n) => w.seen.has(n)),
   );
@@ -2120,12 +2178,12 @@ function addChunk(w: World): void {
     case 'storm': {
       const x = vent();
       const width = 480;
-      const against = rng() < 0.5;
       w.storms.push({
         x,
         w: width,
-        push: against ? -mix(130, 170, d) : 230,
-        up: against ? -50 : 40,
+        // Always a tailwind: it fills the room, so a headwind couldn't be avoided.
+        push: 230,
+        up: 40,
         // Learn the wind first; the rain comes later.
         rain: !isNew && rng() < 0.6,
         period: mix(4, 3.3, d),
@@ -2289,8 +2347,62 @@ function addLamp(w: World, centre: number, bottom: number): void {
   w.solids.push({ kind: 'lamp', x: centre - 55, y: bottom - h, w: 110, h });
 }
 
+/** The wall of a house, with its front door open. */
+function addDoor(w: World, out: Door['out']): number {
+  const d = difficulty(w.cursor);
+  const x = w.cursor;
+  const y = FLOOR - mix(365, 320, d);
+  w.solids.push({ kind: 'wall', x, y: CEILING, w: WALL_WIDTH, h: y - CEILING, look: 1 });
+  w.doors.push({ x, y, out });
+  w.rooms[w.rooms.length - 1]!.x1 = x + WALL_WIDTH / 2;
+  return x + WALL_WIDTH;
+}
+
+/** Out of the front door, through the rain, and in at another. */
+function addOutside(w: World): void {
+  const d = difficulty(w.cursor);
+  const { rng } = w;
+  const house = w.rooms[w.rooms.length - 1]!;
+  addVent(w, d);
+  // Doors are low, so there has to be room to dive after the vent's lift.
+  w.cursor += mix(430, 370, d);
+  const start = addDoor(w, 1);
+  w.rooms.push({ x0: house.x1, x1: Infinity, index: house.index + 1, palette: OUTSIDE_PALETTE, theme: 'outside', dark: false });
+  const count = 6 + Math.floor(rng() * 2);
+  for (let i = 0; i < count; i++) {
+    w.bugs.push({
+      kind: rng() < 0.3 ? 'moth' : 'fly',
+      x: start + 480 + i * 520 + mix(-60, 60, rng()),
+      y: mix(270, 480, rng()),
+      phase: rng() * 7,
+      reach: mix(100, 80, d),
+      state: 'free',
+    });
+  }
+  w.cursor = start + 480 + count * 520;
+  const end = addDoor(w, -1);
+  w.roomsLeft = 3 + Math.floor(rng() * 3);
+  w.hadVent = false;
+  addRoom(w, end, house);
+}
+
+/** Starts the next room, which goes well with the last one. */
+function addRoom(w: World, x: number, last: Room): void {
+  const theme = nextTheme(w, last.theme);
+  // Any colours but the last room's.
+  const palette = (last.palette + 1 + Math.floor(w.rng() * (PALETTE_COUNT - 1))) % PALETTE_COUNT;
+  if (w.darkness.length === 0) w.darkness = shuffle([true, false, false], w.rng);
+  const dark = w.darkness.pop()!;
+  const before = w.rooms[w.rooms.length - 1]!;
+  w.rooms.push({ x0: before.x1, x1: Infinity, index: before.index + 1, palette, theme, dark });
+  w.chunksLeft = 4 + Math.floor(w.rng() * 3);
+  w.cursor = x + mix(260, 190, difficulty(w.cursor));
+}
+
 /** A wall with an opening, which leads to the next room. */
 function addWall(w: World): void {
+  if (w.roomsLeft === 0) return addOutside(w);
+  w.roomsLeft--;
   const d = difficulty(w.cursor);
   addVent(w, d);
   w.hadVent = true;
@@ -2306,12 +2418,5 @@ function addWall(w: World): void {
 
   const room = w.rooms[w.rooms.length - 1]!;
   room.x1 = x + WALL_WIDTH / 2;
-  const theme = nextTheme(w, room.theme);
-  // Any colours but the last room's.
-  const palette = (room.palette + 1 + Math.floor(w.rng() * (PALETTE_COUNT - 1))) % PALETTE_COUNT;
-  if (w.darkness.length === 0) w.darkness = shuffle([true, false, false], w.rng);
-  const dark = w.darkness.pop()!;
-  w.rooms.push({ x0: room.x1, x1: Infinity, index: room.index + 1, palette, theme, dark });
-  w.chunksLeft = 4 + Math.floor(w.rng() * 3);
-  w.cursor = x + WALL_WIDTH + mix(260, 190, d);
+  addRoom(w, x + WALL_WIDTH, room);
 }

@@ -44,6 +44,14 @@ const DARK_PALETTES: Palette[] = PALETTES.map((p) => ({
 
 export const PALETTE_COUNT = PALETTES.length;
 
+/** A stormy night, but light enough to see by. */
+const OUTSIDE: Palette = {
+  wall: '#4a5a94', decor: '#3e4c82', decor2: '#5d6fac', floor: '#23594a', solid: '#12152f', accent: '#ffb347', bright: '#ff6b6b', cat: '#0b0d20',
+};
+/** Not one of the colours a room can have. */
+export const OUTSIDE_PALETTE = PALETTES.length;
+
 export function paletteFor(index: number, dark = false): Palette {
+  if (index === OUTSIDE_PALETTE) return OUTSIDE;
   return (dark ? DARK_PALETTES : PALETTES)[index % PALETTES.length]!;
 }
