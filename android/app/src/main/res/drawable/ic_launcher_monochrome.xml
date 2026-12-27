@@ -4,13 +4,16 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group>
-        <clip-path android:fillType="evenOdd" android:pathData="M0,0H108V108H0ZM47.23,36.22A4.97,4.97 0.00 1 1 57.17,36.22A4.97,4.97 0.00 1 1 47.23,36.22ZM61.03,36.22A4.97,4.97 0.00 1 1 70.97,36.22A4.97,4.97 0.00 1 1 61.03,36.22Z" />
-        <clip-path android:fillType="evenOdd" android:pathData="M0,0H108V108H0ZM87.16,65.20L22.76,46.34L31.96,80.38L79.80,80.38Z" />
-        <path android:pathData="M38.21,62.40A11.96,10.12 -20.05 1 1 60.67,54.20A11.96,10.12 -20.05 1 1 38.21,62.40ZM34.90,61.99A9.20,5.52 11.46 1 1 52.94,65.65A9.20,5.52 11.46 1 1 34.90,61.99ZM44.84,46.34A13.80,10.12 0.00 1 1 72.44,46.34A13.80,10.12 0.00 1 1 44.84,46.34ZM44.84,37.14A7.36,7.36 0.00 1 1 59.56,37.14A7.36,7.36 0.00 1 1 44.84,37.14ZM58.64,37.14A7.36,7.36 0.00 1 1 73.36,37.14A7.36,7.36 0.00 1 1 58.64,37.14Z" android:fillColor="#ffffff" />
-    </group>
-    <path android:pathData="M51.00,36.22A2.48,2.48 0.00 1 1 55.97,36.22A2.48,2.48 0.00 1 1 51.00,36.22Z" android:fillColor="#ffffff" />
-    <path android:pathData="M64.80,36.22A2.48,2.48 0.00 1 1 69.77,36.22A2.48,2.48 0.00 1 1 64.80,36.22Z" android:fillColor="#ffffff" />
-    <path android:pathData="M80.72,67.50L27.36,51.86L38.40,68.42Z" android:fillColor="#ffffff" />
-    <path android:pathData="M80.72,67.50L38.40,68.42L33.80,80.38Z" android:fillColor="#ffffff" />
+    <!-- Fits the safe circle: 66 across, in the middle of 108. -->
+    <group android:scaleX="0.9906" android:scaleY="0.9906" android:translateX="0.80" android:translateY="-2.46">
+        <group>
+            <clip-path android:fillType="evenOdd" android:pathData="M0,0H108V108H0ZM47.23,36.22A4.97,4.97 0.00 1 1 57.17,36.22A4.97,4.97 0.00 1 1 47.23,36.22ZM61.03,36.22A4.97,4.97 0.00 1 1 70.97,36.22A4.97,4.97 0.00 1 1 61.03,36.22Z" />
+            <clip-path android:fillType="evenOdd" android:pathData="M0,0H108V108H0ZM87.16,65.20L22.76,46.34L31.96,80.38L79.80,80.38Z" />
+            <path android:pathData="M38.21,62.40A11.96,10.12 -20.05 1 1 60.67,54.20A11.96,10.12 -20.05 1 1 38.21,62.40ZM34.90,61.99A9.20,5.52 11.46 1 1 52.94,65.65A9.20,5.52 11.46 1 1 34.90,61.99ZM44.84,46.34A13.80,10.12 0.00 1 1 72.44,46.34A13.80,10.12 0.00 1 1 44.84,46.34ZM44.84,37.14A7.36,7.36 0.00 1 1 59.56,37.14A7.36,7.36 0.00 1 1 44.84,37.14ZM58.64,37.14A7.36,7.36 0.00 1 1 73.36,37.14A7.36,7.36 0.00 1 1 58.64,37.14Z" android:fillColor="#ffffff" />
+        </group>
+        <path android:pathData="M51.00,36.22A2.48,2.48 0.00 1 1 55.97,36.22A2.48,2.48 0.00 1 1 51.00,36.22Z" android:fillColor="#ffffff" />
+        <path android:pathData="M64.80,36.22A2.48,2.48 0.00 1 1 69.77,36.22A2.48,2.48 0.00 1 1 64.80,36.22Z" android:fillColor="#ffffff" />
+        <path android:pathData="M80.72,67.50L27.36,51.86L38.40,68.42Z" android:fillColor="#ffffff" />
+        <path android:pathData="M80.72,67.50L38.40,68.42L33.80,80.38Z" android:fillColor="#ffffff" />
+     </group>
 </vector>
