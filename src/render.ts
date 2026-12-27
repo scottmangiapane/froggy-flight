@@ -950,7 +950,7 @@ function drawStove(ctx: Ctx, s: Stove, p: Palette, worldTime: number, time: numb
 function drawFreshPaint(ctx: Ctx, a: Performer, p: Palette): void {
   ctx.fillStyle = blend(p.wall, p.accent, 0.3);
   for (const [i, drop] of [[0, 0], [1, 14], [2, 4]] as const) {
-    box(ctx, a.x - 50 + i * 94, 176, 100, 164 + drop, 7);
+    box(ctx, a.x - 50 + i * 94, 160, 100, 98 + drop, 7);
     ctx.fill();
   }
 }
@@ -1034,20 +1034,7 @@ function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane:
       ctx.strokeStyle = p.decor2;
       ctx.lineWidth = 8;
       line(ctx, [[gripX, gripY + 74], [gripX, y + 34], [a.x, y + 22], [a.x, y]]);
-      // A short stepladder.
-      ctx.strokeStyle = p.solid;
-      ctx.lineWidth = 9;
-      line(ctx, [[a.x - 34, FLOOR - 44], [a.x - 48, FLOOR - 5]]);
-      line(ctx, [[a.x + 34, FLOOR - 44], [a.x + 48, FLOOR - 5]]);
-      line(ctx, [[a.x - 41, FLOOR - 22], [a.x + 41, FLOOR - 22]]);
-      ctx.fillStyle = p.solid;
-      box(ctx, a.x - 42, FLOOR - 50, 84, 11, 5);
-      ctx.fill();
-      const lift = FLOOR - 167 - a.y;
-      ctx.save();
-      ctx.translate(0, -lift);
-      drawPersonBody(ctx, figure({ x: a.x, y: a.y + lift, look: a.look, startledAt }), dark, plane, worldTime);
-      ctx.restore();
+      drawPersonBody(ctx, figure({ x: a.x, y: a.y, look: a.look, startledAt }), dark, plane, worldTime);
       arm(a.look, [a.x + 27, a.y - 47], [gripX + 4, gripY + 40], 6);
       arm(a.look, [a.x - 27, a.y - 47], [gripX, gripY], -14);
       ctx.fillStyle = p.solid;

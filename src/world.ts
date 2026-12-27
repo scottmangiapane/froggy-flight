@@ -714,6 +714,9 @@ export const roomAt = (w: World, x: number): Room => w.rooms.find((r) => x < r.x
 /** Children are this much smaller than everyone else. */
 export const CHILD = 0.7;
 
+/** How high a child bounces on a bed. */
+const JUMP = 85;
+
 /** How far each child stands from the middle of the sofa. */
 export const PILLOW_SPAN = 160;
 export const PILLOW_RADIUS = 25;
@@ -870,11 +873,12 @@ export function performerPose(a: Performer, time: number): { u: number; y: numbe
   const u = wave * wave * (3 - 2 * wave);
   if (a.kind === 'bench') return { u, y: a.y - mix(74, 158, u) };
   if (a.kind === 'jumper') {
-    // Feet: a quick hop up, and down again.
+    // Feet: a quick hop up, and down again. Never so high that there's no way over.
     const hop = (((time / a.period + a.phase) % 1) + 1) % 1;
-    return { u: 4 * hop * (1 - hop), y: a.y - 165 * 4 * hop * (1 - hop) };
+    return { u: 4 * hop * (1 - hop), y: a.y - JUMP * 4 * hop * (1 - hop) };
   }
-  if (a.kind === 'painter') return { u, y: mix(318, 192, u) };
+  // Stays well above their head, so there's always a way between.
+  if (a.kind === 'painter') return { u, y: mix(238, 176, u) };
   if (a.kind === 'chinups') return { u, y: a.y + mix(152, 82, u) };
   return { u, y: a.y };
 }
@@ -1432,10 +1436,10 @@ function addChunk(w: World): void {
       break;
     }
     case 'jumper': {
-      // Over or under them, or bounce off the free end.
-      const x = vent(undefined, true) + 20;
+      // Over them, or bounce off the free end.
+      const x = vent() + 20;
       const width = addBed(w, 'bed', x, 400);
-      busy('jumper', x + 85, FLOOR - BED_KINDS.bed.height, mix(1.32, 1.14, d));
+      busy('jumper', x + 85, FLOOR - BED_KINDS.bed.height, mix(1.12, 0.98, d));
       bug(x + width + 60, range(360, 420));
       finish(x + width + 60, 170);
       break;
@@ -1452,7 +1456,7 @@ function addChunk(w: World): void {
     }
     case 'painter': {
       const x = vent() + 80;
-      busy('painter', x, FLOOR - 215, mix(3, 2.4, d));
+      busy('painter', x, FLOOR - 167, mix(3, 2.4, d));
       bug(x + 190, range(310, 390));
       finish(x + 130);
       break;
