@@ -3,7 +3,7 @@ import type { Input } from './input.ts';
 import { platform } from './platform.ts';
 import { render } from './render.ts';
 import { type Catch, createRun, score, stepRun, type Run } from './run.ts';
-import { extendWorld, FLOOR, stepWorld, trimWorld } from './world.ts';
+import { extendWorld, FLOOR, stepWorld, type Theme, trimWorld } from './world.ts';
 
 /** Physics runs in steps no longer than this, so it feels the same at any refresh rate. */
 const MAX_PHYSICS_STEP = 1 / 120;
@@ -14,6 +14,7 @@ const TRAIL_SECONDS = 0.7;
 
 export class Game {
   run: Run = newRun();
+  private opening = openingOf(this.run);
   private state: 'waiting' | 'flying' | 'crashed' = 'waiting';
   private time = 0;
   private crashTime = 0;
@@ -116,7 +117,8 @@ export class Game {
   }
 
   private restart(): void {
-    this.run = newRun();
+    this.run = newRun(this.opening);
+    this.opening = openingOf(this.run);
     this.trail = [];
     this.popups = [];
     this.wipe = 1;
@@ -124,4 +126,13 @@ export class Game {
   }
 }
 
-const newRun = () => createRun(Math.floor(Math.random() * 2 ** 32));
+/** A random course that opens in a different kind of room from the last one. */
+function newRun(lastOpening?: Theme): Run {
+  for (;;) {
+    const run = createRun(Math.floor(Math.random() * 2 ** 32));
+    if (openingOf(run) !== lastOpening) return run;
+  }
+}
+
+/** Only valid at the start of a run: rooms left behind are forgotten. */
+const openingOf = (run: Run): Theme => run.world.rooms[0]!.theme;

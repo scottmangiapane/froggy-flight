@@ -42,6 +42,8 @@ const DARK_PALETTES: Palette[] = PALETTES.map((p) => ({
   cat: '#070918',
 }));
 
-export function paletteFor(room: number, dark = false): Palette {
-  return (dark ? DARK_PALETTES : PALETTES)[room % PALETTES.length]!;
+export const PALETTE_COUNT = PALETTES.length;
+
+export function paletteFor(index: number, dark = false): Palette {
+  return (dark ? DARK_PALETTES : PALETTES)[index % PALETTES.length]!;
 }

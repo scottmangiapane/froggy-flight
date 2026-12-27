@@ -3,7 +3,7 @@ import { blend, paletteFor, type Palette } from './palettes.ts';
 import type { Plane } from './plane.ts';
 import { type Catch, MAX_STREAK, mouthOf, type Run } from './run.ts';
 import { flameHeight, personPose, roomAt, sizzle, STOVE_DRAFT, toasterHeat, toastPoses } from './world.ts';
-import { gustPower, gustWarning, lightning, SEAT } from './world.ts';
+import { gustPower, gustWarning, lightning, SEAT, stoveHeat } from './world.ts';
 import type { Person, PullCord, Storm, Stove, Toaster } from './world.ts';
 import { birdPose, type BugKind, bugPose, CEILING, catPose, fanPower, FLOOR, VACUUM_DRAFT, VACUUM_HEIGHT } from './world.ts';
 import { SWING_RADIUS, swingPose, VACUUM_WIDTH, vacuumX, WORLD_HEIGHT } from './world.ts';
@@ -61,7 +61,7 @@ export function render(display: Display, scene: Scene): void {
   const isDark = (room: Room) => room.dark && flash(room) < 0.3;
   const paletteAt = (x: number): Palette => {
     const room = roomAt(world, x);
-    return paletteFor(room.index, isDark(room));
+    return paletteFor(room.palette, isDark(room));
   };
   const darkAt = (x: number) => isDark(roomAt(world, x));
 
@@ -154,7 +154,7 @@ export function render(display: Display, scene: Scene): void {
 }
 
 function drawRoom(ctx: Ctx, room: Room, dark: boolean, left: number, right: number, top: number, viewH: number): void {
-  const p = paletteFor(room.index, dark);
+  const p = paletteFor(room.palette, dark);
   const x0 = Math.max(room.x0, left - 20);
   const x1 = Math.min(room.x1, right + 20);
   const y0 = top - 20;
@@ -323,7 +323,7 @@ function softAir(
   ctx.restore();
 }
 
-const RISING = { left: 0.14, right: 0.14, top: 0.4, bottom: 0 };
+const RISING = { left: 0.35, right: 0.35, top: 0.4, bottom: 0.08 };
 
 /** A tall window with a storm outside, and curtains that show the wind. */
 function drawWindow(ctx: Ctx, s: Storm, p: Palette, worldTime: number, time: number, dark: boolean): void {
@@ -510,16 +510,17 @@ function drawStove(ctx: Ctx, s: Stove, p: Palette, worldTime: number, time: numb
       ctx.bezierCurveTo(tip + wide * 0.5, top + height * 0.25, s.x + wide * 1.5, s.y - height * tall * 0.45, s.x + wide * 0.7, s.y);
       ctx.fill();
     }
-  } else if (!dark) {
-    // Rising heat.
+  }
+  const rising = dark ? 0 : stoveHeat(s, worldTime);
+  if (rising > 0) {
     ctx.fillStyle = '#ffffff';
-    softAir(ctx, [s.x - STOVE_DRAFT / 2, 100, STOVE_DRAFT, s.y - 100], 0.18, RISING);
+    softAir(ctx, [s.x - STOVE_DRAFT / 2, 100, STOVE_DRAFT, s.y - 100], 0.22 * rising, RISING);
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 5;
     for (let i = 0; i < 5; i++) {
       const u = (time * 0.7 + i * 0.381) % 1;
       const y = s.y - 20 - u * (s.y - 230);
-      ctx.globalAlpha = 0.75 * Math.sin(u * Math.PI);
+      ctx.globalAlpha = 0.75 * rising * Math.sin(u * Math.PI);
       ctx.beginPath();
       for (let k = 0; k <= 6; k++) {
         const yy = y - k * 10;
@@ -638,22 +639,20 @@ function drawPersonBody(ctx: Ctx, person: Person, dark: boolean, plane: Plane, w
 
 function drawPersonArm(ctx: Ctx, person: Person, p: Palette, dark: boolean): void {
   const pose = personPose(person);
-  const shoulder = { x: person.x + (pose.phase === 'windup' ? 26 : -10), y: person.y - 38 };
   const { handX, handY } = pose;
-  ctx.save();
-  ctx.lineCap = 'round';
-  // A dark edge separates the sleeve from the shirt.
   const look = features(person.look);
   const sleeve = dark ? blend(look.shirt, '#0a0d22', 0.84) : look.shirt;
-  const bend = pose.phase === 'grab' ? 0 : 26;
-  for (const [color, width] of [[p.solid, 24], [sleeve, 17]] as const) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.beginPath();
-    ctx.moveTo(shoulder.x, shoulder.y);
-    ctx.quadraticCurveTo((shoulder.x + handX) / 2 + bend, (shoulder.y + handY) / 2 + bend / 2, handX, handY);
-    ctx.stroke();
-  }
+  const skin = dark ? blend(look.skin, '#0a0d22', 0.55) : look.skin;
+  const shoulderY = person.y - 38;
+  ctx.save();
+  ctx.lineCap = 'round';
+  // The idle arm: on the table, or hanging at their side.
+  const idleX = person.x + (person.standing ? 43 : 34);
+  const idleY = person.y + (person.standing ? 48 : -8);
+  drawArm(ctx, [person.x + 27, shoulderY], [idleX, idleY], 14, 0, p.solid, sleeve, skin);
+  // The other one straightens as it reaches.
+  const bend = pose.phase === 'grab' ? 0 : -14;
+  drawArm(ctx, [person.x - 27, shoulderY], [handX, handY], bend, pose.open, p.solid, sleeve, skin);
   if (!person.grabs) {
     // Absorbed in a phone.
     ctx.fillStyle = p.solid;
@@ -663,21 +662,42 @@ function drawPersonArm(ctx: Ctx, person: Person, p: Palette, dark: boolean): voi
     ctx.fillRect(handX - 3, handY - 30, 5, 23);
     if (dark) drawGlow(ctx, handX + 6, handY - 20, 60, '#a5e8ff');
   }
-  const angle = Math.atan2(handY - shoulder.y, handX - shoulder.x);
-  const open = pose.phase === 'windup' || pose.phase === 'grab' ? 0.55 : 0.2;
-  const skin = dark ? blend(look.skin, '#0a0d22', 0.55) : look.skin;
-  // Outlined, because a grabbing hand must show up against any wall.
-  for (const [color, grow] of [[p.solid, 3], [skin, 0]] as const) {
+  ctx.restore();
+}
+
+/** Bend pushes the elbow sideways. Fingers appear as the hand opens. */
+function drawArm(
+  ctx: Ctx,
+  [x0, y0]: Point,
+  [x1, y1]: Point,
+  bend: number,
+  open: number,
+  edge: string,
+  sleeve: string,
+  skin: string,
+): void {
+  // A dark edge separates the sleeve from the shirt, and the hand from the wall.
+  for (const [color, width] of [[edge, 23], [sleeve, 17]] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo((x0 + x1) / 2 + bend, (y0 + y1) / 2 + Math.abs(bend), x1, y1);
+    ctx.stroke();
+  }
+  const angle = Math.atan2(y1 - y0, x1 - x0);
+  const reach = 10 + open * 14;
+  for (const [color, grow] of [[edge, 3], [skin, 0]] as const) {
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
     ctx.lineWidth = 7 + grow * 2;
-    circle(ctx, handX, handY, 14 + grow);
+    circle(ctx, x1, y1, 10 + open * 4 + grow);
+    if (open < 0.15) continue;
     for (const finger of [-1.5, -0.5, 0.5, 1.5]) {
-      const a = angle + finger * open;
-      line(ctx, [[handX, handY], [handX + Math.cos(a) * 24, handY + Math.sin(a) * 24]]);
+      const a = angle + finger * 0.55 * open;
+      line(ctx, [[x1, y1], [x1 + Math.cos(a) * reach, y1 + Math.sin(a) * reach]]);
     }
   }
-  ctx.restore();
 }
 
 function drawPullCord(ctx: Ctx, c: PullCord, p: Palette, worldTime: number, time: number, dark: boolean): void {
@@ -746,8 +766,8 @@ function drawAir(ctx: Ctx, f: Fan, power: number, time: number): void {
   if (power === 0) return;
   ctx.save();
   ctx.fillStyle = '#ffffff';
-  const sideways = f.push > 0 ? { left: 0, right: 0.6 } : { left: 0.6, right: 0 };
-  const fade = f.up < 0 ? { left: 0.14, right: 0.14, top: 0, bottom: 0.55 } : { ...sideways, top: 0.3, bottom: 0.3 };
+  const sideways = f.push > 0 ? { left: 0.2, right: 0.6 } : { left: 0.6, right: 0.2 };
+  const fade = f.up < 0 ? { left: 0.35, right: 0.35, top: 0.1, bottom: 0.55 } : { ...sideways, top: 0.45, bottom: 0.45 };
   softAir(ctx, [f.x, f.y, f.w, f.h], 0.2 * power, fade);
   ctx.strokeStyle = '#ffffff';
   ctx.lineCap = 'round';
@@ -1203,7 +1223,6 @@ interface FrogMood {
   /** 1 just after eating, fading to 0. */
   full: number;
   open: boolean;
-  dizzy: boolean;
   time: number;
 }
 
@@ -1248,7 +1267,7 @@ function drawFrog(ctx: Ctx, mood: FrogMood): void {
   const blink = !mood.scared && time % 3.4 < 0.12;
   for (const x of [headX - 5, headX + 7]) {
     const y = headY - 10;
-    if (mood.blissful && !mood.scared && !mood.dizzy) {
+    if (mood.blissful && !mood.scared) {
       ctx.strokeStyle = FROG_DARK;
       ctx.lineWidth = 2.4;
       ctx.beginPath();
@@ -1256,11 +1275,10 @@ function drawFrog(ctx: Ctx, mood: FrogMood): void {
       ctx.stroke();
       continue;
     }
-    if (mood.dizzy || blink) {
+    if (blink) {
       ctx.strokeStyle = FROG_DARK;
       ctx.lineWidth = 2.2;
-      line(ctx, [[x - 4, y - (mood.dizzy ? 3 : 0)], [x + 4, y + (mood.dizzy ? 3 : 0)]]);
-      if (mood.dizzy) line(ctx, [[x - 4, y + 3], [x + 4, y - 3]]);
+      line(ctx, [[x - 4, y], [x + 4, y]]);
       continue;
     }
     ctx.fillStyle = '#ffffff';
@@ -1367,7 +1385,6 @@ function drawPlane(ctx: Ctx, scene: Scene, bob: number): void {
     blissful: plane.wet > 0.25,
     full: sinceCatch > TONGUE_SECONDS ? Math.max(0, 1 - (sinceCatch - TONGUE_SECONDS) / 0.5) : 0,
     open: sinceCatch < TONGUE_SECONDS,
-    dizzy: false,
     time,
   });
   ctx.lineJoin = 'round';
@@ -1408,12 +1425,94 @@ function drawCrumple(ctx: Ctx, pose: { x: number; y: number; angle: number }, ti
   polygon(ctx, [[-5, -16], [2, 0], [-16, 7], [-15, -6]]);
   polygon(ctx, [[16, -1], [2, 0], [10, 13]]);
   ctx.restore();
-  // The frog clings on top, dazed.
+  // The frog sits on what's left of the plane.
+  const falling = pose.y < FLOOR - 20;
   ctx.save();
-  ctx.translate(pose.x, pose.y - 12);
-  ctx.rotate(Math.sin(time * 9) * 0.12);
-  drawFrog(ctx, { lean: 0, scared: false, blissful: false, full: 0, open: false, dizzy: true, time });
+  ctx.translate(pose.x, pose.y - 13);
+  ctx.rotate(Math.sin(time * (falling ? 16 : 3)) * (falling ? 0.2 : 0.07));
+  drawDazedFrog(ctx, falling, time);
   ctx.restore();
+}
+
+/** The frog from the front, sitting with its bottom at the origin. */
+function drawDazedFrog(ctx: Ctx, falling: boolean, time: number): void {
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  // Drawn twice: first slightly larger, as its outline.
+  for (const [color, grow] of [[FROG_DARK, 2.5], [FROG, 0]] as const) {
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
+    const oval = (x: number, y: number, rx: number, ry: number, tilt = 0) => {
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx + grow, ry + grow, tilt, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    for (const side of [-1, 1]) {
+      const kick = falling ? Math.sin(time * 18 + side) * 5 : 0;
+      // Thigh, dangling shin, and a webbed foot.
+      oval(side * 13, -4, 10, 6.5, side * 0.35);
+      ctx.lineWidth = 6 + grow * 2;
+      line(ctx, [[side * 20, -2], [side * 22 + kick, 11]]);
+      ctx.lineWidth = 4 + grow * 2;
+      for (const toe of [-5, 1, 7]) {
+        line(ctx, [[side * 22 + kick, 11], [side * (22 + toe) + kick, 16]]);
+      }
+      // Arms flail on the way down, then droop.
+      ctx.lineWidth = 5 + grow * 2;
+      const hand: Point = falling ? [side * 25, -34 + kick] : [side * 13, -3];
+      line(ctx, [[side * 9, -17], [side * 17, falling ? -24 : -11], hand]);
+    }
+    oval(0, -11, 12, 12);
+    oval(0, -28, 17, 11);
+    circle(ctx, -9, -37, 8 + grow);
+    circle(ctx, 9, -37, 8 + grow);
+  }
+  ctx.fillStyle = FROG_BELLY;
+  ctx.beginPath();
+  ctx.ellipse(0, -9, 7.5, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  for (const x of [-9, 9]) {
+    ctx.fillStyle = '#ffffff';
+    circle(ctx, x, -37, 6.5);
+    // Spinning spirals.
+    ctx.strokeStyle = '#1b1b2f';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let k = 0; k <= 22; k++) {
+      const a = k * 0.5 + time * 4;
+      ctx.lineTo(x + Math.cos(a) * k * 0.23, -37 + Math.sin(a) * k * 0.23);
+    }
+    ctx.stroke();
+  }
+  ctx.strokeStyle = FROG_DARK;
+  ctx.fillStyle = '#7a2331';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  if (falling) {
+    ctx.ellipse(0, -24, 5, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+  // A sad mouth, and stars going round its head.
+  ctx.moveTo(-7, -21);
+  ctx.quadraticCurveTo(0, -28, 7, -21);
+  ctx.stroke();
+  for (let i = 0; i < 3; i++) {
+    const a = time * 3 + (i * Math.PI * 2) / 3;
+    const size = 4.5 + Math.sin(a) * 1.2;
+    const star: Point[] = [];
+    for (let k = 0; k < 10; k++) {
+      const r = k % 2 ? size * 0.45 : size;
+      const b = (k * Math.PI) / 5 - Math.PI / 2;
+      star.push([Math.cos(a) * 23 + Math.cos(b) * r, -53 + Math.sin(a) * 6 + Math.sin(b) * r]);
+    }
+    ctx.strokeStyle = '#7a5200';
+    ctx.lineWidth = 2.5;
+    outline(ctx, star);
+    ctx.fillStyle = '#ffd60a';
+    polygon(ctx, star);
+  }
 }
 
 function drawTrail(ctx: Ctx, trail: { x: number; y: number }[]): void {

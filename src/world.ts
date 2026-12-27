@@ -1,3 +1,4 @@
+import { PALETTE_COUNT } from './palettes.ts';
 import type { Plane } from './plane.ts';
 
 /** The house: data, cat behaviour and endless generation. No drawing here. */
@@ -92,6 +93,8 @@ export interface Room {
   x0: number;
   x1: number;
   index: number;
+  /** Which colours it uses. */
+  palette: number;
   theme: Theme;
   /** Lights off: air can't be seen, and bugs are worth double. */
   dark: boolean;
@@ -191,6 +194,8 @@ export interface World {
   hadVent: boolean;
   /** Patterns met so far, so each new thing is first seen on its own. */
   seen: Set<string>;
+  /** Themes still to come. Each batch visits all of them, in a random order. */
+  upcoming: Theme[];
   rooms: Room[];
   solids: Solid[];
   vents: Vent[];
@@ -232,16 +237,32 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** 0 at the start, 0.5 after roughly 20 seconds, approaching 1. */
 export const difficulty = (x: number) => Math.max(0, x) / (Math.max(0, x) + 6000);
 
+const THEMES: readonly Theme[] = ['living', 'bedroom', 'workshop', 'kitchen'];
+
+function shuffle<T>(list: readonly T[], rng: () => number): T[] {
+  const result = [...list];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [result[i], result[j]] = [result[j]!, result[i]!];
+  }
+  return result;
+}
+
 export function createWorld(seed: number): World {
+  const rng = random(seed);
+  const upcoming = shuffle(THEMES, rng);
+  const theme = upcoming.pop()!;
+  const palette = Math.floor(rng() * PALETTE_COUNT);
   const world: World = {
-    rng: random(seed),
+    rng,
+    upcoming,
     time: 0,
-    cursor: 520,
-    chunksLeft: 3,
+    cursor: mix(460, 640, rng()),
+    chunksLeft: 2 + Math.floor(rng() * 3),
     lastPattern: '',
     hadVent: false,
     seen: new Set(),
-    rooms: [{ x0: -2000, x1: Infinity, index: 0, theme: 'living', dark: false }],
+    rooms: [{ x0: -2000, x1: Infinity, index: 0, palette, theme, dark: false }],
     solids: [],
     vents: [],
     fans: [],
@@ -254,7 +275,7 @@ export function createWorld(seed: number): World {
     people: [],
     cords: [],
     storms: [],
-    bugs: [{ kind: 'fly', x: 360, y: 300, phase: 0, reach: 100, state: 'free' }],
+    bugs: [{ kind: 'fly', x: 360, y: mix(230, 350, rng()), phase: 0, reach: 100, state: 'free' }],
     cats: [],
   };
   return world;
@@ -384,6 +405,14 @@ export function lightning(s: Storm, time: number): number {
   return Math.max(0, 1 - cycle(s, time) / 0.35);
 }
 
+/** How visible the stove's rising heat is: it fades either side of a burst. */
+export function stoveHeat(s: Stove, time: number): number {
+  const t = cycle(s, time);
+  return t < FLAME_WARNING
+    ? Math.min(1, (FLAME_WARNING - t) / 0.2)
+    : clamp01((t - FLAME_WARNING - FLAME_SECONDS) / 0.35);
+}
+
 const TOAST_WARNING = 0.7;
 const TOAST_FLIGHT = 1.5;
 const TOAST_HEIGHT = 420;
@@ -422,6 +451,8 @@ export interface PersonPose {
   handX: number;
   handY: number;
   phase: 'rest' | 'windup' | 'grab' | 'return';
+  /** How far the fingers are spread: 0 is a closed hand. */
+  open: number;
 }
 
 export function personPose(p: Person): PersonPose {
@@ -430,21 +461,22 @@ export function personPose(p: Person): PersonPose {
       ? { x: p.x - 42, y: p.y + 48 }
       : { x: p.x - 50, y: p.y - 34 }
     : { x: p.x - 36, y: p.y - 8 };
-  const back = { x: p.x + 46, y: p.y - 118 };
+  const back = { x: p.x - 64, y: p.y - 92 };
   const blend = (a: { x: number; y: number }, b: { x: number; y: number }, u: number) => {
     const eased = u * u * (3 - 2 * u);
     return { handX: mix(a.x, b.x, eased), handY: mix(a.y, b.y, eased) };
   };
   const target = { x: p.targetX, y: p.targetY };
   let t = p.t;
-  if (t < 0) return { handX: rest.x, handY: rest.y, phase: 'rest' };
-  if (t < PERSON_WINDUP) return { ...blend(rest, back, t / PERSON_WINDUP), phase: 'windup' };
+  if (t < 0) return { handX: rest.x, handY: rest.y, phase: 'rest', open: 0 };
+  if (t < PERSON_WINDUP) return { ...blend(rest, back, t / PERSON_WINDUP), phase: 'windup', open: t / PERSON_WINDUP };
   t -= PERSON_WINDUP;
-  if (t < PERSON_LUNGE) return { ...blend(back, target, t / PERSON_LUNGE), phase: 'grab' };
+  if (t < PERSON_LUNGE) return { ...blend(back, target, t / PERSON_LUNGE), phase: 'grab', open: 1 };
   t -= PERSON_LUNGE;
-  if (t < PERSON_HOLD) return { handX: target.x, handY: target.y, phase: 'grab' };
+  if (t < PERSON_HOLD) return { handX: target.x, handY: target.y, phase: 'grab', open: 1 };
   t -= PERSON_HOLD;
-  return { ...blend(target, rest, clamp01(t / PERSON_RETURN)), phase: 'return' };
+  const u = clamp01(t / PERSON_RETURN);
+  return { ...blend(target, rest, u), phase: 'return', open: 1 - u };
 }
 
 /** Aims where the plane is heading, as far as the arm reaches. */
@@ -577,9 +609,12 @@ const PATTERNS: Record<Theme, Record<string, Pattern>> = {
   },
   bedroom: {
     bed: { weight: 3, from: 0 },
+    table: { weight: 1, from: 0 },
+    swarm: { weight: 1, from: 0 },
+    bookcase: { weight: 1, from: 0 },
     person: { weight: 2, from: 0.25 },
     storm: { weight: 3, from: 0.2 },
-    beanbags: { weight: 3, from: 0.3, after: ['bed'] },
+    beanbags: { weight: 3, from: 0.12, after: ['bed'] },
     lamp: { weight: 2, from: 0 },
     bird: { weight: 3, from: 0.3 },
     birds: { weight: 2, from: 0.6, after: ['bird'] },
@@ -606,9 +641,11 @@ const PATTERNS: Record<Theme, Record<string, Pattern>> = {
   },
   kitchen: {
     toaster: { weight: 3, from: 0 },
-    stove: { weight: 3, from: 0 },
+    stove: { weight: 3, from: 0.12 },
+    table: { weight: 1, from: 0 },
+    swarm: { weight: 1, from: 0 },
     kettle: { weight: 2, from: 0 },
-    dinner: { weight: 3, from: 0 },
+    dinner: { weight: 3, from: 0.15 },
     breakfast: { weight: 3, from: 0.4, after: ['toaster', 'stove'] },
     fridge: { weight: 2, from: 0 },
     person: { weight: 2, from: 0.25 },
@@ -622,8 +659,6 @@ const PATTERNS: Record<Theme, Record<string, Pattern>> = {
 const UNSEEN_BONUS = 3;
 
 function choosePattern(w: World, d: number): string {
-  // The second obstacle of every run is a sofa, to teach bouncing.
-  if (w.lastPattern !== '' && !w.seen.has('sofa') && w.rooms.length === 1) return 'sofa';
   const { theme } = w.rooms[w.rooms.length - 1]!;
   const choices = Object.entries(PATTERNS[theme]).filter(
     ([name, p]) => name !== w.lastPattern && d >= p.from && (p.after ?? []).every((n) => w.seen.has(n)),
@@ -1052,12 +1087,16 @@ function addWall(w: World): void {
 
   const room = w.rooms[w.rooms.length - 1]!;
   room.x1 = x + WALL_WIDTH / 2;
-  // The first rooms introduce each theme; after that, never the same one twice running.
-  const intro: Theme[] = ['living', 'bedroom', 'kitchen', 'workshop'];
-  const others = (['living', 'bedroom', 'workshop', 'kitchen'] as const).filter((t) => t !== room.theme);
-  const theme = intro[room.index + 1] ?? others[Math.floor(w.rng() * others.length)]!;
+  if (w.upcoming.length === 0) {
+    w.upcoming = shuffle(THEMES, w.rng);
+    // Never the same theme twice running.
+    if (w.upcoming.at(-1) === room.theme) w.upcoming.reverse();
+  }
+  const theme = w.upcoming.pop()!;
+  // Any colours but the last room's.
+  const palette = (room.palette + 1 + Math.floor(w.rng() * (PALETTE_COUNT - 1))) % PALETTE_COUNT;
   const dark = room.index >= 2 && w.rng() < 0.35;
-  w.rooms.push({ x0: room.x1, x1: Infinity, index: room.index + 1, theme, dark });
+  w.rooms.push({ x0: room.x1, x1: Infinity, index: room.index + 1, palette, theme, dark });
   w.chunksLeft = 4 + Math.floor(w.rng() * 3);
   w.cursor = x + WALL_WIDTH + mix(260, 190, d);
 }
