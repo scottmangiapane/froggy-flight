@@ -43,6 +43,23 @@ Most furniture can be passed by hugging the ceiling: 72% of obstacles once could
 most `HIGH_RUN` of those running before picking one from `LOW`, which must block the way over the top.
 Each room has something of its own that hangs down (`HANGINGS`), sometimes over furniture (`pairUp`).
 Add new patterns to `LOW` or `PAIRS` if they belong there. About 1 doorway in 4 between rooms is a cat flap near the floor.
+A low way out is always followed by a vent: without one, anything solid and wide just after it can't be passed.
+
+## Solid things
+
+Anything that can be hit must look solid down to whatever holds it up. Tables once had pale legs you could fly between,
+but they looked like floating shelves. Moving air shows in dark rooms as faint streaks (`DARK_AIR`), with no pale block behind.
+
+## Beginners
+
+Until someone has scored 100, their first room is gentle (`GENTLE` in `src/world.ts`): a row of bugs, then only things that keep still.
+The plane also flies level until the first press, as otherwise it's on the floor within two seconds.
+
+## What people really crash into
+
+`src/tally.ts` counts what's met and what ends each flight. It's saved under `tally` on the device and never sent anywhere.
+To read it from a phone running a debug build, call `Capacitor.Plugins.Preferences.get({ key: 'tally' })` through the WebView debugger.
+Prefer it to a test player's crash rates when deciding what's too hard.
 
 ## Outside
 

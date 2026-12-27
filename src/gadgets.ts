@@ -394,6 +394,7 @@ export function shapesOf(g: Gadget, time: number): Shape[] {
     case 'train': {
       const shapes: Shape[] = [
         [g.x - TRAIN.half - 20, g.y + 8, g.x + TRAIN.half + 20, g.y + 8, 8],
+        ...[g.y + 46, FLOOR - 40].map((y): Shape => [g.x - TRAIN.half + 34, y, g.x + TRAIN.half - 34, y, 40]),
         [g.x - TRAIN.half - 14, g.y - 34, g.x - TRAIN.half - 14, g.y - 10, 30],
         [g.x + TRAIN.half + 14, g.y - 34, g.x + TRAIN.half + 14, g.y - 10, 30],
       ];
@@ -568,7 +569,7 @@ export function shapesOf(g: Gadget, time: number): Shape[] {
       const pose = fishPose(g, time);
       const bowls: Shape[] = [-1, 1].flatMap((side): Shape[] => {
         const x = g.x + side * BOWL.apart;
-        return [circle(x, g.y - BOWL.radius + 4, BOWL.radius), [x - 46, g.y + 8, x + 46, g.y + 8, 8]];
+        return [circle(x, g.y - BOWL.radius + 4, BOWL.radius), [x - 46, g.y + 8, x + 46, g.y + 8, 8], [x, g.y + 34, x, FLOOR - 34, 34]];
       });
       return pose.f > 0 && pose.f < 1 ? [...bowls, circle(pose.x, pose.y, 16)] : bowls;
     }

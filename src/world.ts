@@ -332,6 +332,8 @@ export interface World {
   garden: { obstacles: GadgetKind[]; treats: Treat[] };
   /** Obstacles in a row that could be passed by staying high. */
   sinceLow: number;
+  /** Whether this is a beginner's first room. */
+  gentle: boolean;
   /** Rooms still to come before going outside. */
   roomsLeft: number;
   /** Whether each of the next few rooms is dark: one in every three is. */
@@ -408,7 +410,8 @@ function nextTheme(w: World, previous: Theme): Theme {
   return w.upcoming.splice(i, 1)[0]!;
 }
 
-export function createWorld(seed: number): World {
+/** Gentle is for beginners: the first room has bugs to follow, then only things that keep still. */
+export function createWorld(seed: number, gentle = false): World {
   const rng = random(seed);
   const upcoming = shuffle(THEMES, rng);
   const theme = upcoming.pop()!;
@@ -425,6 +428,7 @@ export function createWorld(seed: number): World {
     roomsLeft: 1 + Math.floor(rng() * 2),
     garden: { obstacles: [], treats: [] },
     sinceLow: 0,
+    gentle,
     lastPattern: '',
     hadVent: false,
     seen: new Set(),
@@ -462,6 +466,7 @@ export function extendWorld(w: World, x: number): void {
     if (w.chunksLeft > 0) {
       w.chunksLeft--;
       addChunk(w);
+      if (w.gentle && w.rooms.length === 1) w.cats = [];
     } else {
       addWall(w);
     }
@@ -1297,6 +1302,12 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
 const LOW: ReadonlySet<string> = new Set([
   'hanging', 'lamp', 'swing', 'bird', 'birds', 'tunnel', 'squeeze', 'pans', 'stove', 'chinups', 'bag', 'mobile', 'disco', 'beehive', 'spider',
 ]);
+/** Nothing here moves by itself, or comes after you. */
+const GENTLE: ReadonlySet<string> = new Set([
+  'table', 'bookcase', 'sofa', 'lamp', 'bed', 'wardrobe', 'shelf', 'tv', 'pouf', 'crates', 'fridge', 'ball', 'rack', 'tub', 'vanity', 'toilet',
+  'bubbles', 'balloons', 'filing', 'cooler', 'blocks', 'drums', 'speakers', 'baskets', 'toadstools', 'gnomes', 'planters', 'stacks', 'globe', 'trunks',
+  'hanging',
+]);
 /** No more than this many others in a row. */
 const HIGH_RUN = 2;
 /** Low, still furniture, with room to hang something over it. */
@@ -1352,6 +1363,11 @@ function choosePattern(w: World, d: number): string {
   let choices = Object.entries(PATTERNS[theme]).filter(
     ([name, p]) => name !== w.lastPattern && d >= p.from && (p.after ?? []).every((n) => w.seen.has(n)),
   );
+  if (w.gentle && w.rooms.length === 1) {
+    if (w.seen.size === 0) return 'swarm';
+    const still = choices.filter(([name]) => GENTLE.has(name));
+    if (still.length > 0) choices = still;
+  }
   if (w.sinceLow >= HIGH_RUN) {
     const low = choices.filter(([name]) => LOW.has(name));
     if (low.length > 0) choices = low;
@@ -1453,12 +1469,11 @@ function addChunk(w: World): void {
       const x = vent(undefined, true);
       const y = range(430, 490);
       const width = range(220, 320);
-      w.solids.push({ kind: 'table', x, y, w: width, h: 18 });
+      addTable(w, x, y, width);
       const cat = w.seen.has('cat') && rng() < d;
       if (cat) w.cats.push({ x: x + width * 0.6, y, jump: range(70, 120), t: -1 });
-      // Under the table is tighter, so it's the rewarding way through. The bug's just
-      // past the far end, so it can also be reached by swooping down from above.
-      if (cat || rng() < 0.4) bug(x + width + 40, y + 60);
+      // Past the far end, for swooping down to.
+      if (cat || rng() < 0.4) bug(x + width + 150, y - 10);
       else bug(x + width / 2, y - 110);
       finish(x + width);
       break;
@@ -2180,7 +2195,7 @@ function addChunk(w: World): void {
       const y = 512;
       const worker = !isNew && d > 0.15 && rng() < 0.65;
       const width = worker ? 350 : 260;
-      w.solids.push({ kind: 'table', x, y, w: width, h: 16 });
+      addTable(w, x, y, width);
       w.solids.push({ kind: 'monitor', x: x + 40, y: y - 112, w: 142, h: 112, look: Math.floor(rng() * 5) });
       if (worker) {
         const px = x + 262;
@@ -2258,7 +2273,7 @@ function addChunk(w: World): void {
       const y = 512;
       const firstLook = Math.floor(rng() * LOOKS);
       const width = 90 + people * 170;
-      w.solids.push({ kind: 'table', x, y, w: width, h: 16 });
+      addTable(w, x, y, width, 1);
       for (let i = 0; i < people; i++) {
         const px = x + 130 + i * 170;
         // This step changes every feature, so neighbours never match.
@@ -2354,7 +2369,7 @@ function addChunk(w: World): void {
     case 'fanTable': {
       const x = vent(140);
       const y = range(460, 510);
-      w.solids.push({ kind: 'table', x: x - 20, y, w: 260, h: 18 });
+      addTable(w, x - 20, y, 260);
       addCeilingFan(w, x + 110, d);
       bug(x + 110, y - 90);
       finish(x + 240, 130);
@@ -2369,7 +2384,7 @@ function addChunk(w: World): void {
       const y = range(415, 470);
       const r = 46;
       w.solids.push({ kind: 'fan', x: fanX, y: y - r, w: r * 2, h: r * 2 });
-      w.solids.push({ kind: 'table', x: fanX - 24, y: y + r + 12, w: r * 2 + 48, h: 16 });
+      addTable(w, fanX - 24, y + r + 12, r * 2 + 48);
       w.fans.push({
         x: against ? x : x + r * 2,
         y: y - 80,
@@ -2446,6 +2461,11 @@ function addCeilingFan(w: World, centre: number, d: number): void {
   w.solids.push({ kind: 'cord', x: centre - 5, y: CEILING, w: 10, h: 46 });
   w.solids.push({ kind: 'blades', x: centre - 100, y, w: 200, h: 16 });
   w.fans.push({ x: centre - 110, y: y + 16, w: 220, h: FLOOR - y - 40, up: -mix(200, 260, d), push: 0, period: 0 });
+}
+
+/** Solid down to the floor. Pale legs made a table look like a floating shelf. Look 1 wears a tablecloth. */
+function addTable(w: World, x: number, y: number, width: number, look = 0): void {
+  w.solids.push({ kind: 'table', x, y, w: width, h: FLOOR - y, look });
 }
 
 function addLamp(w: World, centre: number, bottom: number): void {
@@ -2570,6 +2590,8 @@ function addWall(w: World): void {
     w.gadgets.push({ kind: 'catflap', x: x + WALL_WIDTH / 2, y: top, size: gap, period: 1, phase: 0, look: 0, t: -1, startledAt: -9, poppedAt: -9 });
   }
   if (top > 262) w.sinceLow = 0;
+  // Coming through low down, there's always an updraft to climb out on.
+  if (middle > 410) w.hadVent = false;
 
   const room = w.rooms[w.rooms.length - 1]!;
   room.x1 = x + WALL_WIDTH / 2;

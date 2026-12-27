@@ -9,8 +9,8 @@ import { drawOverheadSolid } from './draw-overhead.ts';
 import { drawRoomDecor, drawRoomSolid } from './draw-rooms.ts';
 import type { Plane } from './plane.ts';
 import { recoveryPose } from './recovery.ts';
-import { box, circle, type Ctx, drawGlow, line, outline, type Point, polygon } from './shapes.ts';
-import { softAir, softSpray } from './soft.ts';
+import { box, circle, type Ctx, drawGlow, line, outline, type Point, oval, polygon } from './shapes.ts';
+import { DARK_AIR, softAir, softSpray } from './soft.ts';
 import { type Catch, MAX_STREAK, mouthOf, type Run } from './run.ts';
 import { flameHeight, roomAt, sizzle, STOVE_DRAFT, toasterHeat, toastPoses, type World } from './world.ts';
 import { gustPower, gustWarning, lightning, stoveHeat } from './world.ts';
@@ -57,6 +57,12 @@ export interface Scene {
   /** Seconds since the crash, or null while flying. */
   crashTime: number | null;
   crashPose: CrashPose;
+  /** How far the longest flight got, if that's worth marking. */
+  record: number | null;
+  /** Seconds since passing it, or null. */
+  cheer: number | null;
+  /** Still learning, so a reminder of how to fly wouldn't hurt. */
+  beginner: boolean;
   /** Fades the new run in, from 1 to 0. */
   wipe: number;
 }
@@ -128,13 +134,14 @@ export function render(display: Display, scene: Scene): void {
   for (const p of world.plants) {
     if (visible(p.x, p.x)) drawPlant(ctx, p, paletteAt(p.x), darkAt(p.x), time, wake);
   }
+  if (scene.record !== null && visible(scene.record - 40, scene.record + 90)) drawRecord(ctx, scene, scene.record, paletteAt(scene.record));
   for (const v of world.vents) {
     if (visible(v.x, v.x + v.w)) drawVent(ctx, v, paletteAt(v.x), time, darkAt(v.x));
   }
   for (const f of world.fans) {
-    if (!visible(f.x, f.x + f.w) || darkAt(f.x)) continue;
-    if (f.up > 0) drawSteam(ctx, f, time);
-    else drawAir(ctx, f, fanPower(f, world.time), time);
+    if (!visible(f.x, f.x + f.w)) continue;
+    if (f.up > 0) drawSteam(ctx, f, time, darkAt(f.x));
+    else drawAir(ctx, f, fanPower(f, world.time), time, darkAt(f.x));
   }
   for (const v of world.vacuums) {
     if (visible(v.x, v.x + v.w)) drawVacuum(ctx, v, paletteAt(v.x), world.time, time, darkAt(v.x));
@@ -160,12 +167,6 @@ export function render(display: Display, scene: Scene): void {
   }
   for (const p of world.dishwashers) {
     if (visible(p.x - 200, p.x + 200)) drawDishwasherBody(ctx, p, darkAt(p.x), plane, world.time);
-  }
-  // Table legs are background: only the top is solid.
-  for (const s of world.solids) {
-    if (s.kind !== 'table' || !visible(s.x, s.x + s.w)) continue;
-    ctx.fillStyle = paletteAt(s.x).decor;
-    for (const x of [s.x + 22, s.x + s.w - 36]) ctx.fillRect(x, s.y + 8, 14, FLOOR - s.y - 8);
   }
   // Chairs go behind the people sitting on them.
   for (const s of world.solids) {
@@ -244,6 +245,7 @@ export function render(display: Display, scene: Scene): void {
     if (visible(s.x, s.x + s.w)) drawGust(ctx, s, gustPower(s, world.time), time, darkAt(s.x));
   }
   if (scene.crashTime === null) drawTongue(ctx, scene, paletteAt(plane.x), darkAt(plane.x));
+  if (scene.cheer !== null && scene.record !== null) drawConfetti(ctx, scene.record, scene.cheer);
   drawPopups(ctx, scene, paletteAt(plane.x));
   ctx.restore();
 
@@ -258,6 +260,12 @@ export function render(display: Display, scene: Scene): void {
   if (scene.intro !== null) {
     const shelfEnd = (SHELF.x + SHELF.w - left) * scale;
     drawTitle(display, shelfEnd, time, Math.max(0, 1 - scene.intro / 0.3));
+  }
+  if (scene.beginner && !scene.paused && scene.crashTime === null && scene.intro === null && plane.x < 1100) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (1100 - plane.x) / 200);
+    drawHint(ctx, width * 0.62, height - display.safe.bottom - height * 0.16, time);
+    ctx.restore();
   }
   if (scene.paused) drawPaused(display);
   else if (scene.crashTime === null && scene.intro === null) drawPauseButton(display, palette);
@@ -835,18 +843,16 @@ function drawGust(ctx: Ctx, s: Storm, power: number, time: number, dark: boolean
   ctx.save();
   ctx.lineCap = 'round';
   ctx.strokeStyle = '#ffffff';
-  if (!dark) {
-    softAir(ctx, [s.x, CEILING, s.w, height], 0.16 * power, { left: 0.3, right: 0.3, top: 0.12, bottom: 0.12 });
-    ctx.lineWidth = 5;
-    for (let i = 0; i < 12; i++) {
-      const u = (time * 1.5 + i * 0.381) % 1;
-      const y = CEILING + 40 + ((i * 0.7549) % 1) * (height - 90) - s.up * u * 0.6;
-      const x = s.x + (direction > 0 ? u : 1 - u) * (s.w - 80);
-      ctx.globalAlpha = 0.85 * power * Math.sin(u * Math.PI);
-      ctx.beginPath();
-      for (let k = 0; k <= 8; k++) ctx.lineTo(x + k * 10, y + Math.sin(k * 0.5 + i) * 7);
-      ctx.stroke();
-    }
+  if (!dark) softAir(ctx, [s.x, CEILING, s.w, height], 0.16 * power, { left: 0.3, right: 0.3, top: 0.12, bottom: 0.12 });
+  ctx.lineWidth = 5;
+  for (let i = 0; i < 12; i++) {
+    const u = (time * 1.5 + i * 0.381) % 1;
+    const y = CEILING + 40 + ((i * 0.7549) % 1) * (height - 90) - s.up * u * 0.6;
+    const x = s.x + (direction > 0 ? u : 1 - u) * (s.w - 80);
+    ctx.globalAlpha = 0.85 * power * (dark ? DARK_AIR : 1) * Math.sin(u * Math.PI);
+    ctx.beginPath();
+    for (let k = 0; k <= 8; k++) ctx.lineTo(x + k * 10, y + Math.sin(k * 0.5 + i) * 7);
+    ctx.stroke();
   }
   if (s.rain) {
     ctx.strokeStyle = '#4f9be8';
@@ -865,14 +871,14 @@ function drawGust(ctx: Ctx, s: Storm, power: number, time: number, dark: boolean
 
 /** Flat rings of light, for things that glow in the dark. */
 /** Puffs drifting up and away from a kettle. */
-function drawSteam(ctx: Ctx, f: Fan, time: number): void {
+function drawSteam(ctx: Ctx, f: Fan, time: number, dark: boolean): void {
   ctx.save();
   ctx.fillStyle = '#ffffff';
-  softAir(ctx, [f.x, f.y, f.w, f.h], 0.15, { left: 0.3, right: 0.3, top: 0.35, bottom: 0.25 });
+  if (!dark) softAir(ctx, [f.x, f.y, f.w, f.h], 0.15, { left: 0.3, right: 0.3, top: 0.35, bottom: 0.25 });
   for (let i = 0; i < 9; i++) {
     const u = (time * 0.45 + i * 0.381) % 1;
     const drift = 0.1 + u * (0.25 + (i % 3) * 0.28);
-    ctx.globalAlpha = 0.6 * Math.sin(u * Math.PI);
+    ctx.globalAlpha = 0.6 * (dark ? DARK_AIR : 1) * Math.sin(u * Math.PI);
     circle(ctx, f.x + drift * f.w, f.y + (1 - u) * f.h, 8 + u * 22);
   }
   ctx.restore();
@@ -986,16 +992,16 @@ function drawStove(ctx: Ctx, s: Stove, p: Palette, worldTime: number, time: numb
       ctx.fill();
     }
   }
-  const rising = dark ? 0 : stoveHeat(s, worldTime);
+  const rising = stoveHeat(s, worldTime);
   if (rising > 0) {
     ctx.fillStyle = '#ffffff';
-    softAir(ctx, [s.x - STOVE_DRAFT / 2, CEILING + 70, STOVE_DRAFT, s.y - CEILING - 70], 0.22 * rising, RISING);
+    if (!dark) softAir(ctx, [s.x - STOVE_DRAFT / 2, CEILING + 70, STOVE_DRAFT, s.y - CEILING - 70], 0.22 * rising, RISING);
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 5;
     for (let i = 0; i < 5; i++) {
       const u = (time * 0.7 + i * 0.381) % 1;
       const y = s.y - 20 - u * (s.y - 310);
-      ctx.globalAlpha = 0.75 * rising * Math.sin(u * Math.PI);
+      ctx.globalAlpha = 0.75 * rising * (dark ? DARK_AIR : 1) * Math.sin(u * Math.PI);
       ctx.beginPath();
       for (let k = 0; k <= 6; k++) {
         const yy = y - k * 10;
@@ -1143,7 +1149,7 @@ function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane:
         for (let i = 0; i < 9; i++) {
           const v = (worldTime * 1.5 + i * 0.381) % 1;
           const lane = ((i * 4) % 9) / 4 - 1;
-          ctx.globalAlpha = 0.9 * Math.sin(v * Math.PI);
+          ctx.globalAlpha = 0.9 * (dark ? DARK_AIR : 1) * Math.sin(v * Math.PI);
           ctx.beginPath();
           for (let k = 0; k <= 7; k++) {
             const along = 26 + v * (DRYER_REACH - 90) + k * 9;
@@ -1151,7 +1157,7 @@ function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane:
           }
           ctx.stroke();
         }
-        softSpray(ctx, 0, -14, [16, 36 + DRYER_REACH * 0.27, DRYER_REACH + 10], 0.36);
+        if (!dark) softSpray(ctx, 0, -14, [16, 36 + DRYER_REACH * 0.27, DRYER_REACH + 10], 0.36);
         ctx.globalAlpha = 1;
       }
       ctx.fillStyle = p.solid;
@@ -1435,8 +1441,6 @@ function drawVent(ctx: Ctx, v: Vent, p: Palette, time: number, dark: boolean): v
   ctx.save();
   ctx.lineCap = 'round';
   ctx.strokeStyle = '#ffffff';
-  // With the lights off there's just a hint of it.
-  const faint = dark ? 0.3 : 1;
   const count = Math.round(v.w / 34);
   const travel = FLOOR - CEILING - 40;
   for (let i = 0; i < count; i++) {
@@ -1444,7 +1448,7 @@ function drawVent(ctx: Ctx, v: Vent, p: Palette, time: number, dark: boolean): v
     const u = (time * 0.55 + i * 0.381) % 1;
     // Rushes out of the grille, then slows as it rises.
     const y = FLOOR - 10 - u * (1.4 - 0.4 * u) * travel;
-    ctx.globalAlpha = 0.75 * faint * Math.sin(u * Math.PI);
+    ctx.globalAlpha = 0.75 * (dark ? DARK_AIR : 1) * Math.sin(u * Math.PI);
     ctx.lineWidth = dark ? 4 : 5;
     ctx.beginPath();
     for (let k = 0; k <= 10; k++) {
@@ -1456,7 +1460,7 @@ function drawVent(ctx: Ctx, v: Vent, p: Palette, time: number, dark: boolean): v
     }
     ctx.stroke();
   }
-  softAir(ctx, [v.x, CEILING, v.w, FLOOR - CEILING], dark ? 0.07 : 0.2, RISING);
+  if (!dark) softAir(ctx, [v.x, CEILING, v.w, FLOOR - CEILING], 0.2, RISING);
   ctx.globalAlpha = 1;
   ctx.fillStyle = p.solid;
   box(ctx, v.x, FLOOR - 4, v.w, 14, 6);
@@ -1467,13 +1471,13 @@ function drawVent(ctx: Ctx, v: Vent, p: Palette, time: number, dark: boolean): v
 }
 
 /** Streaks of moving air from a fan. */
-function drawAir(ctx: Ctx, f: Fan, power: number, time: number): void {
+function drawAir(ctx: Ctx, f: Fan, power: number, time: number, dark: boolean): void {
   if (power === 0) return;
   ctx.save();
   ctx.fillStyle = '#ffffff';
   const sideways = f.push > 0 ? { left: 0.2, right: 0.6 } : { left: 0.6, right: 0.2 };
   const fade = f.up < 0 ? { left: 0.35, right: 0.35, top: 0.1, bottom: 0.55 } : { ...sideways, top: 0.45, bottom: 0.45 };
-  softAir(ctx, [f.x, f.y, f.w, f.h], 0.2 * power, fade);
+  if (!dark) softAir(ctx, [f.x, f.y, f.w, f.h], 0.2 * power, fade);
   ctx.strokeStyle = '#ffffff';
   ctx.lineCap = 'round';
   ctx.lineWidth = 5;
@@ -1484,7 +1488,7 @@ function drawAir(ctx: Ctx, f: Fan, power: number, time: number): void {
     // Quickest near the blades.
     const u = t * (1.3 - 0.3 * t);
     const across = (i + 0.5) / count;
-    ctx.globalAlpha = 0.8 * power * Math.sin(t * Math.PI);
+    ctx.globalAlpha = 0.8 * power * (dark ? DARK_AIR : 1) * Math.sin(t * Math.PI);
     ctx.beginPath();
     for (let k = 0; k <= 8; k++) {
       const along = k * 9;
@@ -1511,10 +1515,10 @@ function drawVacuum(ctx: Ctx, v: Vacuum, p: Palette, worldTime: number, time: nu
   ctx.strokeStyle = '#ffffff';
   ctx.lineCap = 'round';
   ctx.lineWidth = 5;
-  for (let i = 0; i < (dark ? 0 : 5); i++) {
+  for (let i = 0; i < 5; i++) {
     const u = (time * 0.9 + i * 0.381) % 1;
     const y = FLOOR - 30 - u * (FLOOR - 100 - top);
-    ctx.globalAlpha = 0.85 * Math.sin(u * Math.PI);
+    ctx.globalAlpha = 0.85 * (dark ? DARK_AIR : 1) * Math.sin(u * Math.PI);
     ctx.beginPath();
     for (let k = 0; k <= 6; k++) {
       const yy = y - k * 10;
@@ -2370,6 +2374,52 @@ function drawPlant(ctx: Ctx, plant: Plant, p: Palette, dark: boolean, time: numb
   ctx.restore();
 }
 
+const CHEER_SECONDS = 1.6;
+
+/** A pennant where the longest flight ended. It's only a mark on the wall, to be flown past. */
+function drawRecord(ctx: Ctx, scene: Scene, x: number, p: Palette): void {
+  const wave = Math.sin(scene.time * 4) * 5;
+  const beaten = scene.run.plane.x > x;
+  ctx.save();
+  ctx.fillStyle = '#ffffff';
+  ctx.globalAlpha = 0.6;
+  for (let y = CEILING + 14; y < FLOOR - 10; y += 30) ctx.fillRect(x - 2, y, 4, 16);
+  ctx.globalAlpha = 1;
+  // Below the score.
+  const y = CEILING + 165;
+  const flag = (grow: number): Point[] => [[x - grow, y - 26 - grow], [x + 92 + grow * 2.4, y + wave], [x - grow, y + 26 + grow]];
+  ctx.fillStyle = '#ffffff';
+  polygon(ctx, flag(5));
+  ctx.fillStyle = beaten ? '#ffb703' : p.accent;
+  polygon(ctx, flag(0));
+  // The frog's own face on it.
+  ctx.fillStyle = '#ffffff';
+  oval(ctx, x + 26, y + 3 + wave * 0.2, 15, 10);
+  for (const dx of [18, 34]) circle(ctx, x + dx, y - 7 + wave * 0.2, 6.5);
+  ctx.fillStyle = beaten ? '#ffb703' : p.accent;
+  for (const dx of [18, 34]) circle(ctx, x + dx, y - 7 + wave * 0.2, 2.8);
+  ctx.restore();
+}
+
+function drawConfetti(ctx: Ctx, x: number, since: number): void {
+  if (since > CHEER_SECONDS) return;
+  ctx.save();
+  for (let i = 0; i < 34; i++) {
+    const a = i * 2.399;
+    const reach = 90 + ((i * 53) % 260);
+    const out = 1 - Math.exp(-since * 4);
+    ctx.globalAlpha = Math.min(1, (CHEER_SECONDS - since) * 2);
+    ctx.fillStyle = ['#ffd43b', '#ff6b9d', '#4cc9f0', '#7ed67f', '#ffffff'][i % 5]!;
+    ctx.save();
+    // Drifts along with the plane, so it's not left behind at once.
+    ctx.translate(x + 60 + since * 300 + Math.cos(a) * reach * out, 330 + Math.sin(a) * reach * 0.7 * out + since * since * 130);
+    ctx.rotate(since * 7 + i);
+    ctx.fillRect(-7, -4, 14, 8);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 function drawPopups(ctx: Ctx, scene: Scene, p: Palette): void {
   ctx.save();
   ctx.textAlign = 'center';
@@ -2388,13 +2438,48 @@ function drawPopups(ctx: Ctx, scene: Scene, p: Palette): void {
   ctx.restore();
 }
 
+function drawTable(ctx: Ctx, s: Solid, p: Palette, dark: boolean): void {
+  ctx.fillStyle = p.solid;
+  if (s.look === 1) {
+    // Laid for dinner, with a cloth to the floor.
+    ctx.fillRect(s.x + 10, s.y + 8, s.w - 20, s.h - 8);
+    const cloth = dark ? p.decor2 : '#fff8e6';
+    ctx.fillStyle = cloth;
+    ctx.fillRect(s.x + 16, s.y + 12, s.w - 32, s.h - 40);
+    const count = Math.round((s.w - 32) / 38);
+    const step = (s.w - 32) / count;
+    for (let i = 0; i < count; i++) circle(ctx, s.x + 16 + (i + 0.5) * step, s.y + s.h - 28, step / 2);
+    ctx.fillStyle = p.accent;
+    ctx.fillRect(s.x + 16, s.y + s.h - 54, s.w - 32, 9);
+    for (let i = 1; i < count; i++) ctx.fillRect(s.x + 14 + i * step, s.y + 18, 4, s.h - 78);
+  } else {
+    // Drawers, two deep if there's the height.
+    ctx.fillRect(s.x + 10, s.y + 8, s.w - 20, s.h - 8);
+    const across = Math.max(1, Math.round((s.w - 28) / 95));
+    const down = s.h > 130 ? 2 : 1;
+    const [w, h] = [(s.w - 28) / across, (s.h - 34) / down];
+    for (let i = 0; i < across; i++) {
+      for (let k = 0; k < down; k++) {
+        const [x, y] = [s.x + 14 + i * w, s.y + 21 + k * h];
+        ctx.fillStyle = p.accent;
+        box(ctx, x + 4, y + 3, w - 8, h - 6, 5);
+        ctx.fill();
+        ctx.fillStyle = p.solid;
+        box(ctx, x + w / 2 - 14, y + h / 2 - 4, 28, 8, 4);
+        ctx.fill();
+      }
+    }
+  }
+  ctx.fillStyle = p.solid;
+  box(ctx, s.x, s.y, s.w, 17, 8);
+  ctx.fill();
+}
+
 function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: boolean, wake: Wake): void {
   ctx.fillStyle = p.solid;
   switch (s.kind) {
     case 'table':
-      ctx.fillStyle = p.solid;
-      box(ctx, s.x, s.y, s.w, s.h, 8);
-      ctx.fill();
+      drawTable(ctx, s, p, dark);
       break;
     case 'lamp':
       if (!dark) {
@@ -3144,6 +3229,8 @@ interface FrogMood {
   /** 1 just after eating, fading to 0. */
   full: number;
   open: boolean;
+  /** One arm in the air. */
+  cheering?: boolean;
   time: number;
 }
 
@@ -3180,10 +3267,12 @@ function drawFrog(ctx: Ctx, mood: FrogMood): void {
   // Arm holding on to the paper.
   ctx.strokeStyle = FROG_DARK;
   ctx.lineWidth = 7;
-  line(ctx, [[1, -11], [10, -1]]);
+  const hand: Point = mood.cheering ? [-15 + Math.sin(time * 20) * 5, -33] : [10, -1];
+  const shoulder: Point = mood.cheering ? [-6, -13] : [1, -11];
+  line(ctx, [shoulder, hand]);
   ctx.strokeStyle = FROG;
   ctx.lineWidth = 4;
-  line(ctx, [[1, -11], [10, -1]]);
+  line(ctx, [shoulder, hand]);
 
   const blink = !mood.scared && time % 3.4 < 0.12;
   for (const x of [headX - 5, headX + 7]) {
@@ -3355,6 +3444,7 @@ const SEATED = { angle: 0, squash: 1 };
 function drawPlane(ctx: Ctx, scene: Scene, bob: number, rider: { angle: number; squash: number } | null = SEATED): void {
   const { time } = scene;
   const { plane } = scene.run;
+  const cheering = scene.cheer !== null && scene.cheer < CHEER_SECONDS;
   const sinceCatch = time - (scene.popups.filter((p) => p.kind !== null).at(-1)?.t ?? -9);
   ctx.save();
   ctx.translate(plane.x, plane.y + bob);
@@ -3367,7 +3457,8 @@ function drawPlane(ctx: Ctx, scene: Scene, bob: number, rider: { angle: number; 
       lean: Math.max(-1, Math.min(1, plane.angle * 1.8)),
       scared: plane.stalled,
       // Frogs love the rain, whatever it does to the plane.
-      blissful: plane.wet > 0.25,
+      blissful: plane.wet > 0.25 || cheering,
+      cheering,
       full: sinceCatch > TONGUE_SECONDS ? Math.max(0, 1 - (sinceCatch - TONGUE_SECONDS) / 0.5) : 0,
       open: sinceCatch < TONGUE_SECONDS,
       time,

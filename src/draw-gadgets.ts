@@ -9,7 +9,7 @@ import {
 import { blend, type Palette } from './palettes.ts';
 import type { Plane } from './plane.ts';
 import { box, circle, type Ctx, curve, drawGlow, line, outline, oval, type Point, polygon } from './shapes.ts';
-import { softSpray } from './soft.ts';
+import { DARK_AIR, softSpray } from './soft.ts';
 import { CEILING, FLOOR } from './world.ts';
 
 /** What the artwork needs to know about its surroundings. */
@@ -23,6 +23,8 @@ export interface Light {
 
 const INK = '#1b1b2f';
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+/** With the lights off, moving air is only just visible. */
+const airIn = (dark: boolean) => (dark ? DARK_AIR : 1);
 const FONT = 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
 
 const night = (color: string, dark: boolean) => (dark ? blend(color, '#0a0d22', 0.8) : color);
@@ -45,12 +47,6 @@ function star(ctx: Ctx, x: number, y: number, r: number, turn = 0): void {
     const reach = i % 2 === 0 ? r : r * 0.48;
     return [x + Math.cos(a) * reach, y + Math.sin(a) * reach];
   }));
-}
-
-/** Pale legs under a shelf or table: only its top is solid. */
-function paleLegs(ctx: Ctx, p: Palette, y: number, xs: number[]): void {
-  ctx.fillStyle = p.decor;
-  for (const x of xs) ctx.fillRect(x - 6, y, 12, FLOOR - y);
 }
 
 /** Someone's arm, in their own clothes. */
@@ -155,12 +151,18 @@ const drawBubble: Artist = (ctx, g, { dark, now }) => {
 
 const drawTrain: Artist = (ctx, g, { p, dark, now }) => {
   const [left, right] = [g.x - TRAIN.half, g.x + TRAIN.half];
-  paleLegs(ctx, p, g.y + 8, [left + 10, g.x - 85, g.x + 85, right - 10]);
-  ctx.strokeStyle = p.decor;
-  ctx.lineWidth = 8;
-  for (const x of [left + 10, g.x - 85, g.x + 85]) {
-    const next = x === left + 10 ? g.x - 85 : x === g.x - 85 ? g.x + 85 : right - 10;
-    line(ctx, [[x, g.y + 16], [next, FLOOR - 6]]);
+  // A play table with a drawer for every truck.
+  ctx.fillStyle = p.solid;
+  box(ctx, left - 6, g.y + 4, right - left + 12, FLOOR - g.y - 4, 4);
+  ctx.fill();
+  for (let i = 0; i < 4; i++) {
+    const w = (right - left - 20) / 4;
+    const x = left + 10 + i * w;
+    ctx.fillStyle = i % 2 ? p.accent : night(p.bright, dark);
+    box(ctx, x + 5, g.y + 28, w - 10, FLOOR - g.y - 42, 8);
+    ctx.fill();
+    ctx.fillStyle = whiteIn(dark);
+    circle(ctx, x + w / 2, g.y + 50, 7);
   }
   const front = trainX(g, now);
   ctx.save();
@@ -366,14 +368,14 @@ const drawTuba: Artist = (ctx, g, light) => {
   const bell = tubaBell(g);
   const brass = night('#f2b632', dark);
   const shine = night('#ffd977', dark);
-  if (power > 0 && !dark) {
+  if (power > 0) {
     // Its note rolls up to the ceiling.
-    softSpray(ctx, bell.x, bell.y, [58, 92, bell.y - CEILING], 0.4 * power);
+    if (!dark) softSpray(ctx, bell.x, bell.y, [58, 92, bell.y - CEILING], 0.4 * power);
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 4;
     for (let i = 0; i < 4; i++) {
       const u = (now * 1.6 + i / 4) % 1;
-      ctx.globalAlpha = power * Math.sin(u * Math.PI);
+      ctx.globalAlpha = power * airIn(dark) * Math.sin(u * Math.PI);
       const y = bell.y - u * (bell.y - CEILING);
       curve(ctx, [bell.x - 40 - u * 16, y], [bell.x, y - 22], [bell.x + 40 + u * 16, y]);
     }
@@ -632,25 +634,23 @@ const drawWashing: Artist = (ctx, g, { p, dark, plane, now }) => {
 };
 
 const drawWasher: Artist = (ctx, g, { p, dark, now }) => {
-  if (!dark) {
-    // Suds stream up out of the top.
-    ctx.strokeStyle = '#ffffff';
-    ctx.fillStyle = '#ffffff';
-    ctx.lineWidth = 2.5;
-    for (let i = 0; i < 16; i++) {
-      const u = (now * (0.3 + (i % 4) * 0.05) + i * 0.137) % 1;
-      const y = FLOOR - 122 - u * (FLOOR - 122 - CEILING);
-      const x = g.x + Math.sin(i * 5.1) * (34 + u * 38) + Math.sin(now * 2 + i) * 7;
-      const r = 4 + ((i * 5) % 9);
-      ctx.globalAlpha = 0.28 * Math.sin(u * Math.PI);
-      circle(ctx, x, y, r);
-      ctx.globalAlpha = 0.85 * Math.sin(u * Math.PI);
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
+  // Suds stream up out of the top.
+  ctx.strokeStyle = '#ffffff';
+  ctx.fillStyle = '#ffffff';
+  ctx.lineWidth = 2.5;
+  for (let i = 0; i < 16; i++) {
+    const u = (now * (0.3 + (i % 4) * 0.05) + i * 0.137) % 1;
+    const y = FLOOR - 122 - u * (FLOOR - 122 - CEILING);
+    const x = g.x + Math.sin(i * 5.1) * (34 + u * 38) + Math.sin(now * 2 + i) * 7;
+    const r = 4 + ((i * 5) % 9);
+    ctx.globalAlpha = dark ? 0 : 0.28 * Math.sin(u * Math.PI);
+    circle(ctx, x, y, r);
+    ctx.globalAlpha = 0.85 * airIn(dark) * Math.sin(u * Math.PI);
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.stroke();
   }
+  ctx.globalAlpha = 1;
   const rattle = Math.sin(now * 43) * 1.6;
   ctx.translate(g.x + rattle, 0);
   // Foam pushes up from inside.
@@ -745,7 +745,7 @@ const drawSprinkler: Artist = (ctx, g, { p, dark, now }) => {
   ctx.translate(g.x, nozzle);
   ctx.rotate(aim);
   // Water, falling away at its far end.
-  softSpray(ctx, 0, 0, [14, 26 + SPRAY * 0.2, SPRAY + 13], dark ? 0.08 : 0.4);
+  if (!dark) softSpray(ctx, 0, 0, [14, 26 + SPRAY * 0.2, SPRAY + 13], 0.4);
   ctx.strokeStyle = dark ? '#6f8fdc' : '#4c9be8';
   ctx.lineWidth = 4;
   for (let i = 0; i < 26; i++) {
@@ -1100,7 +1100,11 @@ const drawFish: Artist = (ctx, g, { p, dark, now }) => {
   const facing = -pose.from;
   for (const side of [-1, 1]) {
     const x = g.x + side * BOWL.apart;
-    paleLegs(ctx, p, g.y + 8, [x - 32, x + 32]);
+    ctx.fillStyle = p.solid;
+    ctx.fillRect(x - 36, g.y + 8, 72, FLOOR - g.y - 8);
+    ctx.fillStyle = p.accent;
+    box(ctx, x - 27, g.y + 26, 54, FLOOR - g.y - 38, 5);
+    ctx.fill();
     ctx.fillStyle = p.solid;
     box(ctx, x - 54, g.y, 108, 16, 6);
     ctx.fill();
@@ -1185,18 +1189,16 @@ const drawChef: Artist = (ctx, g, light) => {
 
 const drawDrone: Artist = (ctx, g, { p, dark, now }) => {
   const { x, y, tilt } = dronePose(g, now);
-  if (!dark) {
-    // Air pushed down.
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 3;
-    for (let i = 0; i < 6; i++) {
-      const u = (now * 1.5 + i / 6) % 1;
-      const lane = x + ((i % 3) - 1) * 34;
-      ctx.globalAlpha = 0.8 * Math.sin(u * Math.PI);
-      curve(ctx, [lane, y + 24 + u * 190], [lane + 7, y + 40 + u * 190], [lane, y + 58 + u * 190]);
-    }
-    ctx.globalAlpha = 1;
+  // Air pushed down.
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 6; i++) {
+    const u = (now * 1.5 + i / 6) % 1;
+    const lane = x + ((i % 3) - 1) * 34;
+    ctx.globalAlpha = 0.8 * airIn(dark) * Math.sin(u * Math.PI);
+    curve(ctx, [lane, y + 24 + u * 190], [lane + 7, y + 40 + u * 190], [lane, y + 58 + u * 190]);
   }
+  ctx.globalAlpha = 1;
   ctx.translate(x, y);
   ctx.rotate(tilt);
   ctx.strokeStyle = p.solid;

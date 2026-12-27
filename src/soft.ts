@@ -6,6 +6,9 @@ const ramp = (distance: number, length: number) => {
   return u * u * (3 - 2 * u);
 };
 
+/** How strongly moving air shows with the lights off: faint streaks, and no pale block behind them. */
+export const DARK_AIR = 0.32;
+
 const textures = new Map<string, HTMLCanvasElement>();
 
 /** White, as see-through as alphaAt says. Drawn once, small, then stretched to fit. */

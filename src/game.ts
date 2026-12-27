@@ -4,9 +4,10 @@ import { LANDED, LAUNCH_SECONDS } from './intro.ts';
 import { platform } from './platform.ts';
 import { HOP_OUT, HOP_REACH } from './recovery.ts';
 import { type Choice, onMusicButton, onPauseButton, onSoundButton, render } from './render.ts';
-import { type Catch, createRun, hitsAt, score, stepRun, type Run } from './run.ts';
+import { type Catch, createRun, FLIGHT_Y, hitsAt, score, stepRun, type Run } from './run.ts';
 import type { Sound } from './sound.ts';
 import type { SoundName } from './synth.ts';
+import type { Counter } from './tally.ts';
 import { extendWorld, FLOOR, stepWorld, type BedKind, type Theme, trimWorld } from './world.ts';
 
 /** Physics runs in steps no longer than this, so it feels the same at any refresh rate. */
@@ -15,10 +16,16 @@ const MAX_PHYSICS_STEP = 1 / 120;
 const RESTART_DELAY = 0.35;
 const WIPE_SECONDS = 0.3;
 const TRAIL_SECONDS = 0.7;
+/** Anyone who has never scored this is still learning. */
+const BEGINNER = 100;
+/** How far their plane flies level by itself. */
+const COAST = 800;
+/** A flight has to get this far for its end to be marked. */
+const WORTH_MARKING = 1500;
 
 export class Game {
-  run: Run = newRun();
-  private opening = openingOf(this.run);
+  run: Run;
+  private opening: Theme;
   /** Waiting is the frog in its terrarium; launching is its leap into the plane. */
   private state: 'waiting' | 'launching' | 'flying' | 'crashed' = 'waiting';
   private paused = false;
@@ -31,13 +38,23 @@ export class Game {
   private popups: (Catch & { t: number })[] = [];
   /** The button picked out with the arrow keys, or null for the usual: fly. */
   private chosen: Choice = null;
+  /** The longest flight's length when this one began, and when it was passed. */
+  private record: number;
+  private passedAt: number | null = null;
+  /** Whether the button's been used since taking off. */
+  private steered = false;
 
   constructor(
     private readonly display: Display,
     private readonly input: Input,
     private readonly sound: Sound,
     private best: number,
+    private farthest: number,
+    private readonly counter: Counter,
   ) {
+    this.run = newRun(this.beginner);
+    this.opening = openingOf(this.run);
+    this.record = farthest;
     // Nobody can turn a phone and fly at the same time.
     display.onTurn = () => this.pause();
     input.onTap = (pageX, pageY) => {
@@ -77,6 +94,10 @@ export class Game {
       if (this.paused) this.paused = false;
       else this.pause();
     };
+  }
+
+  private get beginner(): boolean {
+    return this.best < BEGINNER;
   }
 
   /** The sound and music buttons are only there when nothing's happening. */
@@ -172,18 +193,32 @@ export class Game {
       crashTime: this.state === 'crashed' ? this.crashTime : null,
       crashPose: this.crash,
       wipe: this.wipe,
+      record: this.record > WORTH_MARKING ? this.record : null,
+      cheer: this.passedAt === null ? null : this.time - this.passedAt,
+      beginner: this.beginner,
     });
   }
 
   private fly(dt: number): void {
     const { run, sound } = this;
     const { lastCatch, lastScare, bounces, flips, pops } = run;
+    const from = run.plane.x;
     const steps = Math.ceil(dt / MAX_PHYSICS_STEP);
     for (let i = 0; i < steps && !run.crashed; i++) stepRun(run, this.input.down, dt / steps);
+    this.steered ||= this.input.down;
+    // Gives beginners a moment to see what to do, rather than diving straight into the floor.
+    if (this.beginner && !this.steered && run.plane.x < COAST) Object.assign(run.plane, { y: FLIGHT_Y, angle: 0, lift: 0 });
 
     const { plane, world } = run;
     this.trail.push({ x: plane.x, y: plane.y, t: this.time });
     this.trail = this.trail.filter((p) => this.time - p.t < TRAIL_SECONDS);
+    this.counter.passed(world, from, plane.x);
+    if (this.record > WORTH_MARKING && from < this.record && plane.x >= this.record) {
+      this.passedAt = this.time;
+      sound.play('fanfare', { volume: 0.7 });
+      sound.play('ribbit');
+      platform.haptic();
+    }
     extendWorld(world, plane.x + 4000);
     trimWorld(world, plane.x - 1500);
     if (run.lastScare && run.lastScare !== lastScare) {
@@ -217,6 +252,11 @@ export class Game {
     platform.haptic('heavy');
     this.sound.play('crumple');
     const final = score(this.run);
+    void platform.save('tally', this.counter.ended(this.run));
+    if (plane.x > this.farthest) {
+      this.farthest = plane.x;
+      void platform.save('farthest', String(Math.round(plane.x)));
+    }
     if (final > this.best) {
       this.sound.play('fanfare', { delay: 0.55 });
       this.best = final;
@@ -253,7 +293,10 @@ export class Game {
   }
 
   private restart(): void {
-    this.run = newRun(this.opening);
+    this.run = newRun(this.beginner, this.opening);
+    this.record = this.farthest;
+    this.passedAt = null;
+    this.steered = false;
     this.opening = openingOf(this.run);
     this.trail = [];
     this.popups = [];
@@ -283,9 +326,9 @@ const BOUNCES: Record<BedKind, SoundName[]> = {
 };
 
 /** A random course that opens in a different kind of room from the last one. */
-function newRun(lastOpening?: Theme): Run {
+function newRun(gentle: boolean, lastOpening?: Theme): Run {
   for (;;) {
-    const run = createRun(Math.floor(Math.random() * 2 ** 32));
+    const run = createRun(Math.floor(Math.random() * 2 ** 32), gentle);
     if (openingOf(run) !== lastOpening) return run;
   }
 }

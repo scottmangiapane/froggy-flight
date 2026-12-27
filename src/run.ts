@@ -57,10 +57,10 @@ export interface Run {
   crashed: boolean;
 }
 
-export function createRun(seed: number): Run {
+export function createRun(seed: number, gentle = false): Run {
   const run: Run = {
     plane: createPlane(0, FLIGHT_Y),
-    world: createWorld(seed),
+    world: createWorld(seed, gentle),
     bonus: 0,
     streak: 0,
     lastCatch: null,
@@ -319,6 +319,9 @@ function hits(run: Run, radius: number): boolean {
   return HIT_POINTS.some(([along, above]) =>
     hitsAt(run, plane.x + cos * along - sin * above, plane.y - sin * along - cos * above, radius));
 }
+
+/** Whether the plane would have crashed in some other world. */
+export const hitBy = (run: Run, world: World): boolean => hits({ ...run, world }, HIT_RADIUS);
 
 /** Whether anything solid is within this distance of a point. */
 export function hitsAt(run: Run, x: number, y: number, radius: number): boolean {

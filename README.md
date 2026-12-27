@@ -23,6 +23,7 @@ Hold (touch, mouse, Space, Up or W) to climb; release to dive. Escape, P or the 
 - `src/render.ts`, `src/palettes.ts`: drawing and colours
 - `src/strokes.ts`: a quicker way of drawing lines, for TVs
 - `src/draw-outside.ts`: the stormy garden between houses, and their front doors
+- `src/tally.ts`: counts what ends each flight, kept only on the device
 - `src/draw-overhead.ts`: what hangs from ceilings, and the cat flap
 - `src/draw-garden.ts`: what lives out there, from the owl to the inflatable man
 - `src/backdrop.ts`: what's on each room's walls, and keeping it from overlapping
