@@ -280,8 +280,12 @@ export function batPose(g: Gadget): { x: number; y: number; flying: boolean; sti
   return { x: g.x - 330 * t, y: g.y + g.size * Math.sin(u * Math.PI) + Math.sin(t * 16) * 5, flying: true, stirring: 0 };
 }
 
-/** Lowers itself, waits, then hauls itself back up. */
+export const SPIDER_RADIUS = 23;
+/** Lowers itself, waits, then hauls itself back up, until its strand is cut and it drops to the floor. */
 export function spiderY(g: Gadget, time: number): number {
+  if (g.poppedAt >= 0 && time > g.poppedAt) {
+    return Math.min(FLOOR - SPIDER_RADIUS - 3, spiderY(g, g.poppedAt) + 1100 * (time - g.poppedAt) ** 2);
+  }
   const b = beat(g, time);
   const down = b < 0.35 ? ease(b / 0.35) : b < 0.55 ? 1 : b < 0.85 ? 1 - ease((b - 0.55) / 0.3) : 0;
   return g.y + g.size * down;
@@ -553,7 +557,8 @@ export function shapesOf(g: Gadget, time: number): Shape[] {
     }
     case 'spider': {
       const y = spiderY(g, time);
-      return [[g.x, CEILING, g.x, y, 2], circle(g.x, y, 23)];
+      // The strand only snaps.
+      return [circle(g.x, y, SPIDER_RADIUS)];
     }
     case 'knight': {
       const a = axeAngle(g);

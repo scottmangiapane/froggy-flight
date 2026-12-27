@@ -91,16 +91,11 @@ export function drawDoor(ctx: Ctx, o: Door, world: World): void {
   polygon(ctx, [[edge, o.y], [at(300), FLOOR], [edge, FLOOR]]);
   ctx.globalAlpha = 1;
 
-  // The far side of the opening, as deep as the wall: a brick reveal inside a wooden frame.
-  const reveal = blend(house.solid, p.wall, 0.82);
-  ctx.fillStyle = reveal;
+  // The opening, as deep as the wall. It's lit up, and has no bricks, so it can't be taken for more wall.
+  ctx.fillStyle = blend('#ffe6a3', '#ffffff', 0.25);
   ctx.fillRect(o.x, o.y, WALL_WIDTH, FLOOR - o.y);
-  ctx.fillStyle = blend(reveal, '#ffffff', 0.08);
-  for (let y = o.y + 16, row = 0; y < FLOOR - 14; y += 18, row++) {
-    const wide = row % 2 === 0;
-    ctx.fillRect(o.x + 4, y, wide ? 16 : 7, 12);
-    ctx.fillRect(o.x + (wide ? 23 : 14), y, wide ? 7 : 16, 12);
-  }
+  ctx.fillStyle = blend('#ffe6a3', '#ffb347', 0.35);
+  ctx.fillRect(o.x, o.y, WALL_WIDTH, 9);
   // The doorstep runs under both.
   ctx.fillStyle = blend(p.decor2, '#ffffff', 0.25);
   box(ctx, Math.min(at(-WALL_WIDTH), at(142)), FLOOR - 4, WALL_WIDTH + 142, 14, 3);

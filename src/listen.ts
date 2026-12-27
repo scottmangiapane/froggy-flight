@@ -4,7 +4,7 @@ import {
 } from './gadgets.ts';
 import type { Plane } from './plane.ts';
 import type { HumName, SoundName } from './synth.ts';
-import {
+import { FLOOR,
   ballPose, birdPose, catBookPose, catPose, cuckooPose, difficulty, dishPose, DOMINO_WOBBLE, dominoPoses, fanPower,
   flameHeight, gustPower, lightning, performerPose, personPose, pillowPose, sizzle, skyFlash, swingPose, toastPoses, updraft, vacuumX, windAt,
   type World,
@@ -156,6 +156,9 @@ export class Listener {
         break;
       case 'spider': {
         const y = spiderY(g, now) - g.y;
+        on('cut', g.poppedAt >= 0, 'snip');
+        on('land', g.poppedAt >= 0 && y + g.y > FLOOR - 40, 'thud', 0.6);
+        if (g.poppedAt >= 0) break;
         on('down', b < 0.35 && y > 4, 'slideDown');
         on('up', b > 0.55 && y < g.size - 4 && y > 0, 'slideUp');
         break;

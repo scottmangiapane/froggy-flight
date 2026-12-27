@@ -956,9 +956,18 @@ const drawBat: Artist = (ctx, g, { p, dark, now }) => {
 
 const drawSpider: Artist = (ctx, g, { p, dark, plane, now }) => {
   const y = spiderY(g, now);
+  const since = g.poppedAt >= 0 ? now - g.poppedAt : -1;
+  const falling = since >= 0 && y < FLOOR - 30;
   ctx.strokeStyle = whiteIn(dark);
   ctx.lineWidth = 3;
-  line(ctx, [[g.x, CEILING], [g.x, y - 18]]);
+  if (since < 0) line(ctx, [[g.x, CEILING], [g.x, y - 18]]);
+  else {
+    // The top half springs back up, and the rest trails after the spider.
+    const loose = (from: number, length: number, wave: number) =>
+      line(ctx, Array.from({ length: 9 }, (_, i): Point => [g.x + Math.sin(i * 0.9 + now * 16) * wave * (i / 8), from + (length * i) / 8]));
+    loose(CEILING, 26 + 60 * Math.exp(-since * 7), 9);
+    if (falling) loose(y - 18, -46, 8);
+  }
   // The rest of its web, in the corner above.
   ctx.globalAlpha = 0.45;
   for (const side of [-1, 1]) {
@@ -971,7 +980,8 @@ const drawSpider: Artist = (ctx, g, { p, dark, plane, now }) => {
   for (const side of [-1, 1]) {
     for (let i = 0; i < 4; i++) {
       const wiggle = Math.sin(now * 7 + i * 1.3 + side) * 4;
-      const lift = -22 + i * 13;
+      // Legs in the air all the way down.
+      const lift = (falling ? -44 : -22) + i * 13;
       line(ctx, [[g.x + side * 12, y + i * 3 - 4], [g.x + side * 32, y + lift + wiggle], [g.x + side * 37, y + lift + 21 + wiggle]]);
     }
   }
@@ -981,7 +991,7 @@ const drawSpider: Artist = (ctx, g, { p, dark, plane, now }) => {
   ctx.fillStyle = p.accent;
   polygon(ctx, [[g.x, y + 13], [g.x - 12, y + 7], [g.x - 12, y + 19]]);
   polygon(ctx, [[g.x, y + 13], [g.x + 12, y + 7], [g.x + 12, y + 19]]);
-  eyes(ctx, g.x, y - 5, 8, 7.5, Math.atan2(plane.y - y, plane.x - g.x));
+  eyes(ctx, g.x, y - 5, falling ? 9 : 8, falling ? 9.5 : 7.5, Math.atan2(plane.y - y, plane.x - g.x));
 };
 
 const drawKnight: Artist = (ctx, g, { p, dark, plane, now }) => {

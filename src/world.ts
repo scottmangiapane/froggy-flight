@@ -1300,7 +1300,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
 
 /** These block the way over the top, so they can't be passed by staying high. */
 const LOW: ReadonlySet<string> = new Set([
-  'hanging', 'lamp', 'swing', 'bird', 'birds', 'tunnel', 'squeeze', 'pans', 'stove', 'chinups', 'bag', 'mobile', 'disco', 'beehive', 'spider',
+  'hanging', 'lamp', 'swing', 'bird', 'birds', 'tunnel', 'squeeze', 'pans', 'stove', 'chinups', 'bag', 'mobile', 'disco', 'beehive',
 ]);
 /** Nothing here moves by itself, or comes after you. */
 const GENTLE: ReadonlySet<string> = new Set([

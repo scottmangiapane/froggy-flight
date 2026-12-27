@@ -298,6 +298,11 @@ export const SOUNDS = recipe({
     v.noise(0.05, 0.55, { filter: ['bandpass', 1500, 0.8] });
     v.tone('triangle', [520, 160], 0.07, 0.42);
   },
+  /** A taut strand of silk giving way. */
+  snip: (v) => {
+    v.noise(0.03, 0.4, { filter: ['bandpass', 3800, 2] });
+    v.tone('triangle', [1400, 420], 0.16, 0.3, { at: 0.02, vibrato: [30, 60] });
+  },
   bubble: (v) => v.tone('sine', [620, 1500], 0.07, 0.34),
   musicBox: (v, step) => {
     const f = note(10 + [0, 2, 4, 3, 1, 3, 2, 5][step % 8]!);

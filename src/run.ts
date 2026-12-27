@@ -4,7 +4,7 @@ import { performerPose, BAG, BED_KINDS, bedTop, birdPose, DISH_RADIUS, dishPose,
 import { flameHeight, flipLights, FLOOR, personPose, PLATE_RADIUS, roomAt, TUCKED, toastPoses } from './world.ts';
 import { startle, stepWorld, swingPose, VACUUM_HEIGHT, VACUUM_WIDTH, vacuumX, windAt } from './world.ts';
 import { BOOK_RADIUS, CASE_WIDTH, catBookPose, CUCKOO_RADIUS, cuckooPose, type Domino, dominoPoses, dominoSway, flungBooks } from './world.ts';
-import { distanceTo, type Shape, toShape, isScary, POP_LIFT, POP_POINTS, pops } from './gadgets.ts';
+import { distanceTo, type Shape, toShape, isScary, POP_LIFT, POP_POINTS, pops, SPIDER_RADIUS, spiderY } from './gadgets.ts';
 import type { Performer, Bed, PullCord, World } from './world.ts';
 
 /** Height each flight starts from. */
@@ -146,6 +146,14 @@ export function stepRun(run: Run, hold: boolean, dt: number, padding = 0): void 
       run.bonus += POP_POINTS;
       run.pops++;
       run.lastScare = { x: g.x, y: g.y + 40, points: POP_POINTS, kind: null };
+    } else if (g.kind === 'spider' && g.poppedAt >= 0) {
+      continue;
+    } else if (g.kind === 'spider' && touchesCord(plane, { x: g.x, top: CEILING, bottom: spiderY(g, world.time) - SPIDER_RADIUS - 14 })) {
+      // Cuts the strand, and down it goes.
+      g.poppedAt = world.time;
+      g.startledAt = world.time;
+      run.bonus += NEAR_MISS_POINTS;
+      run.lastScare = { x: g.x, y: plane.y + 20, points: NEAR_MISS_POINTS, kind: null };
     } else if (isScary(g) && lastX < g.x && plane.x >= g.x && distanceTo(g, world.time, plane.x, plane.y - 10) < 78) {
       g.startledAt = world.time;
       run.bonus += NEAR_MISS_POINTS;
@@ -180,8 +188,8 @@ export function stepRun(run: Run, hold: boolean, dt: number, padding = 0): void 
   run.crashed = hits(run, HIT_RADIUS + padding);
 }
 
-/** Whether any part of the plane or the frog brushes a pull cord. */
-function touchesCord(plane: Plane, c: PullCord): boolean {
+/** Whether any part of the plane or the frog brushes a pull cord, or anything else that hangs. */
+function touchesCord(plane: Plane, c: Pick<PullCord, 'x' | 'top' | 'bottom'>): boolean {
   const cos = Math.cos(plane.angle);
   const sin = Math.sin(plane.angle);
   // Tail, middle, nose, then the frog up to its eyes.
