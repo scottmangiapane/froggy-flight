@@ -1240,7 +1240,7 @@ function addChunk(w: World): void {
       const x = vent() + 10;
       const px = x + 28 + TOSS;
       w.solids.push({ kind: 'bin', x, y: FLOOR - 74, w: 56, h: 74 });
-      w.solids.push({ kind: 'seat', x: px - 42, y: SEAT, w: 84, h: FLOOR - SEAT });
+      w.solids.push({ kind: 'seat', x: px - 42, y: SEAT, w: 84, h: FLOOR - SEAT, look: 1 });
       busy('tosser', px, 512, mix(2.5, 2, d));
       // Under the arc, for anyone brave enough.
       bug(x + 190, range(430, 500));
@@ -1417,7 +1417,7 @@ function addChunk(w: World): void {
       w.solids.push({ kind: 'monitor', x: x + 40, y: y - 112, w: 142, h: 112, look: Math.floor(rng() * 5) });
       if (worker) {
         const px = x + 262;
-        w.solids.push({ kind: 'seat', x: px - 42, y: SEAT, w: 84, h: FLOOR - SEAT });
+        w.solids.push({ kind: 'seat', x: px - 42, y: SEAT, w: 84, h: FLOOR - SEAT, look: 1 });
         addPerson(w, px, y, Math.floor(rng() * LOOKS), { standing: false, grabs: true, walk: 0 });
       }
       // An empty chair, pushed back from the desk.

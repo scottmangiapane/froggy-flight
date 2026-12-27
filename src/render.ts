@@ -125,6 +125,12 @@ export function render(display: Display, scene: Scene): void {
   for (const p of world.dishwashers) {
     if (visible(p.x - 200, p.x + 200)) drawDishwasherBody(ctx, p, darkAt(p.x), plane, world.time);
   }
+  // Table legs are background: only the top is solid.
+  for (const s of world.solids) {
+    if (s.kind !== 'table' || !visible(s.x, s.x + s.w)) continue;
+    ctx.fillStyle = paletteAt(s.x).decor;
+    for (const x of [s.x + 22, s.x + s.w - 36]) ctx.fillRect(x, s.y + 8, 14, FLOOR - s.y - 8);
+  }
   // Chairs go behind the people sitting on them.
   for (const s of world.solids) {
     if (s.kind === 'seat' && visible(s.x, s.x + s.w)) drawChair(ctx, s, paletteAt(s.x));
@@ -765,17 +771,34 @@ const features = (look: number) => ({
 
 const TROUSERS = ['#2f3e63', '#6b4a3a', '#4a5759', '#5b3a6b'];
 
-/** A dining chair seen from the front, with its back rising behind the sitter. */
+/** A chair seen from the front, wide enough to show around whoever is in it. Look 1 is an office chair. */
 function drawChair(ctx: Ctx, s: Solid, p: Palette): void {
-  const back = s.y - 128;
+  const middle = s.x + s.w / 2;
+  const office = s.look === 1;
+  ctx.strokeStyle = p.solid;
   ctx.fillStyle = p.solid;
-  for (const x of [s.x, s.x + s.w - 10]) {
-    box(ctx, x, back, 10, FLOOR - back, [5, 5, 0, 0]);
-    ctx.fill();
+  ctx.lineCap = 'round';
+  if (office) {
+    // The same star base and castors as the empty ones.
+    ctx.lineWidth = 11;
+    line(ctx, [[middle, s.y + 10], [middle, FLOOR - 22]]);
+    ctx.lineWidth = 9;
+    line(ctx, [[middle - 48, FLOOR - 13], [middle, FLOOR - 25], [middle + 48, FLOOR - 13]]);
+    for (const x of [-48, 48]) circle(ctx, middle + x, FLOOR - 7, 7);
+  } else {
+    ctx.lineWidth = 10;
+    for (const side of [-1, 1]) line(ctx, [[middle + side * 45, s.y + 8], [middle + side * 49, FLOOR - 5]]);
   }
-  box(ctx, s.x, back + 6, s.w, 22, 6);
+  // A padded back, then the seat.
+  const half = office ? 56 : 52;
+  const top = s.y - (office ? 136 : 122);
+  box(ctx, middle - half, top, half * 2, s.y + 6 - top, office ? [34, 34, 18, 18] : [20, 20, 6, 6]);
   ctx.fill();
-  box(ctx, s.x - 3, s.y, s.w + 6, 14, 6);
+  ctx.fillStyle = p.accent;
+  box(ctx, middle - half + 7, top + 7, half * 2 - 14, s.y - 8 - top, office ? [27, 27, 12, 12] : [13, 13, 3, 3]);
+  ctx.fill();
+  ctx.fillStyle = p.solid;
+  box(ctx, middle - half - 5, s.y - 8, half * 2 + 10, 26, office ? 13 : 7);
   ctx.fill();
 }
 
@@ -858,18 +881,28 @@ function drawPersonBody(ctx: Ctx, person: Person, dark: boolean, plane: Plane, w
   ctx.save();
   ctx.translate(person.x, walking ? -Math.abs(Math.cos(worldTime * cadence)) * 3 : 0);
   ctx.lineCap = 'round';
+  const trousers = shade(TROUSERS[person.look % 4]!);
+  // Sitting, the knees come forward and apart.
+  const apart = person.standing ? 13 : 19;
   for (const side of [-1, 1]) {
-    const footX = side * 13 + side * stride;
-    ctx.strokeStyle = shade(TROUSERS[person.look % 4]!);
+    const footX = side * apart + side * stride;
+    ctx.strokeStyle = trousers;
     ctx.lineWidth = 22;
-    line(ctx, [[side * 13, hip], [footX, foot - 10]]);
+    line(ctx, [[side * apart, hip], [footX, foot - 10]]);
     ctx.fillStyle = shade('#1f2233');
     box(ctx, footX - 19, foot - 6, 31, 13, [9, 6, 3, 3]);
     ctx.fill();
   }
-  ctx.fillStyle = shade(TROUSERS[person.look % 4]!);
-  box(ctx, -31, person.y + 30, 62, hip + 10 - (person.y + 30), [0, 0, 14, 14]);
-  ctx.fill();
+  ctx.fillStyle = trousers;
+  if (person.standing) {
+    box(ctx, -31, person.y + 30, 62, hip + 10 - (person.y + 30), [0, 0, 14, 14]);
+    ctx.fill();
+  } else {
+    box(ctx, -35, person.y + 44, 70, hip - person.y - 40, 16);
+    ctx.fill();
+    ctx.fillStyle = blend(trousers, '#ffffff', dark ? 0.03 : 0.07);
+    for (const side of [-1, 1]) circle(ctx, side * apart, hip - 2, 16);
+  }
   // Long hair falls behind the head.
   ctx.fillStyle = hair;
   if (look.style === 0) {
@@ -2182,10 +2215,6 @@ function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: boolean, 
   ctx.fillStyle = p.solid;
   switch (s.kind) {
     case 'table':
-      // The legs are background: only the top is solid.
-      ctx.fillStyle = p.decor;
-      ctx.fillRect(s.x + 22, s.y + 8, 14, FLOOR - s.y - 8);
-      ctx.fillRect(s.x + s.w - 36, s.y + 8, 14, FLOOR - s.y - 8);
       ctx.fillStyle = p.solid;
       box(ctx, s.x, s.y, s.w, s.h, 8);
       ctx.fill();
@@ -2668,6 +2697,8 @@ function drawTongue(ctx: Ctx, scene: Scene, p: Palette, dark: boolean): void {
 
 const FROG = '#58b368';
 const FROG_DARK = '#1f5c36';
+/** The leg on the far side. */
+const FROG_FAR = blend(FROG, FROG_DARK, 0.35);
 const FROG_BELLY = '#c5e8a0';
 
 interface FrogMood {
@@ -3051,8 +3082,8 @@ function drawShelf(ctx: Ctx, scene: Scene, p: Palette, wake: Wake): void {
     ctx.save();
     ctx.translate(frog.x, frog.y);
     ctx.scale(2 - frog.squash, frog.squash);
-    drawFrogLegs(ctx, 0);
     drawFrog(ctx, { ...EAGER, time: scene.time });
+    drawFrogHaunch(ctx);
     ctx.restore();
   }
 
@@ -3082,18 +3113,59 @@ function drawShelf(ctx: Ctx, scene: Scene, p: Palette, wake: Wake): void {
 /** What the frog looks like when it isn't flying. */
 const EAGER: FrogMood = { lean: 0.15, scared: false, blissful: false, full: 0, open: false, time: 0 };
 
-/** Back legs: folded at 0, stretched out behind at 1. They're hidden once it's in the plane. */
+/** Back legs in the air: tucked under at 0, stretched out behind at 1. They're hidden once it's in the plane. */
 function drawFrogLegs(ctx: Ctx, stretch: number): void {
+  const toward = (from: Point, to: Point): Point => [
+    from[0] + (to[0] - from[0]) * stretch,
+    from[1] + (to[1] - from[1]) * stretch,
+  ];
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  const knee: Point = [-20 + stretch * 1, -12 + stretch * 14];
-  const foot: Point = [-14 - stretch * 26, 3 + stretch * 10];
-  const toes: Point = [foot[0] + 13 - stretch * 24, foot[1] + stretch * 5];
-  for (const [color, width] of [[FROG_DARK, 12], [FROG, 7]] as const) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    line(ctx, [[-8, -7], knee, foot, toes]);
+  // The far leg trails a little higher than the near one.
+  for (const far of [true, false]) {
+    const hip: Point = [-9, far ? -9 : -4];
+    const knee = toward([0, -1], far ? [-24, -7] : [-20, 4]);
+    const heel = toward([-12, 2], far ? [-37, -3] : [-33, 11]);
+    const angle = (far ? 0.1 : 0.5) * stretch;
+    for (const outline of [true, false]) {
+      ctx.fillStyle = ctx.strokeStyle = outline ? FROG_DARK : far ? FROG_FAR : FROG;
+      ctx.lineWidth = outline ? 11.5 : 6.5;
+      line(ctx, [hip, knee, heel]);
+      // Webbed feet, with the toes pointing back.
+      ctx.save();
+      ctx.translate(heel[0], heel[1]);
+      ctx.rotate(-angle);
+      ctx.lineWidth = outline ? 7.5 : 2.5;
+      const reach = 6 + 7 * stretch;
+      polygon(ctx, [[0, -1.5], [-reach, -5], [-reach - 2, 0], [-reach, 5], [0, 1.5]]);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      for (const y of [-5, 0, 5]) {
+        ctx.moveTo(0, 0);
+        ctx.lineTo(-reach - (y === 0 ? 2 : 0), y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
   }
+}
+
+/** Sitting on the ground: a big thigh with the knee up, and a long foot flat beneath it. */
+function drawFrogHaunch(ctx: Ctx): void {
+  ctx.lineCap = 'round';
+  for (const outline of [true, false]) {
+    const grow = outline ? 2.5 : 0;
+    ctx.fillStyle = ctx.strokeStyle = outline ? FROG_DARK : FROG;
+    ctx.lineWidth = 4.5 + grow * 2;
+    line(ctx, [[-13, 2], [5, 2]]);
+    ctx.beginPath();
+    ctx.ellipse(-9, -5.5, 10.5 + grow, 7 + grow, -0.42, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Hides the outline between the thigh and the foot.
+  ctx.beginPath();
+  ctx.ellipse(-11, -1, 5, 3.5, 0, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 /** The plane on the shelf, and the frog on its way into it. */
