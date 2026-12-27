@@ -1299,8 +1299,9 @@ function addChunk(w: World): void {
       w.solids.push({ kind: 'table', x, y, w: width, h: 18 });
       const cat = w.seen.has('cat') && rng() < d;
       if (cat) w.cats.push({ x: x + width * 0.6, y, jump: range(70, 120), t: -1 });
-      // Under the table is tighter, so it's the rewarding way through.
-      if (cat || rng() < 0.4) bug(x + width / 2, (y + 18 + FLOOR) / 2);
+      // Under the table is tighter, so it's the rewarding way through. The bug's just
+      // past the far end, so it can also be reached by swooping down from above.
+      if (cat || rng() < 0.4) bug(x + width + 40, y + 60);
       else bug(x + width / 2, y - 110);
       finish(x + width);
       break;
@@ -1587,9 +1588,9 @@ function addChunk(w: World): void {
       const x = vent(undefined, true) + 300;
       const y = range(500, 530);
       gadget('train', x, y, 0, mix(4.2, 3.2, d));
-      // One over the tracks and one under the bridge.
+      // One over the tracks and one just past the bridge.
       bug(x - 40, y - range(140, 170));
-      if (rng() < 0.6) bug(x + 150, y + 88);
+      if (rng() < 0.6) bug(x + 340, y - 20);
       finish(x + 290, mix(260, 170, d));
       break;
     }
@@ -1662,7 +1663,8 @@ function addChunk(w: World): void {
     case 'trombone': {
       const x = vent() + 230;
       gadget('trombone', x, FLOOR - 167, 0, mix(2.8, 2, d));
-      if (rng() < 0.5) bug(x - 190, range(560, 590));
+      // Over the slide or just behind the player: there's no climbing out from under it.
+      if (rng() < 0.5) bug(x + 150, range(420, 460));
       else bug(x - 130, range(300, 340));
       finish(x + 50);
       break;
@@ -1827,7 +1829,7 @@ function addChunk(w: World): void {
     case 'knight': {
       const x = vent() + 190;
       gadget('knight', x, FLOOR, 0);
-      bug(x - 90, range(400, 470));
+      bug(x - 90, range(370, 430));
       finish(x + 50);
       break;
     }
