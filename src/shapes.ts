@@ -41,3 +41,16 @@ export function drawGlow(ctx: Ctx, x: number, y: number, r: number, color: strin
   for (const size of [1, 0.72, 0.45]) circle(ctx, x, y, r * size);
   ctx.restore();
 }
+
+export function oval(ctx: Ctx, x: number, y: number, rx: number, ry: number, angle = 0): void {
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+export function curve(ctx: Ctx, from: Point, control: Point, to: Point): void {
+  ctx.beginPath();
+  ctx.moveTo(...from);
+  ctx.quadraticCurveTo(...control, ...to);
+  ctx.stroke();
+}

@@ -1564,6 +1564,61 @@ function drawBed(ctx: Ctx, b: Bed, p: Palette, worldTime: number, dark: boolean,
     ctx.fill();
     return;
   }
+  if (b.kind === 'lilypad') {
+    // On a springy stalk, with a turned-up rim and a flower.
+    ctx.strokeStyle = p.solid;
+    ctx.lineWidth = 16;
+    ctx.lineCap = 'butt';
+    line(ctx, [[middle, y + 20], [middle, FLOOR]]);
+    ctx.fillStyle = p.solid;
+    box(ctx, b.x, y, b.w, 26, 13);
+    ctx.fill();
+    ctx.fillStyle = '#4cb963';
+    box(ctx, b.x + 5, y + 5, b.w - 10, 16, 8);
+    ctx.fill();
+    ctx.fillStyle = '#7ed67f';
+    box(ctx, b.x + 12, y + 5, b.w - 24, 6, 3);
+    ctx.fill();
+    for (const [dx, h] of [[-15, 15], [15, 15], [-8, 22], [8, 22], [0, 25]] as const) {
+      ctx.fillStyle = dx === 0 ? '#ffd6e6' : '#f783ac';
+      polygon(ctx, [[b.x + b.w - 34, y + 5], [b.x + b.w - 34 + dx - 6, y - h * 0.55], [b.x + b.w - 34 + dx, y - h], [b.x + b.w - 34 + dx + 6, y - h * 0.55]]);
+    }
+    return;
+  }
+  if (b.kind === 'trampoline') {
+    // A net skirt, padded rim, and a mat that dips. Rain has pooled on it.
+    ctx.fillStyle = p.solid;
+    for (const x of [b.x + 14, middle - 6, b.x + b.w - 26]) ctx.fillRect(x, b.y + 14, 12, FLOOR - b.y - 14);
+    ctx.fillStyle = blend(p.solid, p.decor2, 0.35);
+    ctx.fillRect(b.x + 26, b.y + 20, b.w - 52, FLOOR - b.y - 34);
+    ctx.strokeStyle = p.solid;
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'butt';
+    for (let x = b.x + 42; x < b.x + b.w - 30; x += 16) line(ctx, [[x, b.y + 20], [x, FLOOR - 14]]);
+    if (squash > 0) {
+      ctx.fillStyle = p.solid;
+      ctx.beginPath();
+      ctx.ellipse(middle, b.y + 16, b.w * 0.36, squash * 2, 0, 0, Math.PI);
+      ctx.fill();
+    }
+    ctx.fillStyle = p.solid;
+    box(ctx, b.x, b.y, b.w, 24, 9);
+    ctx.fill();
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = i % 2 ? '#ffb703' : '#2ec4b6';
+      ctx.fillRect(b.x + 6 + (i * (b.w - 12)) / 6, b.y + 6, (b.w - 12) / 6, 12);
+    }
+    ctx.fillStyle = '#8ec5ff';
+    if (since < 0.9) {
+      for (let i = 0; i < 12; i++) {
+        const side = (i - 5.5) / 5.5;
+        ctx.globalAlpha = 1 - since / 0.9;
+        circle(ctx, b.hitX + side * since * 230, b.y - (1 - Math.abs(side) * 0.5) * 420 * since + 620 * since * since, 5 + (i % 3) * 2);
+      }
+      ctx.globalAlpha = 1;
+    }
+    return;
+  }
   if (b.kind === 'drum') {
     // Shell, hoops and pegs, under a skin that dips where it was hit.
     ctx.fillStyle = p.solid;

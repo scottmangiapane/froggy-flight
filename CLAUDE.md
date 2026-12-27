@@ -41,6 +41,8 @@ as the plane can't climb out in time. Just past an obstacle works well.
 Every few rooms, `addOutside` in `src/world.ts` puts a garden between two front doors: a room with the theme 'outside'.
 It has no vents. An updraft across the whole garden every 4 seconds keeps the plane up instead.
 It must fade near the next house (`SHELTER`), or it throws planes at the wall above the door.
+What's out there is dealt from two shuffled decks, `garden.obstacles` and `garden.treats`, so everything comes up before anything repeats.
+Each garden has exactly one treat (something friendly to bounce on). It's drawn by `src/draw-garden.ts`.
 
 ## Randomness
 

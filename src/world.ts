@@ -46,7 +46,7 @@ export interface Fan {
   period: number;
 }
 
-export type BedKind = 'bed' | 'sofa' | 'armchair' | 'beanbag' | 'pouf' | 'ball' | 'tub' | 'chair' | 'drum' | 'toadstool';
+export type BedKind = 'bed' | 'sofa' | 'armchair' | 'beanbag' | 'pouf' | 'ball' | 'tub' | 'chair' | 'drum' | 'toadstool' | 'lilypad' | 'trampoline';
 
 interface BedShape {
   height: number;
@@ -68,6 +68,8 @@ export const BED_KINDS: Record<BedKind, BedShape> = {
   tub: { height: 104, power: 1.05, round: 26, depth: 34 },
   drum: { height: 96, power: 1.35, round: 8, depth: 34 },
   toadstool: { height: 118, power: 1.25, round: 'dome', depth: 44 },
+  lilypad: { height: 40, power: 1.3, round: 14, depth: 34 },
+  trampoline: { height: 88, power: 1.45, round: 8, depth: 36 },
   ball: { height: 150, power: 1.2, round: 'ball', depth: 62 },
 };
 
@@ -326,6 +328,8 @@ export interface World {
   seen: Set<string>;
   /** Themes still to come, in a random order. */
   upcoming: Theme[];
+  /** What's still to come outside, in a random order, before anything comes round again. */
+  garden: { obstacles: GadgetKind[]; treats: Treat[] };
   /** Rooms still to come before going outside. */
   roomsLeft: number;
   /** Whether each of the next few rooms is dark: one in every three is. */
@@ -417,6 +421,7 @@ export function createWorld(seed: number): World {
     chunksLeft: 2 + Math.floor(rng() * 3),
     // The first house is a small one, so it isn't long before the first trip outside.
     roomsLeft: 1 + Math.floor(rng() * 2),
+    garden: { obstacles: [], treats: [] },
     lastPattern: '',
     hadVent: false,
     seen: new Set(),
@@ -503,6 +508,8 @@ export interface Wind {
   push: number;
   /** 0 to 1, or less than 0 for hot air that dries the paper. */
   rain: number;
+  /** Rattles the plane, tipping its nose up (above 0) or down. */
+  shake: number;
 }
 
 /**
@@ -534,6 +541,13 @@ export function updraftWarning(time: number): number {
   return t < UPDRAFT_WARNING ? t / UPDRAFT_WARNING : 0;
 }
 
+/** How far windmills outside have turned. They race as an updraft gathers. */
+export function updraftSpin(time: number): number {
+  const early = time + 0.5;
+  const u = clamp01((early % UPDRAFT_PERIOD) / (UPDRAFT_WARNING + UPDRAFT_SECONDS));
+  return time * 1.6 + (Math.floor(early / UPDRAFT_PERIOD) + 1 - (1 - u) ** 2) * Math.PI * 12;
+}
+
 /** From 0 as an updraft starts to 1 as the next is about to be. */
 export const updraftAge = (time: number): number =>
   Math.max(0, (updraftCycle(time) - UPDRAFT_WARNING) / (UPDRAFT_PERIOD - UPDRAFT_WARNING));
@@ -542,7 +556,7 @@ export const updraftAge = (time: number): number =>
 export const skyFlash = (time: number): number => Math.max(0, 1 - (time % 7.3) / 0.35);
 
 export function windAt(w: World, x: number, y: number): Wind {
-  const wind = { up: 0, push: 0, rain: 0 };
+  const wind = { up: 0, push: 0, rain: 0, shake: 0 };
   const garden = roomAt(w, x);
   if (garden.theme === 'outside') {
     // The next house shelters its door, so nobody's thrown at the wall above it.
@@ -688,7 +702,7 @@ export function toastPoses(t: Toaster, time: number): { x: number; y: number; an
 
 const PERSON_NOTICE = 340;
 export const WALK_RATE = 1.1;
-const PERSON_REACH = 210;
+const PERSON_REACH = 160;
 const PERSON_WINDUP = 0.5;
 const PERSON_LUNGE = 0.22;
 const PERSON_HOLD = 0.14;
@@ -2358,6 +2372,12 @@ function addDoor(w: World, out: Door['out']): number {
   return x + WALL_WIDTH;
 }
 
+const OBSTACLES_OUTSIDE: readonly GadgetKind[] = ['dog', 'umbrella', 'mower', 'line', 'bin', 'owl', 'hose', 'tubeman'];
+/** Something friendly, for a change. */
+type Treat = 'pond' | 'trampoline';
+const TREATS: readonly Treat[] = ['pond', 'trampoline'];
+const OUTSIDE_SPACING = 960;
+
 /** Out of the front door, through the rain, and in at another. */
 function addOutside(w: World): void {
   const d = difficulty(w.cursor);
@@ -2368,20 +2388,53 @@ function addOutside(w: World): void {
   w.cursor += mix(430, 370, d);
   const start = addDoor(w, 1);
   w.rooms.push({ x0: house.x1, x1: Infinity, index: house.index + 1, palette: OUTSIDE_PALETTE, theme: 'outside', dark: false });
-  const count = 6 + Math.floor(rng() * 2);
+  const bug = (x: number, y: number) =>
+    w.bugs.push({ kind: rng() < 0.3 ? 'moth' : 'fly', x, y, phase: rng() * 7, reach: mix(100, 80, d), state: 'free' });
+  bug(start + 420, mix(300, 460, rng()));
+  const gadget = (kind: GadgetKind, x: number, y: number, size: number, period = 1) =>
+    w.gadgets.push({ kind, x, y, size, period, phase: rng(), look: Math.floor(rng() * LOOKS), t: -1, startledAt: -9, poppedAt: -9 });
+  /** Sizes, and where a bug can be caught beside or above it. */
+  const obstacle = (kind: GadgetKind, x: number): void => {
+    let y = FLOOR;
+    let size = 0;
+    let period = 1;
+    let [ahead, top] = [220, 380];
+    if (kind === 'dog') size = mix(84, 108, d);
+    else if (kind === 'umbrella') [y, ahead] = [FLOOR - 167, 170];
+    else if (kind === 'mower') [size, period, ahead] = [150, mix(5.5, 4.4, d), 330];
+    else if (kind === 'line') [y, size, period, ahead] = [FLOOR - mix(272, 300, d), mix(120, 145, d), mix(3.4, 2.7, d), 330];
+    else if (kind === 'bin') [ahead, top] = [330, 340];
+    else if (kind === 'owl') [y, size] = [mix(262, 280, rng()), mix(130, 215, rng())];
+    else if (kind === 'hose') [size, ahead] = [mix(165, 215, d), 300];
+    else if (kind === 'tubeman') [size, ahead] = [mix(205, 245, d), 240];
+    gadget(kind, x, y, size, period);
+    if (rng() < 0.4 && kind !== 'owl') bug(x + 30, mix(200, 240, rng()));
+    else bug(x + ahead, mix(top, top + 65, rng()));
+  };
+  const count = 3 + Math.floor(rng() * 2);
+  const treatAt = Math.floor(rng() * count);
   for (let i = 0; i < count; i++) {
-    w.bugs.push({
-      kind: rng() < 0.3 ? 'moth' : 'fly',
-      x: start + 480 + i * 520 + mix(-60, 60, rng()),
-      y: mix(270, 480, rng()),
-      phase: rng() * 7,
-      reach: mix(100, 80, d),
-      state: 'free',
-    });
+    const x = start + 960 + i * OUTSIDE_SPACING;
+    if (i === treatAt) {
+      if (w.garden.treats.length === 0) w.garden.treats = shuffle(TREATS, rng);
+      if (w.garden.treats.pop() === 'pond') {
+        gadget('pond', x, FLOOR, 0);
+        addBed(w, 'lilypad', x - 105, 210);
+      } else addBed(w, 'trampoline', x - 120, 240);
+      bug(x + 190, mix(250, 330, rng()));
+    } else {
+      if (w.garden.obstacles.length === 0) w.garden.obstacles = shuffle(OBSTACLES_OUTSIDE, rng);
+      obstacle(w.garden.obstacles.pop()!, x);
+    }
+    // Halfway to the next, windmills in the grass.
+    const gap = x + OUTSIDE_SPACING * 0.54;
+    if (rng() < 0.6) for (const k of [0, 1, 2]) gadget('pinwheel', gap + k * 62, FLOOR, mix(48, 82, rng()));
+    if (rng() < 0.7) bug(gap + 40, mix(290, 440, rng()));
   }
-  w.cursor = start + 480 + count * 520;
+  w.cursor = start + 960 + count * OUTSIDE_SPACING;
   const end = addDoor(w, -1);
-  w.roomsLeft = 3 + Math.floor(rng() * 3);
+  // Including the one behind this door, three to five rooms before the next garden.
+  w.roomsLeft = 2 + Math.floor(rng() * 3);
   w.hadVent = false;
   addRoom(w, end, house);
 }

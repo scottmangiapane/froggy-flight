@@ -1,12 +1,13 @@
+import { drawOwlTree, drawPond, GARDEN } from './draw-garden.ts';
 import { drawArm, drawHead, drawPersonBody, features, figure, GASP_SECONDS } from './draw-people.ts';
 import {
-  AXE, axeAngle, axeGrip, balloonPose, batPose, beePoses, BOWL, dronePose, fishPose, type Gadget, ghostPose, jackPose,
+  AXE, axeAngle, axeGrip, balloonPose, BARK_REACH, barkFrom, barkPower, batPose, beePoses, BOWL, dronePose, fishPose, type Gadget, ghostPose, jackPose,
   metronomeAngle, mobilePoses, pancakePose, sheepPoses, skipPose, skipRope, slideEnd, spiderY, SPRAY, sprinklerAim, trapPose, trapStem, TRAIN,
-  trainX, tubaBell, tubaPower,
+  trainX, tubaBell, tubaPower, umbrellaPose,
 } from './gadgets.ts';
 import { blend, type Palette } from './palettes.ts';
 import type { Plane } from './plane.ts';
-import { box, circle, type Ctx, drawGlow, line, outline, type Point, polygon } from './shapes.ts';
+import { box, circle, type Ctx, curve, drawGlow, line, outline, oval, type Point, polygon } from './shapes.ts';
 import { softSpray } from './soft.ts';
 import { CEILING, FLOOR } from './world.ts';
 
@@ -20,24 +21,12 @@ export interface Light {
 }
 
 const INK = '#1b1b2f';
+const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 const FONT = 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
 
 const night = (color: string, dark: boolean) => (dark ? blend(color, '#0a0d22', 0.8) : color);
 const whiteIn = (dark: boolean) => (dark ? '#aab4dd' : '#ffffff');
 const frightened = (g: Gadget, now: number) => now - g.startledAt < GASP_SECONDS;
-
-function oval(ctx: Ctx, x: number, y: number, rx: number, ry: number, angle = 0): void {
-  ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2);
-  ctx.fill();
-}
-
-function curve(ctx: Ctx, from: Point, control: Point, to: Point): void {
-  ctx.beginPath();
-  ctx.moveTo(...from);
-  ctx.quadraticCurveTo(...control, ...to);
-  ctx.stroke();
-}
 
 /** A pair of eyes looking along an angle. */
 function eyes(ctx: Ctx, x: number, y: number, apart: number, r: number, gaze: number): void {
@@ -94,7 +83,9 @@ export function drawGadgetBehind(ctx: Ctx, g: Gadget, light: Light): void {
     for (const [dx, r] of [[-19, 17], [0, 21], [19, 17]] as const) circle(ctx, g.x + dx, g.y - 153, r);
     ctx.fillStyle = blend(whiteIn(dark), p.decor, 0.5);
     ctx.fillRect(g.x - 25, g.y - 126, 50, 5);
-  } else if (g.kind === 'disco' && !dark) {
+  } else if (g.kind === 'pond') drawPond(ctx, g, light);
+  else if (g.kind === 'owl') drawOwlTree(ctx, g, light);
+  else if (g.kind === 'disco' && !dark) {
     // Spots of light wander over the wall.
     ctx.fillStyle = p.decor2;
     for (let i = 0; i < 16; i++) {
@@ -1320,7 +1311,178 @@ const drawSheep: Artist = (ctx, g, { p, dark, now }) => {
   }
 };
 
+const drawDog: Artist = (ctx, g, { p, plane, now }) => {
+  const top = FLOOR - g.size;
+  const power = barkPower(g);
+  // Its kennel.
+  ctx.fillStyle = p.solid;
+  box(ctx, g.x - 66, top + 8, 132, g.size - 8, 4);
+  ctx.fill();
+  ctx.fillStyle = '#c4573f';
+  box(ctx, g.x - 59, top + 14, 118, g.size - 14, 2);
+  ctx.fill();
+  ctx.fillStyle = '#a84632';
+  for (let y = top + 34; y < FLOOR - 8; y += 20) ctx.fillRect(g.x - 59, y, 118, 3);
+  ctx.fillStyle = p.solid;
+  box(ctx, g.x - 28, FLOOR - 72, 56, 72, [28, 28, 0, 0]);
+  ctx.fill();
+  box(ctx, g.x - 80, top, 160, 16, 6);
+  ctx.fill();
+
+  ctx.save();
+  ctx.translate(g.x, top - power * 7);
+  // It turns round to watch you go.
+  if (plane.x > g.x + 20) ctx.scale(-1, 1);
+  const fur = '#e8b06a';
+  const wag = Math.sin(now * 15) * 0.35;
+  ctx.lineCap = 'round';
+  const limbs = () => {
+    for (const x of [-22, -10, 26, 38]) line(ctx, [[x, -28], [x - 1, -5 + power * 7]]);
+    line(ctx, [[40, -44], [58 + wag * 6, -66 + wag * 14]]);
+  };
+  ctx.strokeStyle = p.solid;
+  ctx.lineWidth = 18;
+  limbs();
+  ctx.fillStyle = p.solid;
+  box(ctx, -38, -62, 84, 46, 23);
+  ctx.fill();
+  ctx.strokeStyle = fur;
+  ctx.lineWidth = 10;
+  limbs();
+  ctx.fillStyle = fur;
+  box(ctx, -34, -58, 76, 38, 19);
+  ctx.fill();
+  ctx.fillStyle = '#fbe9cf';
+  circle(ctx, 14, -44, 11);
+  // Its head tips back to bark.
+  ctx.translate(-34, -66);
+  ctx.rotate(power * 0.3);
+  ctx.fillStyle = p.solid;
+  circle(ctx, 0, 0, 27);
+  box(ctx, -44, -7, 40, 24 + power * 13, 10);
+  ctx.fill();
+  if (power > 0) {
+    ctx.fillStyle = '#e4577a';
+    box(ctx, -36, 6, 30, 7 + power * 9, 4);
+    ctx.fill();
+  }
+  ctx.fillStyle = fur;
+  circle(ctx, 0, 0, 23);
+  ctx.fillStyle = '#fbe9cf';
+  box(ctx, -40, -3, 34, 13, 6);
+  ctx.fill();
+  box(ctx, -32, 10 + power * 11, 26, 6, 3);
+  ctx.fill();
+  ctx.fillStyle = INK;
+  circle(ctx, -39, -2, 5.5);
+  ctx.fillStyle = '#ffffff';
+  circle(ctx, -8, -8, 7);
+  ctx.fillStyle = INK;
+  circle(ctx, -10, -8, 3.8);
+  // A floppy ear, and a collar.
+  ctx.fillStyle = '#8a4b2a';
+  oval(ctx, 14, -2 - power * 4, 9, 19, -0.25 - power * 0.5);
+  ctx.strokeStyle = '#e63946';
+  ctx.lineWidth = 7;
+  line(ctx, [[-10, 25], [13, 21]]);
+  ctx.restore();
+
+  if (power > 0) {
+    // As far as it can be felt.
+    const from = barkFrom(g);
+    const side = plane.x > g.x + 20 ? -1 : 1;
+    const x = side > 0 ? from.x : g.x * 2 - from.x;
+    const aim = Math.atan2(plane.y - from.y, plane.x - x);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      const u = ((now * 2.6 + i / 4) % 1);
+      ctx.globalAlpha = 0.85 * power * Math.sin(u * Math.PI);
+      ctx.beginPath();
+      ctx.arc(x, from.y, 26 + u * BARK_REACH * 0.7, aim - 0.42, aim + 0.42);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+};
+
+const drawUmbrella: Artist = (ctx, g, light) => {
+  const { p, plane, now } = light;
+  const { x, y, angle, held } = umbrellaPose(g, now);
+  const color = ['#e63946', '#ffb703', '#2ec4b6', '#f783ac'][g.look % 4]!;
+  const soaked = clamp01((g.t - 0.5) / 1.6);
+  const hand: Point = held ? [g.x + 42, g.y - 52] : [g.x + 58, g.y - 92 + soaked * 78];
+  drawPersonBody(ctx, figure({ x: g.x, y: g.y, look: g.look, startledAt: g.t >= 0 ? now - g.t : -1 }), false, plane, now);
+  limb(ctx, g, light, [g.x - 27, g.y - 47], held ? [g.x - 34, g.y + 22] : [g.x - 58, g.y - 92 + soaked * 78], held ? -5 : -14);
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.lineCap = 'round';
+  // Handle, with a hook at the end.
+  for (const [ink, w] of [[p.solid, 10], ['#c9d2e8', 4]] as const) {
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(0, -34);
+    ctx.lineTo(0, 118);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = p.solid;
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.arc(-9, 118, 9, 0, Math.PI);
+  ctx.stroke();
+  // Canopy, in panels with a scalloped hem.
+  const canopy = (grow: number) => {
+    ctx.beginPath();
+    ctx.moveTo(-74 - grow, 8 + grow);
+    ctx.bezierCurveTo(-62 - grow, -56 - grow, 62 + grow, -56 - grow, 74 + grow, 8 + grow);
+    for (const cx of [37, 0, -37]) ctx.quadraticCurveTo(cx + 6, -8 + grow, cx - 37 + (cx === -37 ? -grow : 0), 8 + grow);
+    ctx.fill();
+  };
+  ctx.fillStyle = p.solid;
+  canopy(5);
+  ctx.fillStyle = color;
+  canopy(0);
+  ctx.fillStyle = blend(color, '#ffffff', 0.45);
+  ctx.beginPath();
+  ctx.moveTo(0, -40);
+  ctx.quadraticCurveTo(-32, -28, -37, 7);
+  ctx.quadraticCurveTo(-18, -7, 0, 7);
+  ctx.quadraticCurveTo(18, -7, 37, 7);
+  ctx.quadraticCurveTo(32, -28, 0, -40);
+  ctx.fill();
+  ctx.restore();
+  limb(ctx, g, light, [g.x + 27, g.y - 47], hand, held ? 16 : 14);
+
+  if (soaked > 0) {
+    // Dripping wet, with a puddle to show for it.
+    ctx.fillStyle = '#8ec5ff';
+    ctx.globalAlpha = 0.85;
+    oval(ctx, g.x, FLOOR - 1, 62 * soaked, 6);
+    for (let i = 0; i < 7; i++) {
+      const u = (now * 1.15 + i * 0.381) % 1;
+      ctx.globalAlpha = soaked * Math.sin(u * Math.PI);
+      const dx = [-34, 36, -20, 24, -46, 48, 2][i]!;
+      oval(ctx, g.x + dx, g.y - 88 + u * 130, 4, 7);
+    }
+    // Hair plastered down.
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = features(g.look).hair;
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    for (const [dx, long] of [[-24, 20], [-11, 13], [3, 16], [17, 12]] as const) {
+      line(ctx, [[g.x + dx, g.y - 116], [g.x + dx - 2, g.y - 116 + long * soaked]]);
+    }
+  }
+};
+
 const ARTISTS: Record<Gadget['kind'], Artist> = {
+  ...GARDEN,
+  dog: drawDog,
+  umbrella: drawUmbrella,
   train: drawTrain,
   jackbox: drawJackbox,
   balloon: drawBalloon,

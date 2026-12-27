@@ -39,6 +39,8 @@ const DRY_RATE = 0.3;
 /** Rising air dries the paper faster. */
 const DRAFT_DRY_RATE = 1.2;
 const SPRING_FADE = 2.5;
+/** How fast a loud noise can turn the nose. */
+const SHAKE = 7;
 /** Share of a sideways wind that also changes the plane's own speed. */
 const WIND_GRIP = 0.6;
 /** However strong the headwind, the plane keeps creeping forward. */
@@ -56,6 +58,8 @@ export function stepPlane(p: Plane, hold: boolean, wind: Wind, dt: number): void
   const target = climbing ? CLIMB_ANGLE : DIVE_ANGLE;
   const rate = climbing ? PULL_UP_RATE : NOSE_DROP_RATE;
   p.angle += (target - p.angle) * (1 - Math.exp(-rate * dt));
+
+  p.angle += wind.shake * SHAKE * dt;
 
   p.speed += (-GRAVITY * Math.sin(p.angle) - DRAG * p.speed * p.speed) * dt;
   p.speed += p.push * WIND_GRIP * dt;

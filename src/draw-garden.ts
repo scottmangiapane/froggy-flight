@@ -1,0 +1,435 @@
+import {
+  billow, binPose, type Gadget, hoseCurve, LINE, mowerPose, owlPose, SHEET, SPRAY, TUBE_WAIST, tubeMan, waving,
+} from './gadgets.ts';
+import type { Light } from './draw-gadgets.ts';
+import { blend } from './palettes.ts';
+import { box, circle, type Ctx, curve, line, oval, type Point, polygon } from './shapes.ts';
+import { softAir, softSpray } from './soft.ts';
+import { FLOOR, updraftSpin } from './world.ts';
+
+/** The things that live in the garden. It's never dark out there, just stormy. */
+type Artist = (ctx: Ctx, g: Gadget, light: Light) => void;
+
+const INK = '#1b1b2f';
+const BRIGHTS = ['#e63946', '#ffb703', '#2ec4b6', '#f783ac'];
+const bright = (i: number) => BRIGHTS[i % BRIGHTS.length]!;
+
+const drawMower: Artist = (ctx, g, { p, now }) => {
+  const { x, lean } = mowerPose(g, now);
+  const y = FLOOR - 26 + Math.sin(now * 43) * 1.2;
+  softAir(ctx, [x - 62, FLOOR - 330, 124, 300], 0.26, { left: 0.4, right: 0.4, top: 0.7, bottom: 0.05 });
+  // Clippings fly up, then flutter.
+  for (let i = 0; i < 14; i++) {
+    const u = (now * 1.25 + i * 0.381) % 1;
+    ctx.globalAlpha = Math.min(1, 2.5 * (1 - u));
+    ctx.fillStyle = i % 2 ? '#6fcf6a' : '#3f9b57';
+    ctx.save();
+    ctx.translate(x + Math.sin(i * 7.3 + u * 4) * (14 + u * 46), FLOOR - 40 - u * 210);
+    ctx.rotate(now * 6 + i);
+    ctx.fillRect(-7, -2, 14, 4);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+  ctx.lineCap = 'round';
+  for (const [color, w] of [[p.solid, 14], ['#c9d2e8', 6]] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = w;
+    line(ctx, [[x - lean * 20, y - 6], [x - lean * 78, FLOOR - 104]]);
+  }
+  ctx.strokeStyle = p.solid;
+  ctx.lineWidth = 13;
+  line(ctx, [[x - lean * 72, FLOOR - 98], [x - lean * 92, FLOOR - 106]]);
+  ctx.fillStyle = p.solid;
+  box(ctx, x - 52, y - 20, 104, 32, 14);
+  ctx.fill();
+  box(ctx, x - 27, y - 42, 54, 32, 9);
+  ctx.fill();
+  ctx.fillStyle = '#e63946';
+  box(ctx, x - 47, y - 15, 94, 22, 10);
+  ctx.fill();
+  ctx.fillStyle = '#ffb703';
+  box(ctx, x - 22, y - 37, 44, 22, 6);
+  ctx.fill();
+  // Nobody's pushing it. It seems happy enough.
+  for (const side of [-1, 1]) {
+    ctx.fillStyle = '#ffffff';
+    circle(ctx, x + lean * 22 + side * 9, y - 5, 7);
+    ctx.fillStyle = INK;
+    circle(ctx, x + lean * 25 + side * 9, y - 5, 3.6);
+  }
+  for (const wx of [-34, 34]) {
+    ctx.fillStyle = p.solid;
+    circle(ctx, x + wx, FLOOR - 13, 13);
+    ctx.fillStyle = '#c9d2e8';
+    circle(ctx, x + wx, FLOOR - 13, 5);
+  }
+};
+
+const POND = { left: -215, right: 215 };
+
+/** Behind the big lily pad: water, reeds, and the locals. */
+export function drawPond(ctx: Ctx, g: Gadget, { p, now, plane }: Light): void {
+  const middle = (POND.left + POND.right) / 2 + g.x;
+  const half = (POND.right - POND.left) / 2;
+  // Bulrushes.
+  ctx.lineCap = 'round';
+  for (const [dx, h, bend] of [[-196, 128, -8], [-178, 96, 5], [186, 112, 9], [204, 80, 14]] as const) {
+    const sway = Math.sin(now * 2 + dx) * 5 + bend;
+    ctx.strokeStyle = p.floor;
+    ctx.lineWidth = 6;
+    line(ctx, [[g.x + dx, FLOOR], [g.x + dx + sway, FLOOR - h]]);
+    ctx.strokeStyle = '#8a5535';
+    ctx.lineWidth = 13;
+    line(ctx, [[g.x + dx + sway * 0.75, FLOOR - h * 0.75], [g.x + dx + sway, FLOOR - h]]);
+  }
+  ctx.fillStyle = p.solid;
+  oval(ctx, middle, FLOOR + 2, half + 6, 17);
+  ctx.fillStyle = '#3f8fd0';
+  oval(ctx, middle, FLOOR + 2, half, 12);
+  // Rings where the rain lands.
+  ctx.strokeStyle = '#bfe3ff';
+  ctx.lineWidth = 2.5;
+  for (let i = 0; i < 6; i++) {
+    const u = (now * 0.9 + i * 0.37) % 1;
+    ctx.globalAlpha = 1 - u;
+    ctx.beginPath();
+    ctx.ellipse(middle + Math.sin(i * 5.1) * half * 0.8, FLOOR + 3, 4 + u * 20, 1 + u * 5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  for (const side of [-1, 1]) {
+    const x = g.x + side * 158;
+    const bob = Math.sin(now * 1.8 + side) * 2;
+    ctx.fillStyle = p.solid;
+    oval(ctx, x, FLOOR - 4 + bob, 37, 9);
+    ctx.fillStyle = '#4cb963';
+    oval(ctx, x, FLOOR - 5 + bob, 33, 5.5);
+    drawLocal(ctx, x, FLOOR - 8 + bob, now + side * 0.4, waving(g), plane.x > x ? 1 : -1, side < 0 ? '#57b368' : '#8cc152');
+  }
+}
+
+/** A frog on its lily pad, puffing out its throat. It waves to a fellow frog. */
+function drawLocal(ctx: Ctx, x: number, y: number, now: number, wave: boolean, facing: number, color: string): void {
+  const croak = Math.max(0, Math.sin(now * 5)) * (wave ? 1 : 0.35);
+  const dark = '#1f5a3a';
+  ctx.save();
+  ctx.translate(x, y - (wave ? Math.abs(Math.sin(now * 9)) * 7 : 0));
+  ctx.scale(facing, 1);
+  ctx.lineCap = 'round';
+  const hand: Point = wave ? [27 + Math.sin(now * 16) * 8, -52] : [16, -2];
+  for (const [ink, grow, w] of [[dark, 3, 12], [color, 0, 6]] as const) {
+    ctx.strokeStyle = ctx.fillStyle = ink;
+    ctx.lineWidth = w;
+    line(ctx, [[10, -18], hand]);
+    oval(ctx, 0, -14, 20 + grow, 14 + grow);
+    oval(ctx, 2, -31, 18 + grow, 12 + grow);
+    for (const ex of [-6, 10]) circle(ctx, ex, -42, 7.5 + grow);
+  }
+  ctx.fillStyle = '#e4f5c8';
+  oval(ctx, 6, -18, 9 + croak * 5, 7 + croak * 5);
+  for (const ex of [-6, 10]) {
+    ctx.fillStyle = '#ffffff';
+    circle(ctx, ex, -42, 6);
+    ctx.fillStyle = INK;
+    circle(ctx, ex + 1.5, -43, 3.2);
+  }
+  ctx.strokeStyle = dark;
+  ctx.lineWidth = 2.5;
+  curve(ctx, [-5, -29], [4, -23], [13, -30]);
+  ctx.restore();
+}
+
+const drawPinwheel: Artist = (ctx, g, { p, now }) => {
+  const y = FLOOR - g.size;
+  ctx.strokeStyle = p.solid;
+  ctx.lineWidth = 9;
+  ctx.lineCap = 'butt';
+  line(ctx, [[g.x, FLOOR], [g.x, y]]);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 4;
+  line(ctx, [[g.x, FLOOR], [g.x, y]]);
+  ctx.save();
+  ctx.translate(g.x, y);
+  ctx.rotate(updraftSpin(now) + g.phase * 6);
+  for (let i = 0; i < 4; i++) {
+    ctx.fillStyle = p.solid;
+    polygon(ctx, [[-4, 4], [-4, -35], [31, -31]]);
+    ctx.fillStyle = bright(g.look + i);
+    polygon(ctx, [[0, 0], [0, -30], [24, -27]]);
+    ctx.fillStyle = blend(bright(g.look + i), '#ffffff', 0.45);
+    polygon(ctx, [[0, 0], [0, -30], [10, -15]]);
+    ctx.rotate(Math.PI / 2);
+  }
+  ctx.fillStyle = p.solid;
+  circle(ctx, 0, 0, 6);
+  ctx.restore();
+};
+
+const drawLine: Artist = (ctx, g, { p, now }) => {
+  ctx.fillStyle = p.decor;
+  for (const side of [-1, 1]) {
+    ctx.fillRect(g.x + side * LINE - 6, g.y - 14, 12, FLOOR - g.y + 14);
+    ctx.fillRect(g.x + side * LINE - 26, g.y - 6, 52, 9);
+  }
+  ctx.strokeStyle = p.solid;
+  ctx.lineWidth = 6;
+  ctx.lineCap = 'butt';
+  line(ctx, [[g.x - LINE, g.y], [g.x + LINE, g.y]]);
+  for (const i of [0, 1]) {
+    const { x, shift, drop } = billow(g, now, i);
+    const bottom = g.y + drop;
+    const ripple = Math.sin(now * 9 + i * 2) * 6;
+    const sheet = (grow: number) => {
+      const [l, r] = [x - SHEET - grow, x + SHEET + grow];
+      ctx.beginPath();
+      ctx.moveTo(l, g.y - grow);
+      ctx.lineTo(r, g.y - grow);
+      ctx.quadraticCurveTo(r + shift * 0.2, g.y + drop * 0.6, r + shift, bottom + grow);
+      ctx.quadraticCurveTo(x + shift, bottom + ripple + grow, l + shift, bottom + grow);
+      ctx.quadraticCurveTo(l + shift * 0.2, g.y + drop * 0.6, l, g.y - grow);
+      ctx.fill();
+    };
+    ctx.fillStyle = p.solid;
+    sheet(5);
+    const color = bright(g.look + i * 2);
+    ctx.fillStyle = blend(color, '#ffffff', 0.78);
+    sheet(0);
+    // Two broad stripes, which lean with it.
+    ctx.fillStyle = color;
+    for (const v of [0.35, 0.68]) {
+      const at = (u: number): Point => [x + shift * u * u, g.y + drop * u];
+      const [a, b] = [at(v), at(v + 0.13)];
+      polygon(ctx, [[a[0] - SHEET, a[1]], [a[0] + SHEET, a[1]], [b[0] + SHEET, b[1]], [b[0] - SHEET, b[1]]]);
+    }
+    ctx.fillStyle = '#ffb703';
+    for (const px of [-SHEET + 14, SHEET - 14]) {
+      box(ctx, x + px - 4, g.y - 12, 8, 22, 3);
+      ctx.fill();
+    }
+  }
+};
+
+const drawBin: Artist = (ctx, g, { p, now }) => {
+  const { x, lid, lean } = binPose(g, now);
+  const color = ['#3f9b57', '#3a78c2', '#7b4fa3'][g.look % 3]!;
+  ctx.save();
+  ctx.translate(x, FLOOR - 12);
+  ctx.rotate(lean);
+  // Something's still in there.
+  if (lid > 0.5) {
+    ctx.fillStyle = '#f4f1e8';
+    polygon(ctx, [[-22, -100], [-14, -122], [0, -112], [8, -126], [20, -100]]);
+  }
+  ctx.fillStyle = p.solid;
+  polygon(ctx, [[-39, -108], [39, -108], [31, 7], [-29, 7]]);
+  ctx.fillStyle = color;
+  polygon(ctx, [[-33, -102], [33, -102], [26, 1], [-24, 1]]);
+  ctx.fillStyle = blend(color, '#ffffff', 0.25);
+  for (const rib of [-14, 2, 18]) ctx.fillRect(rib - 3, -84, 6, 68);
+  // The lid flaps on its hinge.
+  ctx.save();
+  ctx.translate(36, -106);
+  ctx.rotate(lid);
+  ctx.fillStyle = p.solid;
+  box(ctx, -82, -9, 88, 17, 7);
+  ctx.fill();
+  ctx.fillStyle = blend(color, '#ffffff', 0.18);
+  box(ctx, -77, -5, 78, 8, 4);
+  ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = p.solid;
+  circle(ctx, 20, 0, 14);
+  ctx.translate(20, 0);
+  ctx.rotate((x - g.x) / 14);
+  ctx.fillStyle = '#c9d2e8';
+  ctx.fillRect(-8, -2, 16, 4);
+  ctx.fillRect(-2, -8, 4, 16);
+  ctx.restore();
+};
+
+/** The tree it sits in. */
+export function drawOwlTree(ctx: Ctx, g: Gadget, { p }: Light): void {
+  const x = g.x + 104;
+  ctx.fillStyle = p.decor;
+  polygon(ctx, [[x - 22, g.y - 60], [x + 24, g.y - 60], [x + 36, FLOOR], [x - 34, FLOOR]]);
+  for (const [dx, dy, r] of [[-62, -58, 56], [10, -92, 66], [78, -50, 58], [30, -28, 52]] as const) circle(ctx, x + dx, g.y + dy - 24, r);
+  ctx.fillStyle = p.decor;
+  box(ctx, g.x - 48, g.y + 24, 138, 11, 5);
+  ctx.fill();
+}
+
+const drawOwl: Artist = (ctx, g, { p, plane, now }) => {
+  const { x, y, flying, stirring } = owlPose(g);
+  const feather = '#9a6a45';
+  const pale = '#f0d9b5';
+  const flap = flying ? Math.sin(now * 17) : 0;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.lineCap = 'round';
+  if (flying) {
+    for (const side of [-1, 1]) {
+      for (const [ink, grow] of [[p.solid, 5], [feather, 0]] as const) {
+        ctx.fillStyle = ink;
+        polygon(ctx, [
+          [side * 8, -14 - grow], [side * (66 + grow), -24 - flap * 34 - grow], [side * (74 + grow), -6 - flap * 32 + grow],
+          [side * 46, 8 - flap * 12 + grow], [side * 10, 14 + grow],
+        ]);
+      }
+    }
+  }
+  ctx.fillStyle = p.solid;
+  oval(ctx, 0, 4, 30, 34);
+  ctx.fillStyle = feather;
+  oval(ctx, 0, 4, 25, 29);
+  ctx.fillStyle = pale;
+  oval(ctx, 0, 12, 16, 18);
+  ctx.fillStyle = feather;
+  for (const [dx, dy] of [[-7, 6], [6, 6], [0, 14], [-6, 22], [6, 22]] as const) ctx.fillRect(dx - 3, dy, 6, 3);
+  if (!flying) {
+    // Folded wings, and toes round the branch.
+    ctx.fillStyle = blend(feather, INK, 0.3);
+    for (const side of [-1, 1]) oval(ctx, side * 23, 6, 7, 21);
+    ctx.fillStyle = '#ffb703';
+    for (const dx of [-13, -5, 5, 13]) circle(ctx, dx, 33, 4);
+  } else {
+    ctx.fillStyle = '#ffb703';
+    for (const dx of [-12, -4, 6, 14]) polygon(ctx, [[dx - 4, 30], [dx + 4, 30], [dx - 1, 43]]);
+  }
+  // Its head turns to follow you, all the way round if need be.
+  const dx = Math.max(-1, Math.min(1, (plane.x - x) / 220));
+  const dy = Math.max(-1, Math.min(1, (plane.y - y) / 220));
+  ctx.translate(dx * 5, -26 - stirring * 5);
+  ctx.rotate(dx * dy * 0.35);
+  ctx.fillStyle = p.solid;
+  oval(ctx, 0, 0, 32, 26);
+  for (const side of [-1, 1]) polygon(ctx, [[side * 30, -8], [side * 31, -38], [side * 6, -22]]);
+  ctx.fillStyle = feather;
+  oval(ctx, 0, 0, 27, 21);
+  for (const side of [-1, 1]) polygon(ctx, [[side * 25, -8], [side * 27, -30], [side * 9, -18]]);
+  const wide = 11 + stirring * 3;
+  for (const side of [-1, 1]) {
+    const ex = side * 12 + dx * 4;
+    ctx.fillStyle = pale;
+    circle(ctx, ex, 0, wide + 3);
+    ctx.fillStyle = '#ffd43b';
+    circle(ctx, ex, 0, wide);
+    ctx.fillStyle = INK;
+    circle(ctx, ex + dx * 4, dy * 4, 5.5 + stirring * 2);
+  }
+  ctx.fillStyle = '#ff7b00';
+  polygon(ctx, [[-5 + dx * 7, 5], [5 + dx * 7, 5], [dx * 9, 17]]);
+  ctx.restore();
+};
+
+const drawHose: Artist = (ctx, g, { p, now }) => {
+  const [a, b, c, d] = hoseCurve(g, now);
+  const aim = Math.atan2(d[0] - c[0], c[1] - d[1]);
+  ctx.save();
+  ctx.translate(...d);
+  ctx.rotate(aim);
+  softSpray(ctx, 0, -14, [12, 50, SPRAY], 0.4);
+  ctx.strokeStyle = '#4c9be8';
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'butt';
+  for (let i = 0; i < 18; i++) {
+    const u = (now * 2.3 + i * 0.219) % 1;
+    ctx.globalAlpha = Math.min(1, 3 * (1 - u)) * 0.85;
+    const lane = Math.sin(i * 7.3);
+    line(ctx, [[lane * (5 + u * 34), -16 - u * SPRAY], [lane * (6 + u * 34), -30 - u * SPRAY]]);
+  }
+  ctx.restore();
+  // Coils on the grass, then up it rears.
+  ctx.lineCap = 'round';
+  for (const [color, w] of [[p.solid, 21], ['#57c46b', 13]] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(g.x + 118, FLOOR - 8);
+    ctx.lineTo(a[0], a[1]);
+    ctx.bezierCurveTo(...b, ...c, ...d);
+    ctx.stroke();
+  }
+  ctx.save();
+  ctx.translate(...d);
+  ctx.rotate(aim);
+  ctx.fillStyle = p.solid;
+  box(ctx, -14, -20, 28, 32, 7);
+  ctx.fill();
+  ctx.fillStyle = '#ffb703';
+  box(ctx, -9, -15, 18, 22, 4);
+  ctx.fill();
+  ctx.restore();
+  // The tap nobody turned off.
+  ctx.fillStyle = p.solid;
+  box(ctx, g.x + 108, FLOOR - 62, 24, 62, 5);
+  ctx.fill();
+  ctx.fillStyle = '#e63946';
+  box(ctx, g.x + 100, FLOOR - 74, 40, 11, 5);
+  ctx.fill();
+};
+
+const drawTubeMan: Artist = (ctx, g, { p, now }) => {
+  const { curve: [a, b, c, d], arms, shoulder } = tubeMan(g, now);
+  const color = bright(g.look);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const [ink, body, arm] of [[p.solid, 56, 25], [color, 45, 15]] as const) {
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = arm;
+    for (const { elbow, hand } of arms) curve(ctx, shoulder, elbow, hand);
+    ctx.lineWidth = body;
+    ctx.beginPath();
+    ctx.moveTo(...a);
+    ctx.bezierCurveTo(...b, ...c, ...d);
+    ctx.stroke();
+  }
+  // Streamers for hair and fingers.
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = blend(color, '#ffffff', 0.5);
+  for (const i of [-1.5, -0.5, 0.5, 1.5]) {
+    const sway = Math.sin(now * 13 + i * 2) * 9;
+    line(ctx, [[d[0] + i * 10, d[1] - 20], [d[0] + i * 15 + sway, d[1] - 42]]);
+  }
+  for (const { elbow, hand } of arms) {
+    const out = Math.atan2(hand[1] - elbow[1], hand[0] - elbow[0]);
+    for (const i of [-0.5, 0, 0.5]) line(ctx, [hand, [hand[0] + Math.cos(out + i) * 17, hand[1] + Math.sin(out + i) * 17]]);
+  }
+  // Always delighted.
+  ctx.save();
+  ctx.translate(d[0], d[1] + 4);
+  ctx.rotate(Math.atan2(d[0] - c[0], c[1] - d[1]) * 0.8);
+  for (const side of [-1, 1]) {
+    ctx.fillStyle = '#ffffff';
+    circle(ctx, side * 9, -6, 8.5);
+    ctx.fillStyle = INK;
+    circle(ctx, side * 9 - 2, -5, 4);
+  }
+  ctx.beginPath();
+  ctx.arc(0, 6, 11, 0, Math.PI);
+  ctx.fill();
+  ctx.restore();
+  // The blower at its feet.
+  ctx.fillStyle = p.solid;
+  box(ctx, g.x - 42, FLOOR - TUBE_WAIST, 84, TUBE_WAIST, [14, 14, 4, 4]);
+  ctx.fill();
+  ctx.fillStyle = '#c9d2e8';
+  circle(ctx, g.x, FLOOR - TUBE_WAIST / 2, 15);
+  ctx.save();
+  ctx.translate(g.x, FLOOR - TUBE_WAIST / 2);
+  ctx.rotate(now * 22);
+  ctx.fillStyle = p.solid;
+  ctx.fillRect(-13, -3, 26, 6);
+  ctx.fillRect(-3, -13, 6, 26);
+  ctx.restore();
+};
+
+export const GARDEN = {
+  mower: drawMower,
+  pond: () => {},
+  pinwheel: drawPinwheel,
+  line: drawLine,
+  bin: drawBin,
+  owl: drawOwl,
+  hose: drawHose,
+  tubeman: drawTubeMan,
+} satisfies Partial<Record<Gadget['kind'], Artist>>;

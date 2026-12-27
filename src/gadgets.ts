@@ -17,6 +17,8 @@ export type GadgetKind =
   | 'flytrap' | 'sprinkler' | 'beehive' | 'gnome'
   // Attic
   | 'ghost' | 'bat' | 'spider' | 'knight'
+  // Outside
+  | 'dog' | 'umbrella' | 'mower' | 'pond' | 'pinwheel' | 'line' | 'bin' | 'owl' | 'hose' | 'tubeman'
   // Elsewhere
   | 'fish' | 'chef' | 'drone' | 'skipper' | 'sheep';
 
@@ -40,7 +42,7 @@ export interface Gadget {
 }
 
 /** Only these wait for the plane, from this far away. */
-const NOTICES: Partial<Record<GadgetKind, number>> = { jackbox: 400, bat: 520, knight: 330 };
+const NOTICES: Partial<Record<GadgetKind, number>> = { jackbox: 400, bat: 520, knight: 330, dog: 620, umbrella: 620, bin: 720, owl: 620, pond: 420 };
 
 /** Harmless: they pop and give the plane a nudge. */
 export const pops = (g: Gadget) => g.kind === 'balloon' || g.kind === 'bubble';
@@ -50,7 +52,8 @@ export const POP_LIFT = 95;
 /** Passing close to one of these is worth something. */
 const SCARY: readonly GadgetKind[] = [
   'train', 'jackbox', 'mobile', 'tuba', 'trombone', 'metronome', 'flytrap', 'beehive', 'ghost', 'bat', 'spider', 'knight',
-  'fish', 'chef', 'drone', 'skipper', 'sheep',
+  'fish', 'chef', 'drone', 'skipper', 'sheep', 'dog', 'umbrella',
+  'line', 'hose', 'tubeman', 'owl',
 ];
 export const isScary = (g: Gadget) => SCARY.includes(g.kind);
 
@@ -98,6 +101,100 @@ export function mobilePoses(g: Gadget, time: number): { x: number; y: number; de
     const a = beat(g, time) * Math.PI * 2 + (i * Math.PI) / 2;
     return { x: g.x + Math.sin(a) * 125, y: g.y + (i % 2) * 48, depth: Math.cos(a) };
   });
+}
+
+/** Two barks, then a breath. */
+const BARKS = { every: 1.5, at: [0.25, 0.6], seconds: 0.26 };
+export const barksSoFar = (g: Gadget): number =>
+  g.t < 0 ? 0 : BARKS.at.reduce((n, at) => n + Math.floor((g.t - at) / BARKS.every + 1), 0);
+/** How loud the dog's bark is, 0 to 1. */
+export function barkPower(g: Gadget): number {
+  if (g.t < 0) return 0;
+  const t = g.t % BARKS.every;
+  return BARKS.at.reduce((most, at) => Math.max(most, t > at && t < at + BARKS.seconds ? Math.sin(((t - at) / BARKS.seconds) * Math.PI) : 0), 0);
+}
+export const barkFrom = (g: Gadget) => ({ x: g.x - 62, y: FLOOR - g.size - 66 });
+/** How far away a bark can be felt. */
+export const BARK_REACH = 340;
+
+const THROW = 0.12;
+/** The middle of an umbrella's canopy: held up, flung into the wind, then upside down on the grass. */
+export function umbrellaPose(g: Gadget, time: number): { x: number; y: number; angle: number; held: boolean } {
+  const [x, y] = [g.x + 34, g.y - 164];
+  if (g.t < THROW) return { x, y, angle: -0.05 + Math.sin(time * 2.4 + g.phase * 6) * 0.04, held: true };
+  const t = (g.t - THROW) / 1.15;
+  const u = Math.min(1, t);
+  const rocking = t > 1 ? Math.sin((t - 1) * 7) * 0.22 * Math.exp(-(t - 1) * 0.5) + Math.sin(time * 3) * 0.05 : 0;
+  return { x: x + u * 310, y: mix(y, FLOOR - 42, u) - u * (1 - u) * 880, angle: -0.05 + u * (Math.PI - 0.19) + rocking, held: false };
+}
+
+/** A lawnmower with a mind of its own. lean is which way it's going, -1 to 1. */
+export function mowerPose(g: Gadget, time: number): { x: number; lean: number } {
+  const a = beat(g, time) * Math.PI * 2;
+  return { x: g.x + Math.cos(a) * g.size, lean: Math.max(-1, Math.min(1, -Math.sin(a) * 3)) };
+}
+
+/** Whether the frogs on the pond have seen who's coming. */
+export const waving = (g: Gadget) => g.t >= 0 && g.t < 3.5;
+
+/** Half the length of a washing line, and half the width of a sheet. */
+export const LINE = 170;
+export const SHEET = 58;
+/** One of the two sheets on a line: how far its hem hangs down, and blows across. */
+export function billow(g: Gadget, time: number, i: number): { x: number; shift: number; drop: number } {
+  const gust = Math.max(0, Math.sin((beat(g, time) - i * 0.12) * Math.PI * 2));
+  const a = 0.12 + 1.05 * gust;
+  return { x: g.x + (i ? 72 : -84), shift: Math.sin(a) * g.size * 0.6, drop: Math.cos(a) * g.size };
+}
+
+/** Rocks where it stands, then the wind carries it off. The lid's angle is 0 when shut. */
+export function binPose(g: Gadget, time: number): { x: number; lid: number; lean: number } {
+  const flap = Math.abs(Math.sin(time * 5 + g.phase * 6));
+  if (g.t < 0.5) return { x: g.x, lid: 0.12 + flap * 0.25, lean: Math.sin(time * 9) * 0.03 };
+  const slowing = Math.exp(-(g.t - 0.5) * 0.6);
+  return { x: g.x + 400 * (1 - slowing), lid: 0.12 + flap * (0.2 + 0.9 * slowing), lean: 0.1 * slowing + Math.sin(time * 13) * 0.05 * slowing };
+}
+
+const OWL_WAKE = 0.65;
+export function owlPose(g: Gadget): { x: number; y: number; flying: boolean; stirring: number } {
+  const t = g.t - OWL_WAKE;
+  if (t <= 0) return { x: g.x, y: g.y, flying: false, stirring: g.t < 0 ? 0 : g.t / OWL_WAKE };
+  // One long swoop, and away over the rooftops.
+  const y = t < 1.5 ? g.y + g.size * Math.sin((t / 1.5) * Math.PI) : g.y - (t - 1.5) * 260;
+  return { x: g.x - 290 * t, y, flying: true, stirring: 1 };
+}
+
+/** A loose hose, from the grass to its nozzle. */
+export function hoseCurve(g: Gadget, time: number): Curve {
+  const t = time + g.phase * 9;
+  const x = g.x + Math.sin(t * 2.1) * 88;
+  const y = FLOOR - g.size * (0.72 + 0.28 * Math.sin(t * 3.3));
+  const whip = Math.sin(t * 2.1 - 0.9) * 100;
+  return [[g.x + 40, FLOOR - 8], [g.x - 40 - whip * 0.5, FLOOR - 14], [g.x + whip * 0.75, FLOOR - (FLOOR - y) * 0.62], [x, y]];
+}
+
+export const TUBE_WAIST = 44;
+interface TubeMan {
+  curve: Curve;
+  shoulder: [number, number];
+  arms: { elbow: [number, number]; hand: [number, number] }[];
+}
+/** An inflatable man, forever collapsing and springing back up. */
+export function tubeMan(g: Gadget, time: number): TubeMan {
+  const t = time + g.phase * 9;
+  const h = g.size * (0.82 + 0.18 * Math.sin(t * 2.7));
+  const base = FLOOR - TUBE_WAIST;
+  const [belly, head] = [Math.sin(t * 3.1 + 1.3) * 46, Math.sin(t * 3.1) * 62];
+  const curve: Curve = [[g.x, base], [g.x, base - h * 0.35], [g.x + belly, base - h * 0.6], [g.x + head, base - h]];
+  const at = (i: 0 | 1) => curve[0][i] * 0.027 + curve[1][i] * 0.189 + curve[2][i] * 0.441 + curve[3][i] * 0.343;
+  const shoulder: [number, number] = [at(0), at(1)];
+  const arms = [-1, 1].map((side) => {
+    const a = Math.sin(t * 4.3 + side) * 0.95;
+    const b = a + Math.sin(t * 6.1 + side * 2) * 0.7;
+    const elbow: [number, number] = [shoulder[0] + side * Math.cos(a) * 64, shoulder[1] - Math.sin(a) * 64];
+    return { elbow, hand: [elbow[0] + side * Math.cos(b) * 46, elbow[1] - Math.sin(b) * 46] as [number, number] };
+  });
+  return { curve, shoulder, arms };
 }
 
 export const PUFF = 0.42;
@@ -298,6 +395,54 @@ export function shapesOf(g: Gadget, time: number): Shape[] {
       const bell = tubaBell(g);
       return [...person(g.x, g.y), [bell.x - 22, bell.y + 12, bell.x + 22, bell.y + 12, 14], [bell.x, bell.y + 24, bell.x + 8, g.y + 20, 24]];
     }
+    case 'dog': {
+      const top = FLOOR - g.size;
+      return [
+        [g.x - 34, top + 32, g.x - 34, FLOOR - 32, 32], [g.x + 34, top + 32, g.x + 34, FLOOR - 32, 32],
+        [g.x - 22, top - 36, g.x + 34, top - 36, 22], circle(g.x - 40, top - 66, 22),
+      ];
+    }
+    case 'umbrella': {
+      const { x, y, angle } = umbrellaPose(g, time);
+      const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+      return [...person(g.x, g.y), [x - cos * 58, y - sin * 58, x + cos * 58, y + sin * 58, 14], circle(x + sin * 18, y - cos * 18, 20)];
+    }
+    case 'pond':
+      return [];
+    case 'mower': {
+      const { x, lean } = mowerPose(g, time);
+      return [[x - 34, FLOOR - 28, x + 34, FLOOR - 28, 17], circle(x, FLOOR - 48, 20), [x - lean * 20, FLOOR - 32, x - lean * 84, FLOOR - 102, 6]];
+    }
+    case 'pinwheel':
+      return [[g.x, FLOOR, g.x, FLOOR - g.size, 4], circle(g.x, FLOOR - g.size, 28)];
+    case 'line':
+      return [
+        [g.x - LINE, g.y, g.x + LINE, g.y, 3],
+        ...[0, 1].flatMap((i) => {
+          const { x, shift, drop } = billow(g, time, i);
+          return [-40, -13, 13, 40].map((dx): Shape => [x + dx, g.y + 14, x + dx + shift * 0.9, g.y + Math.max(16, drop - 14), 15]);
+        }),
+      ];
+    case 'bin': {
+      const { x, lid } = binPose(g, time);
+      return [
+        [x - 9, FLOOR - 92, x - 6, FLOOR - 28, 25], [x + 11, FLOOR - 92, x + 8, FLOOR - 28, 25],
+        [x + 34, FLOOR - 118, x + 34 - Math.cos(lid) * 74, FLOOR - 118 - Math.sin(lid) * 74, 6],
+      ];
+    }
+    case 'owl': {
+      const { x, y } = owlPose(g);
+      return [[x, y - 24, x, y + 6, 26]];
+    }
+    case 'hose':
+      return [...along(hoseCurve(g, time), 0, 1, 9), [g.x + 120, FLOOR - 66, g.x + 120, FLOOR, 11]];
+    case 'tubeman': {
+      const { curve, shoulder, arms } = tubeMan(g, time);
+      return [
+        ...along(curve, 0, 1, 25), [g.x - 24, FLOOR - 24, g.x + 24, FLOOR - 24, 18],
+        ...arms.flatMap(({ elbow, hand }): Shape[] => [[...shoulder, ...elbow, 9], [...elbow, ...hand, 9]]),
+      ];
+    }
     case 'trombone':
       return [...person(g.x, g.y), circle(g.x - 98, g.y - 118, 22), [g.x - 80, g.y - 117, g.x - 30, g.y - 117, 6], [slideEnd(g, time), g.y - 82, g.x - 30, g.y - 82, 9]];
     case 'metronome': {
@@ -399,11 +544,28 @@ export function toShape([x0, y0, x1, y1, r]: Shape, x: number, y: number): numbe
 
 /** Adds whatever it's blowing, spraying or bubbling. */
 export function gadgetWind(g: Gadget, time: number, x: number, y: number, wind: Wind): void {
-  if (Math.abs(x - g.x) > SPRAY + 20) return;
+  if (Math.abs(x - g.x) > Math.max(SPRAY + 20, BARK_REACH + 70)) return;
   const room = clamp01((y - CEILING) / 140);
   if (g.kind === 'tuba') {
     const bell = tubaBell(g);
     if (Math.abs(x - bell.x) < 75 && y < bell.y + 10) wind.up += 560 * tubaPower(g, time) * rush(bell.y, y, bell.y - CEILING) * room;
+  } else if (g.kind === 'dog') {
+    const from = barkFrom(g);
+    const power = barkPower(g) * clamp01(1.4 - (1.4 * Math.hypot(x - from.x, y - from.y)) / BARK_REACH);
+    wind.shake += power * Math.sin(time * 26);
+    wind.push -= 70 * power;
+  } else if (g.kind === 'mower') {
+    if (Math.abs(x - mowerPose(g, time).x) < 60) wind.up += 420 * rush(FLOOR - 50, y) * room;
+  } else if (g.kind === 'hose') {
+    const [, , c, d] = hoseCurve(g, time);
+    const aim = Math.atan2(d[0] - c[0], c[1] - d[1]);
+    const [dx, dy] = [x - d[0], y - d[1]];
+    const along = dx * Math.sin(aim) - dy * Math.cos(aim);
+    const across = Math.abs(dx * Math.cos(aim) + dy * Math.sin(aim));
+    if (along > 0 && along < SPRAY && across < 14 + along * 0.17) {
+      wind.rain += 1.1;
+      wind.up += 130 * Math.cos(aim);
+    }
   } else if (g.kind === 'washer') {
     if (Math.abs(x - g.x) < 88) wind.up += 400 * rush(g.y - 122, y) * room;
   } else if (g.kind === 'drone') {

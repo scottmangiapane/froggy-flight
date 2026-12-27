@@ -1,5 +1,5 @@
 import {
-  axeAngle, beat, fishPose, type Gadget, ghostPose, jackPose, metronomeAngle, pancakePose, sheepPoses, spiderY, trainX, TRAIN,
+  axeAngle, barksSoFar, beat, billow, binPose, mowerPose, owlPose, fishPose, type Gadget, ghostPose, jackPose, metronomeAngle, pancakePose, sheepPoses, spiderY, trainX, TRAIN,
   trapPose, tubaPower,
 } from './gadgets.ts';
 import type { Plane } from './plane.ts';
@@ -164,6 +164,35 @@ export class Listener {
         on('raise', g.t >= 0, 'creak', 1.3);
         on('fall', axeAngle(g) < -1.5, 'clang');
         break;
+      case 'dog':
+        each('bark', barksSoFar(g), 'bark');
+        break;
+      case 'umbrella':
+        on('gasp', g.t >= 0, 'gasp');
+        on('throw', g.t > 0.12, 'flick');
+        on('land', g.t > 1.27, 'puff', 0.7, g.x + 320);
+        break;
+      case 'pond':
+        // One frog, then the other.
+        on('hello', g.t > 0.1, 'ribbit', 0.8, g.x - 158);
+        on('reply', g.t > 0.75, 'ribbit', 0.6, g.x + 158);
+        break;
+      case 'line':
+        for (const i of [0, 1]) on(`flap${i}`, billow(g, now, i).drop < g.size * 0.8, 'flick', 0.6);
+        break;
+      case 'bin': {
+        const { x, lid } = binPose(g, now);
+        on('clap', lid < 0.2, 'thud', 0.6, x);
+        on('off', g.t > 0.5, 'clatter');
+        break;
+      }
+      case 'owl':
+        on('hoot', g.t >= 0, 'hoot');
+        on('fly', owlPose(g).flying, 'flutter');
+        break;
+      case 'tubeman':
+        each('flap', Math.floor(now * 1.4 + g.phase), 'paper', 0.45);
+        break;
       case 'fish': {
         const { f } = fishPose(g, now);
         on('leap', f > 0 && f < 1, 'plip');
@@ -254,6 +283,9 @@ export function humsAround(world: World, plane: Plane, flying: boolean): Hums {
     else if (g.kind === 'washer') add('washer', g.x);
     else if (g.kind === 'sprinkler') add('water', g.x, 0.7);
     else if (g.kind === 'drone') add('drone', g.x);
+    else if (g.kind === 'mower') add('vacuum', mowerPose(g, now).x);
+    else if (g.kind === 'hose') add('water', g.x, 0.8);
+    else if (g.kind === 'tubeman') add('dryer', g.x, 0.6);
   }
   return hums;
 }
