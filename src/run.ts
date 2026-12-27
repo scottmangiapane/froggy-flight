@@ -23,11 +23,13 @@ export interface Catch {
   x: number;
   y: number;
   points: number;
-  kind: BugKind;
+  /** The bug eaten, or null for a near miss. */
+  kind: BugKind | null;
 }
 
 /** Passing this close to someone's head makes them gasp. */
 const NEAR_MISS = 190;
+const NEAR_MISS_POINTS = 15;
 /** Further for anyone who just tried to grab the plane, as dodging takes it high. */
 const DODGED = 300;
 
@@ -35,11 +37,12 @@ const DODGED = 300;
 export interface Run {
   plane: Plane;
   world: World;
-  /** Points from bugs. */
+  /** Points from bugs and near misses. */
   bonus: number;
   /** Bugs eaten since the last miss. */
   streak: number;
   lastCatch: Catch | null;
+  lastScare: Catch | null;
   bounces: number;
   /** Times the lights were flipped. */
   flips: number;
@@ -55,6 +58,7 @@ export function createRun(seed: number): Run {
     bonus: 0,
     streak: 0,
     lastCatch: null,
+    lastScare: null,
     bounces: 0,
     flips: 0,
     caught: false,
@@ -118,7 +122,11 @@ export function stepRun(run: Run, hold: boolean, dt: number, padding = 0): void 
   for (const p of world.people) {
     // A close shave: just as it passes overhead.
     const head = p.y - 95;
-    if (lastX < p.x && plane.x >= p.x && Math.abs(plane.y - head) < (p.grabs ? DODGED : NEAR_MISS)) startle(p, world.time);
+    if (lastX < p.x && plane.x >= p.x && Math.abs(plane.y - head) < (p.grabs ? DODGED : NEAR_MISS)) {
+      startle(p, world.time);
+      run.bonus += NEAR_MISS_POINTS;
+      run.lastScare = { x: p.x, y: head, points: NEAR_MISS_POINTS, kind: null };
+    }
   }
   for (const b of world.beds) {
     const over = plane.x + 24 > b.x && plane.x - 16 < b.x + b.w;
@@ -128,6 +136,7 @@ export function stepRun(run: Run, hold: boolean, dt: number, padding = 0): void 
       bouncePlane(plane, BED_KINDS[b.kind].power);
       plane.y = Math.min(plane.y, b.y - 24);
       b.hitAt = world.time;
+      b.hitX = plane.x;
       run.bounces++;
     }
   }

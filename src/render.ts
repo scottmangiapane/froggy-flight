@@ -7,9 +7,11 @@ import { gustPower, gustWarning, lightning, SEAT, stoveHeat } from './world.ts';
 import type { Person, PullCord, Storm, Stove, Toaster } from './world.ts';
 import { birdPose, type BugKind, bugPose, CEILING, catPose, fanPower, FLOOR, VACUUM_DRAFT, VACUUM_HEIGHT } from './world.ts';
 import { SWING_RADIUS, swingPose, VACUUM_WIDTH, vacuumX, WORLD_HEIGHT } from './world.ts';
-import type { Bed, Bird, Bug, Cat, Swing, Fan, Room, Solid, Theme, Vacuum, Vent } from './world.ts';
+import type { Bed, Bird, Bug, Plant, Cat, Swing, Fan, Room, Solid, Theme, Vacuum, Vent } from './world.ts';
 
 type Ctx = CanvasRenderingContext2D;
+/** How far something at this spot is swaying, -1 to 1. */
+type Wake = (x: number, y: number) => number;
 
 /** Always show at least this much of the world sideways, even in portrait. */
 const MIN_VIEW_WIDTH = 760;
@@ -65,11 +67,22 @@ export function render(display: Display, scene: Scene): void {
   };
   const darkAt = (x: number) => isDark(roomAt(world, x));
 
+  // Things sway as the plane goes by. Distance past them stands in for time, as
+  // the plane never stops or turns back.
+  const wake: Wake = (x, y) => {
+    const past = plane.x - x;
+    if (past < 0 || past > 900) return 0;
+    const closeness = Math.max(0, 1 - Math.abs(plane.y - y) / 380);
+    return Math.exp(-past / 210) * Math.sin(past / 27) * closeness;
+  };
   for (const room of world.rooms) {
     if (visible(room.x0, room.x1)) drawRoom(ctx, room, isDark(room), left, right, top, viewH);
   }
   for (const s of world.storms) {
-    if (visible(s.x, s.x + s.w)) drawWindow(ctx, s, paletteAt(s.x), world.time, time, darkAt(s.x));
+    if (visible(s.x, s.x + s.w)) drawWindow(ctx, s, paletteAt(s.x), world.time, time, darkAt(s.x), wake);
+  }
+  for (const p of world.plants) {
+    if (visible(p.x, p.x)) drawPlant(ctx, p, paletteAt(p.x), darkAt(p.x), time, wake);
   }
   for (const v of world.vents) {
     if (visible(v.x, v.x + v.w)) drawVent(ctx, v, paletteAt(v.x), time, darkAt(v.x));
@@ -83,7 +96,7 @@ export function render(display: Display, scene: Scene): void {
     if (visible(v.x, v.x + v.w)) drawVacuum(ctx, v, paletteAt(v.x), world.time, time, darkAt(v.x));
   }
   for (const b of world.beds) {
-    if (visible(b.x, b.x + b.w)) drawBed(ctx, b, paletteAt(b.x), world.time);
+    if (visible(b.x, b.x + b.w)) drawBed(ctx, b, paletteAt(b.x), world.time, darkAt(b.x));
   }
   // Chairs go behind the people sitting on them.
   for (const s of world.solids) {
@@ -96,7 +109,7 @@ export function render(display: Display, scene: Scene): void {
     if (visible(t.x, t.x)) drawToast(ctx, t, world.time, darkAt(t.x));
   }
   for (const s of world.solids) {
-    if (s.kind !== 'seat' && visible(s.x, s.x + s.w)) drawSolid(ctx, s, paletteAt(s.x), time, darkAt(s.x));
+    if (s.kind !== 'seat' && visible(s.x, s.x + s.w)) drawSolid(ctx, s, paletteAt(s.x), time, darkAt(s.x), wake);
   }
   for (const t of world.toasters) {
     if (visible(t.x, t.x)) drawToasterGlow(ctx, t, world.time);
@@ -183,7 +196,7 @@ function drawRoom(ctx: Ctx, room: Room, dark: boolean, left: number, right: numb
 
 /** Each theme has its own background shapes. */
 function decorFor(theme: Theme, i: number): number {
-  const kinds = { living: [0, 2, 1, 4, 3], bedroom: [6, 1, 0, 3], workshop: [5, 3, 7], kitchen: [8, 0, 5, 3] }[theme];
+  const kinds = { living: [0, 1, 4, 3], bedroom: [6, 1, 0, 3], workshop: [5, 3, 7], kitchen: [8, 0, 5, 3] }[theme];
   return kinds[((i % kinds.length) + kinds.length) % kinds.length]!;
 }
 
@@ -209,15 +222,6 @@ function drawDecor(ctx: Ctx, x: number, kind: number, p: Palette): void {
       ctx.fillStyle = p.decor2;
       circle(ctx, x + 55, 240, 30);
       polygon(ctx, [[x + 155, 275], [x + 180, 228], [x + 205, 275]]);
-      break;
-    case 2: // Plant.
-      polygon(ctx, [[x + 40, 580], [x + 130, 580], [x + 116, FLOOR], [x + 54, FLOOR]]);
-      ctx.fillStyle = p.decor2;
-      for (const a of [-0.8, -0.3, 0.25, 0.75]) {
-        ctx.beginPath();
-        ctx.ellipse(x + 85 + Math.sin(a) * 85, 580 - Math.cos(a) * 85, 24, 85, a, 0, Math.PI * 2);
-        ctx.fill();
-      }
       break;
     case 3: // Clock.
       circle(ctx, x + 80, 230, 62);
@@ -326,7 +330,7 @@ function softAir(
 const RISING = { left: 0.35, right: 0.35, top: 0.4, bottom: 0.08 };
 
 /** A tall window with a storm outside, and curtains that show the wind. */
-function drawWindow(ctx: Ctx, s: Storm, p: Palette, worldTime: number, time: number, dark: boolean): void {
+function drawWindow(ctx: Ctx, s: Storm, p: Palette, worldTime: number, time: number, dark: boolean, wake: Wake): void {
   const power = gustPower(s, worldTime);
   const warning = gustWarning(s, worldTime);
   const flash = lightning(s, worldTime);
@@ -383,7 +387,7 @@ function drawWindow(ctx: Ctx, s: Storm, p: Palette, worldTime: number, time: num
   const cloth = blend(p.decor2, '#ffffff', dark ? 0.12 : 0.5);
   const fold = p.decor2;
   for (const edge of [x - 26, x + w - 44]) {
-    const flutter = Math.sin(time * 15 + edge) * (warning * 9 + power * 13);
+    const flutter = Math.sin(time * 15 + edge) * (warning * 9 + power * 13) + wake(edge + 35, 400) * 34;
     const blow = direction * power * 120 + flutter;
     const lift = power * 60;
     for (const [from, to, color] of [[0, 70, cloth], [18, 28, fold], [46, 56, fold]] as const) {
@@ -546,7 +550,8 @@ function drawStove(ctx: Ctx, s: Stove, p: Palette, worldTime: number, time: numb
   ctx.restore();
 }
 
-const SHIRTS = ['#2a9d8f', '#ef476f', '#ffd166', '#3a6ea5', '#f4803c'];
+// None close to a wall colour, so people always stand out.
+const SHIRTS = ['#2a9d8f', '#ef476f', '#7b4fa3', '#3a6ea5', '#f4803c'];
 const SKINS = ['#f6c9a4', '#c98d5f', '#8a5535', '#ffdcc0', '#a86b43'];
 const HAIR = ['#2b1d1a', '#7a3e1d', '#e0a030', '#1d2440', '#b7472a'];
 
@@ -614,7 +619,7 @@ function drawPersonBody(ctx: Ctx, person: Person, dark: boolean, plane: Plane, w
     ctx.fill();
   }
   ctx.fillStyle = shade(TROUSERS[person.look % 4]!);
-  box(ctx, -37, person.y + 30, 74, hip + 10 - (person.y + 30), [0, 0, 14, 14]);
+  box(ctx, -31, person.y + 30, 62, hip + 10 - (person.y + 30), [0, 0, 14, 14]);
   ctx.fill();
   // Long hair falls behind the head.
   ctx.fillStyle = hair;
@@ -623,7 +628,8 @@ function drawPersonBody(ctx: Ctx, person: Person, dark: boolean, plane: Plane, w
     ctx.fill();
   }
   ctx.fillStyle = shade(look.shirt);
-  box(ctx, -40, person.y - 62, 80, 112, [28, 28, 8, 8]);
+  // Narrow enough that the arms cover its shoulders.
+  box(ctx, -33, person.y - 62, 66, 112, [26, 26, 8, 8]);
   ctx.fill();
   ctx.fillStyle = skin;
   box(ctx, -10, person.y - 74, 20, 20, 6);
@@ -681,11 +687,11 @@ function drawPersonArm(ctx: Ctx, person: Person, p: Palette, dark: boolean, worl
   const look = features(person.look);
   const sleeve = dark ? blend(look.shirt, '#0a0d22', 0.84) : look.shirt;
   const skin = dark ? blend(look.skin, '#0a0d22', 0.55) : look.skin;
-  const shoulderY = person.y - 38;
+  const shoulderY = person.y - 47;
   ctx.save();
   ctx.lineCap = 'round';
   // The idle arm: on the table, or hanging at their side.
-  let idleX = person.x + (person.standing ? 43 : 34);
+  let idleX = person.x + (person.standing ? 40 : 34);
   let idleY = person.y + (person.standing ? 48 : -8);
 
   const reaction = reactionOf(person, worldTime);
@@ -886,7 +892,24 @@ function drawVacuum(ctx: Ctx, v: Vacuum, p: Palette, worldTime: number, time: nu
   ctx.restore();
 }
 
-function drawBed(ctx: Ctx, b: Bed, p: Palette, worldTime: number): void {
+/** Dust knocked out of the furniture by a landing. */
+function drawDust(ctx: Ctx, b: Bed, worldTime: number): void {
+  const u = (worldTime - b.hitAt) / 0.75;
+  if (u >= 1 || b.kind === 'trampoline') return;
+  const out = 1 - (1 - u) ** 3;
+  ctx.save();
+  ctx.fillStyle = '#ffffff';
+  ctx.globalAlpha = 0.75 * (1 - u);
+  for (let i = 0; i < 9; i++) {
+    const a = Math.PI * (1.04 + (i / 8) * 0.92);
+    const reach = out * (46 + ((i * 37) % 40));
+    circle(ctx, b.hitX + Math.cos(a) * reach * 1.5, b.y + Math.sin(a) * reach * 0.8, (7 + ((i * 5) % 8)) * (0.5 + out * 0.7));
+  }
+  ctx.restore();
+}
+
+function drawBed(ctx: Ctx, b: Bed, p: Palette, worldTime: number, dark: boolean): void {
+  drawDust(ctx, b, worldTime);
   const since = worldTime - b.hitAt;
   const squash = since < 0.6 ? Math.sin(since * 22) * 14 * (1 - since / 0.6) : 0;
   const y = b.y + squash;
@@ -907,20 +930,39 @@ function drawBed(ctx: Ctx, b: Bed, p: Palette, worldTime: number): void {
     return;
   }
   if (b.kind === 'trampoline') {
+    // Seen slightly from above: legs, padded rim, springs, then the mat.
+    const middle = b.x + b.w / 2;
+    const rimY = b.y + 13;
+    const oval = (rx: number, ry: number, dy = 0) => {
+      ctx.beginPath();
+      ctx.ellipse(middle, rimY + dy, rx, ry, 0, 0, Math.PI * 2);
+    };
     ctx.strokeStyle = p.solid;
     ctx.lineWidth = 9;
     ctx.lineCap = 'round';
-    line(ctx, [[b.x + 20, b.y + 8], [b.x + 34, FLOOR - 5]]);
-    line(ctx, [[b.x + b.w - 20, b.y + 8], [b.x + b.w - 34, FLOOR - 5]]);
-    ctx.strokeStyle = p.bright;
-    ctx.lineWidth = 9;
-    ctx.beginPath();
-    ctx.moveTo(b.x + 12, b.y + 6);
-    ctx.quadraticCurveTo(b.x + b.w / 2, b.y + 10 + squash * 3, b.x + b.w - 12, b.y + 6);
-    ctx.stroke();
+    for (const x of [-0.42, -0.2, 0.2, 0.42]) {
+      const depth = Math.abs(x) > 0.3 ? 4 : 14;
+      line(ctx, [[middle + x * b.w, rimY + depth - 6], [middle + x * b.w * 1.04, FLOOR - 6]]);
+    }
     ctx.fillStyle = p.accent;
-    circle(ctx, b.x + 12, b.y + 7, 12);
-    circle(ctx, b.x + b.w - 12, b.y + 7, 12);
+    oval(b.w / 2, 19);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    oval(b.w / 2 - 15, 12);
+    ctx.fill();
+    ctx.strokeStyle = p.solid;
+    ctx.lineWidth = 2.5;
+    for (let i = 0; i < 28; i++) {
+      const a = (i * Math.PI) / 14;
+      const spring = (r: number, ry: number): Point => [middle + Math.cos(a) * r, rimY + Math.sin(a) * ry];
+      line(ctx, [spring(b.w / 2 - 15, 12), spring(b.w / 2 - 27, 8)]);
+    }
+    ctx.fillStyle = p.solid;
+    ctx.beginPath();
+    const half = b.w / 2 - 27;
+    ctx.ellipse(middle, rimY, half, 8, 0, Math.PI, 0);
+    ctx.quadraticCurveTo(middle, rimY + 16 + squash * 3, middle - half, rimY);
+    ctx.fill();
     return;
   }
   ctx.fillStyle = p.solid;
@@ -929,7 +971,7 @@ function drawBed(ctx: Ctx, b: Bed, p: Palette, worldTime: number): void {
   if (b.kind === 'bed') {
     box(ctx, b.x, FLOOR - 40, b.w, 28, 8);
     ctx.fill();
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = dark ? p.decor2 : '#ffffff';
     box(ctx, b.x + 4, y, b.w - 8, FLOOR - 36 - y, 16);
     ctx.fill();
     // Quilt, leaving the pillow end white.
@@ -1036,6 +1078,96 @@ function drawBird(ctx: Ctx, b: Bird, p: Palette, worldTime: number, time: number
   ctx.restore();
 }
 
+function drawPlant(ctx: Ctx, plant: Plant, p: Palette, dark: boolean, time: number, wake: Wake): void {
+  // Soft greens and a pale pot: background, like everything you can fly through.
+  const mix = dark ? 0.12 : 0.66;
+  const leaf = blend(p.decor, '#4dba78', mix);
+  const leafDark = blend(p.decor, '#36995f', mix + 0.04);
+  const pot = p.decor2;
+  const rim = p.decor;
+  const hanging = plant.kind === 'hanging';
+  const sway = wake(plant.x, hanging ? 230 : 520) + Math.sin(time * 1.1 + plant.x) * 0.05;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.translate(plant.x, hanging ? CEILING : FLOOR);
+  ctx.scale(plant.size, plant.size);
+  const blade = (x: number, y: number, angle: number, length: number, width: number, color: string) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-width, -length * 0.55, 0, -length);
+    ctx.quadraticCurveTo(width, -length * 0.55, 0, 0);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  if (hanging) {
+    ctx.rotate(-sway * 0.3);
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 4;
+    line(ctx, [[-30, 118], [0, 0], [30, 118]]);
+    // Trailing vines with paired leaves.
+    for (const [x, length] of [[-28, 120], [-12, 165], [8, 135], [26, 175]] as const) {
+      ctx.strokeStyle = leafDark;
+      const swing = -sway * 34;
+      ctx.beginPath();
+      ctx.moveTo(x, 135);
+      ctx.quadraticCurveTo(x * 1.5, 135 + length * 0.5, x * 1.5 + swing, 135 + length);
+      ctx.stroke();
+      for (let d = 0.25; d <= 1; d += 0.25) {
+        const lx = x * (1 + 0.5 * d) + swing * d * d;
+        blade(lx, 135 + length * d, 2.2, 24, 11, leaf);
+        blade(lx, 135 + length * d, -2.2, 24, 11, leafDark);
+      }
+    }
+    ctx.fillStyle = pot;
+    box(ctx, -38, 112, 76, 48, [8, 8, 26, 26]);
+    ctx.fill();
+    ctx.fillStyle = rim;
+    box(ctx, -42, 108, 84, 12, 6);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  const top = -62;
+  if (plant.kind === 'snake') {
+    for (const [x, a, length] of [[-16, -0.24, 118], [16, 0.22, 128], [-6, -0.08, 160], [8, 0.1, 146]] as const) {
+      blade(x, top + 6, a + sway * 0.22, length, 17, leafDark);
+      blade(x, top + 6, a + sway * 0.22, length * 0.9, 8, leaf);
+    }
+  } else if (plant.kind === 'fern') {
+    for (let i = 0; i < 9; i++) {
+      const a = (i - 4) * 0.34;
+      blade(0, top + 6, a + sway * (0.3 + Math.abs(a) * 0.15), 118 - Math.abs(i - 4) * 7, 15, i % 2 ? leaf : leafDark);
+    }
+  } else {
+    // A rubber plant: one stem with big round leaves.
+    const bend = (h: number) => sway * 42 * (h / 190) ** 2;
+    ctx.strokeStyle = leafDark;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(0, top);
+    ctx.quadraticCurveTo(0, top - 100, bend(190), top - 190);
+    ctx.stroke();
+    for (let i = 0; i < 6; i++) {
+      const h = 40 + i * 29;
+      const side = i % 2 ? 1 : -1;
+      blade(bend(h), top - h, side * (1.05 - i * 0.07) + sway * 0.3, 74 - i * 3, 27, i % 2 ? leaf : leafDark);
+    }
+    blade(bend(190), top - 185, sway * 0.4, 58, 20, leaf);
+  }
+  ctx.fillStyle = pot;
+  polygon(ctx, [[-36, top + 8], [36, top + 8], [27, 0], [-27, 0]]);
+  ctx.fillStyle = rim;
+  box(ctx, -41, top, 82, 15, 6);
+  ctx.fill();
+  ctx.restore();
+}
+
 function drawPopups(ctx: Ctx, scene: Scene, p: Palette): void {
   ctx.save();
   ctx.textAlign = 'center';
@@ -1054,7 +1186,7 @@ function drawPopups(ctx: Ctx, scene: Scene, p: Palette): void {
   ctx.restore();
 }
 
-function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: boolean): void {
+function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: boolean, wake: Wake): void {
   ctx.fillStyle = p.solid;
   switch (s.kind) {
     case 'table':
@@ -1194,7 +1326,12 @@ function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: boolean):
         for (let x = s.x + 14, i = 0; x + 13 <= s.x + s.w - 12; x += 17, i++) {
           const h = 38 + ((i * 5 + row * 3) % 4) * 6;
           ctx.fillStyle = colors[(i + row) % 3]!;
-          ctx.fillRect(x, y + 58 - h, 13, h);
+          // Books rock on their shelf, each a little differently.
+          ctx.save();
+          ctx.translate(x + 6.5, y + 58);
+          ctx.rotate(wake(s.x + i * 9, s.y - 40) * (0.12 + ((i * 3 + row) % 4) * 0.06));
+          ctx.fillRect(-6.5, -h, 13, h);
+          ctx.restore();
         }
       }
       break;
@@ -1273,8 +1410,8 @@ const TONGUE_SECONDS = 0.24;
 
 /** Snaps out to where the bug was, then brings it back. */
 function drawTongue(ctx: Ctx, scene: Scene, p: Palette, dark: boolean): void {
-  const caught = scene.popups.at(-1);
-  if (!caught) return;
+  const caught = scene.popups.filter((p) => p.kind !== null).at(-1);
+  if (!caught?.kind) return;
   const u = (scene.time - caught.t) / TONGUE_SECONDS;
   if (u >= 1) return;
   const mouth = mouthOf(scene.run.plane);
@@ -1494,7 +1631,7 @@ function drawCat(
 function drawPlane(ctx: Ctx, scene: Scene, bob: number): void {
   const { time } = scene;
   const { plane } = scene.run;
-  const sinceCatch = time - (scene.popups.at(-1)?.t ?? -9);
+  const sinceCatch = time - (scene.popups.filter((p) => p.kind !== null).at(-1)?.t ?? -9);
   ctx.save();
   ctx.translate(plane.x, plane.y + bob);
   ctx.rotate(-plane.angle + (plane.stalled ? Math.sin(time * 40) * 0.07 : 0));
@@ -1549,89 +1686,86 @@ function drawCrumple(ctx: Ctx, pose: { x: number; y: number; angle: number }, ti
   const falling = pose.y < FLOOR - 20;
   ctx.save();
   ctx.translate(pose.x, pose.y - 13);
-  ctx.rotate(Math.sin(time * (falling ? 16 : 3)) * (falling ? 0.2 : 0.07));
-  drawDazedFrog(ctx, falling, time);
+  if (falling) ctx.rotate(Math.sin(time * 8) * 0.1);
+  drawSadFrog(ctx, falling, time);
   ctx.restore();
 }
 
 /** The frog from the front, sitting with its bottom at the origin. */
-function drawDazedFrog(ctx: Ctx, falling: boolean, time: number): void {
+function drawSadFrog(ctx: Ctx, falling: boolean, time: number): void {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  // Drawn twice: first slightly larger, as its outline.
-  for (const [color, grow] of [[FROG_DARK, 2.5], [FROG, 0]] as const) {
-    ctx.fillStyle = color;
-    ctx.strokeStyle = color;
-    const oval = (x: number, y: number, rx: number, ry: number, tilt = 0) => {
-      ctx.beginPath();
-      ctx.ellipse(x, y, rx + grow, ry + grow, tilt, 0, Math.PI * 2);
-      ctx.fill();
-    };
-    for (const side of [-1, 1]) {
-      const kick = falling ? Math.sin(time * 18 + side) * 5 : 0;
-      // Thigh, dangling shin, and a webbed foot.
-      oval(side * 13, -4, 10, 6.5, side * 0.35);
-      ctx.lineWidth = 6 + grow * 2;
-      line(ctx, [[side * 20, -2], [side * 22 + kick, 11]]);
-      ctx.lineWidth = 4 + grow * 2;
-      for (const toe of [-5, 1, 7]) {
-        line(ctx, [[side * 22 + kick, 11], [side * (22 + toe) + kick, 16]]);
-      }
-      // Arms flail on the way down, then droop.
-      ctx.lineWidth = 5 + grow * 2;
-      const hand: Point = falling ? [side * 25, -34 + kick] : [side * 13, -3];
-      line(ctx, [[side * 9, -17], [side * 17, falling ? -24 : -11], hand]);
+  // Each group is drawn twice: first slightly larger, as its outline.
+  const outlined = (shapes: (grow: number) => void) => {
+    for (const [color, grow] of [[FROG_DARK, 2.5], [FROG, 0]] as const) {
+      ctx.fillStyle = color;
+      ctx.strokeStyle = color;
+      shapes(grow);
     }
-    oval(0, -11, 12, 12);
-    oval(0, -28, 17, 11);
+  };
+  const oval = (x: number, y: number, rx: number, ry: number, tilt = 0) => {
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, tilt, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  outlined((grow) => {
+    for (const side of [-1, 1]) {
+      oval(side * 13, -4, 10 + grow, 6.5 + grow, side * 0.35);
+      ctx.lineWidth = 6 + grow * 2;
+      line(ctx, [[side * 20, -2], [side * 21, 11]]);
+      ctx.lineWidth = 4 + grow * 2;
+      for (const toe of [-4, 1, 6]) line(ctx, [[side * 21, 11], [side * (21 + toe), 15]]);
+    }
+    oval(0, -11, 12 + grow, 12 + grow);
+    oval(0, -28, 17 + grow, 11 + grow);
     circle(ctx, -9, -37, 8 + grow);
     circle(ctx, 9, -37, 8 + grow);
-  }
+  });
   ctx.fillStyle = FROG_BELLY;
-  ctx.beginPath();
-  ctx.ellipse(0, -9, 7.5, 8, 0, 0, Math.PI * 2);
-  ctx.fill();
+  oval(0, -9, 7.5, 8);
+  // Arms go on last so the body can't hide them: out while falling, then on its knees.
+  outlined((grow) => {
+    ctx.lineWidth = 5 + grow * 2;
+    for (const side of [-1, 1]) {
+      const hand: Point = falling ? [side * 25, -23] : [side * 16, -4];
+      line(ctx, [[side * 10, -16], [side * (falling ? 18 : 15), falling ? -17 : -11], hand]);
+      circle(ctx, hand[0], hand[1], 3.2 + grow);
+    }
+  });
 
+  const blink = time % 3.2 < 0.14;
   for (const x of [-9, 9]) {
     ctx.fillStyle = '#ffffff';
     circle(ctx, x, -37, 6.5);
-    // Spinning spirals.
-    ctx.strokeStyle = '#1b1b2f';
-    ctx.lineWidth = 1.5;
+    ctx.fillStyle = '#1b1b2f';
+    circle(ctx, x, falling ? -37 : -34.5, 3);
+    if (falling) continue;
+    // Heavy lids, sloping down at the outside.
+    ctx.save();
     ctx.beginPath();
-    for (let k = 0; k <= 22; k++) {
-      const a = k * 0.5 + time * 4;
-      ctx.lineTo(x + Math.cos(a) * k * 0.23, -37 + Math.sin(a) * k * 0.23);
-    }
-    ctx.stroke();
+    ctx.arc(x, -37, 7, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = FROG;
+    const outer = Math.sign(x) * 8;
+    const low = blink ? -29 : -35.5;
+    const high = blink ? -29 : -40.5;
+    polygon(ctx, [[x - outer, -48], [x + outer, -48], [x + outer, low], [x - outer, high]]);
+    ctx.strokeStyle = FROG_DARK;
+    ctx.lineWidth = 2;
+    line(ctx, [[x + outer, low], [x - outer, high]]);
+    ctx.restore();
   }
-  ctx.strokeStyle = FROG_DARK;
-  ctx.fillStyle = '#7a2331';
-  ctx.lineWidth = 2.4;
   ctx.beginPath();
   if (falling) {
-    ctx.ellipse(0, -24, 5, 5.5, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#7a2331';
+    ctx.ellipse(0, -24, 4, 4, 0, 0, Math.PI * 2);
     ctx.fill();
-    return;
-  }
-  // A sad mouth, and stars going round its head.
-  ctx.moveTo(-7, -21);
-  ctx.quadraticCurveTo(0, -28, 7, -21);
-  ctx.stroke();
-  for (let i = 0; i < 3; i++) {
-    const a = time * 3 + (i * Math.PI * 2) / 3;
-    const size = 4.5 + Math.sin(a) * 1.2;
-    const star: Point[] = [];
-    for (let k = 0; k < 10; k++) {
-      const r = k % 2 ? size * 0.45 : size;
-      const b = (k * Math.PI) / 5 - Math.PI / 2;
-      star.push([Math.cos(a) * 23 + Math.cos(b) * r, -53 + Math.sin(a) * 6 + Math.sin(b) * r]);
-    }
-    ctx.strokeStyle = '#7a5200';
-    ctx.lineWidth = 2.5;
-    outline(ctx, star);
-    ctx.fillStyle = '#ffd60a';
-    polygon(ctx, star);
+  } else {
+    ctx.strokeStyle = FROG_DARK;
+    ctx.lineWidth = 2.4;
+    ctx.moveTo(-6, -21.5);
+    ctx.quadraticCurveTo(0, -26, 6, -21.5);
+    ctx.stroke();
   }
 }
 

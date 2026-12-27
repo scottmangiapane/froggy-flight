@@ -55,6 +55,8 @@ export interface Bed {
   w: number;
   /** World time of the last bounce, for drawing. */
   hitAt: number;
+  /** Where it landed. */
+  hitX: number;
 }
 
 /** Robot vacuum: patrols from x to x + w and blows air upward. */
@@ -186,6 +188,16 @@ export interface Storm {
   phase: number;
 }
 
+export type PlantKind = 'fern' | 'snake' | 'rubber' | 'hanging';
+
+/** A house plant against the back wall. Only for show. */
+export interface Plant {
+  kind: PlantKind;
+  x: number;
+  /** Differs between plants of the same kind. */
+  size: number;
+}
+
 export interface World {
   rng: () => number;
   /** Seconds since launch; drives everything that moves by itself. */
@@ -213,6 +225,7 @@ export interface World {
   people: Person[];
   cords: PullCord[];
   storms: Storm[];
+  plants: Plant[];
   bugs: Bug[];
   cats: Cat[];
 }
@@ -279,6 +292,7 @@ export function createWorld(seed: number): World {
     people: [],
     cords: [],
     storms: [],
+    plants: [],
     bugs: [{ kind: 'fly', x: 360, y: mix(230, 350, rng()), phase: 0, reach: 100, state: 'free' }],
     cats: [],
   };
@@ -314,6 +328,7 @@ export function trimWorld(w: World, x: number): void {
   w.people = w.people.filter((p) => p.x + 300 > x);
   w.cords = w.cords.filter((c) => c.x > x);
   w.storms = w.storms.filter((s) => s.x + s.w > x);
+  w.plants = w.plants.filter((p) => p.x > x);
 }
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
@@ -742,6 +757,12 @@ function addChunk(w: World): void {
   const counter = (cx: number, width: number) =>
     w.solids.push({ kind: 'counter', x: cx, y: COUNTER, w: width, h: FLOOR - COUNTER });
   const finish = (end: number, space = mix(330, 200, d)) => {
+    // Often a plant in the gap that follows.
+    if (rng() < 0.6) {
+      const kinds: PlantKind[] = ['fern', 'snake', 'rubber', 'hanging'];
+      const kind = kinds[Math.floor(rng() * kinds.length)]!;
+      w.plants.push({ kind, x: end + Math.max(50, space * 0.45), size: range(0.85, 1.15) });
+    }
     w.cursor = end + space;
   };
 
@@ -1088,7 +1109,7 @@ function addPerson(
 }
 
 function addBed(w: World, kind: Bed['kind'], x: number, width: number): number {
-  w.beds.push({ kind, x, y: FLOOR - BED_KINDS[kind].height, w: width, hitAt: -9 });
+  w.beds.push({ kind, x, y: FLOOR - BED_KINDS[kind].height, w: width, hitAt: -9, hitX: x });
   return width;
 }
 
