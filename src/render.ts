@@ -7,6 +7,8 @@ import { gustPower, gustWarning, lightning, SEAT, stoveHeat } from './world.ts';
 import type { Person, PullCord, Storm, Stove, Toaster } from './world.ts';
 import { birdPose, type BugKind, bugPose, CEILING, catPose, fanPower, FLOOR, VACUUM_DRAFT, VACUUM_HEIGHT } from './world.ts';
 import { SWING_RADIUS, swingPose, VACUUM_WIDTH, vacuumX, WORLD_HEIGHT } from './world.ts';
+import { DISH_RADIUS, dishPose, SHOWER_HEAD } from './world.ts';
+import type { Dishwasher, Mirror, Shower } from './world.ts';
 import { athletePose, BAG, bedTop, PLATE_RADIUS, TUCKED } from './world.ts';
 import type { Athlete, Bed, Bird, Bug, Plant, Cat, Swing, Fan, Room, Solid, Theme, Vacuum, Vent } from './world.ts';
 
@@ -82,6 +84,9 @@ export function render(display: Display, scene: Scene): void {
   for (const s of world.storms) {
     if (visible(s.x, s.x + s.w)) drawWindow(ctx, s, paletteAt(s.x), world.time, time, darkAt(s.x), wake);
   }
+  for (const m of world.mirrors) {
+    if (visible(m.x, m.x + m.w)) drawMirror(ctx, m, paletteAt(m.x), scene);
+  }
   for (const p of world.plants) {
     if (visible(p.x, p.x)) drawPlant(ctx, p, paletteAt(p.x), darkAt(p.x), time, wake);
   }
@@ -98,6 +103,12 @@ export function render(display: Display, scene: Scene): void {
   }
   for (const b of world.beds) {
     if (visible(b.x, b.x + b.w)) drawBed(ctx, b, paletteAt(b.x), world.time, darkAt(b.x));
+  }
+  for (const s of world.showers) {
+    if (visible(s.x, s.x + s.w)) drawShower(ctx, s, paletteAt(s.x), time);
+  }
+  for (const p of world.dishwashers) {
+    if (visible(p.x - 200, p.x + 200)) drawDishwasherBody(ctx, p, darkAt(p.x), plane, world.time);
   }
   // Chairs go behind the people sitting on them.
   for (const s of world.solids) {
@@ -123,6 +134,9 @@ export function render(display: Display, scene: Scene): void {
   }
   for (const p of world.people) {
     if (visible(p.x - 200, p.x + 200)) drawPersonArm(ctx, p, paletteAt(p.x), darkAt(p.x), world.time);
+  }
+  for (const p of world.dishwashers) {
+    if (visible(p.x - 300, p.x + 200)) drawDishwashing(ctx, p, paletteAt(p.x), darkAt(p.x), time);
   }
   for (const c of world.cords) {
     if (visible(c.x, c.x)) drawPullCord(ctx, c, paletteAt(c.x), world.time, time, darkAt(c.x));
@@ -183,6 +197,23 @@ function drawRoom(ctx: Ctx, room: Room, dark: boolean, left: number, right: numb
   ctx.fillStyle = p.wall;
   ctx.fillRect(x0, y0, x1 - x0 + 1, y1 - y0);
 
+  if (room.theme === 'kitchen' || room.theme === 'bathroom') {
+    // Tiles along the lower wall.
+    const rows = room.theme === 'kitchen' ? 4 : 6;
+    const tile = 44;
+    const from = FLOOR - rows * tile;
+    ctx.fillStyle = p.decor2;
+    ctx.fillRect(x0, from, x1 - x0 + 1, rows * tile);
+    ctx.fillStyle = blend(p.decor2, p.decor, 0.55);
+    for (let row = 0; row < rows; row++) {
+      for (let i = Math.floor(x0 / tile); i * tile < x1; i++) {
+        if ((i + row) % 2 === 0) ctx.fillRect(i * tile, from + row * tile, tile, tile);
+      }
+    }
+    ctx.fillStyle = p.decor;
+    ctx.fillRect(x0, from - 10, x1 - x0 + 1, 10);
+  }
+
   // Background shapes scroll slightly slower than the room for depth.
   const shift = left * 0.25;
   const spacing = 430;
@@ -200,7 +231,11 @@ function drawRoom(ctx: Ctx, room: Room, dark: boolean, left: number, right: numb
 
 /** Each theme has its own background shapes. */
 function decorFor(theme: Theme, i: number): number {
-  const kinds = { living: [0, 1, 4, 3], bedroom: [6, 1, 0, 3], workshop: [5, 3, 7], kitchen: [8, 0, 5, 3], gym: [9, 3, 10] }[theme];
+  const kinds = { living: [0, 1, 4, 3], bedroom: [6, 1, 0, 3], workshop: [5, 3, 7], kitchen: [11, 8, 0, 12, 3],
+    gym: [9, 3, 10],
+    bathroom: [13, 14, 1],
+    office: [15, 3, 0, 5],
+  }[theme];
   return kinds[((i % kinds.length) + kinds.length) % kinds.length]!;
 }
 
@@ -267,6 +302,81 @@ function drawDecor(ctx: Ctx, x: number, kind: number, p: Palette): void {
       circle(ctx, x + 160, 290, 6);
       circle(ctx, x + 60, 295, 4);
       break;
+    case 11: // Plates on a rack, and mugs hanging below.
+      box(ctx, x, 262, 280, 12, 6);
+      ctx.fill();
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = p.decor;
+        circle(ctx, x + 40 + i * 66, 230, 31);
+        ctx.fillStyle = p.decor2;
+        circle(ctx, x + 40 + i * 66, 230, 19);
+        ctx.fillStyle = p.decor;
+        box(ctx, x + 24 + i * 66, 292, 30, 32, [3, 3, 9, 9]);
+        ctx.fill();
+        ctx.fillRect(x + 37 + i * 66, 270, 4, 26);
+      }
+      break;
+    case 12: // Utensils on a rail: ladle, spatula, whisk, spoon.
+      box(ctx, x, 180, 230, 10, 5);
+      ctx.fill();
+      for (let i = 0; i < 4; i++) {
+        ctx.fillRect(x + 30 + i * 54, 186, 8, 84);
+        const cx = x + 34 + i * 54;
+        if (i === 1) {
+          box(ctx, cx - 17, 262, 34, 46, 6);
+          ctx.fill();
+          ctx.fillStyle = p.decor2;
+          for (const slot of [-8, 0, 8]) ctx.fillRect(cx + slot - 2, 272, 4, 26);
+          ctx.fillStyle = p.decor;
+        } else {
+          ctx.beginPath();
+          ctx.ellipse(cx, 288, i === 2 ? 15 : 20, i === 0 ? 18 : 28, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      break;
+    case 13: // Towels on a rail.
+      box(ctx, x, 210, 240, 10, 5);
+      ctx.fill();
+      for (const [tx, tw, th] of [[24, 84, 150], [130, 70, 110]] as const) {
+        ctx.fillStyle = p.decor;
+        box(ctx, x + tx, 206, tw, th, [6, 6, 3, 3]);
+        ctx.fill();
+        ctx.fillStyle = p.decor2;
+        ctx.fillRect(x + tx, 206 + th - 34, tw, 8);
+        ctx.fillRect(x + tx, 206 + th - 20, tw, 8);
+      }
+      break;
+    case 14: // Porthole with a little boat.
+      circle(ctx, x + 100, 240, 96);
+      ctx.fillStyle = p.decor2;
+      circle(ctx, x + 100, 240, 78);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x + 100, 240, 78, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = p.decor;
+      ctx.fillRect(x, 268, 200, 60);
+      polygon(ctx, [[x + 66, 250], [x + 134, 250], [x + 120, 272], [x + 80, 272]]);
+      polygon(ctx, [[x + 98, 188], [x + 98, 244], [x + 68, 244]]);
+      polygon(ctx, [[x + 104, 200], [x + 104, 244], [x + 126, 244]]);
+      ctx.restore();
+      break;
+    case 15: // Whiteboard with a rising chart.
+      box(ctx, x, 150, 290, 190, 10);
+      ctx.fill();
+      ctx.fillStyle = p.decor2;
+      box(ctx, x + 11, 161, 268, 168, 5);
+      ctx.fill();
+      ctx.fillStyle = p.decor;
+      for (let i = 0; i < 4; i++) ctx.fillRect(x + 32 + i * 30, 300 - i * 24, 20, 14 + i * 24);
+      ctx.strokeStyle = p.decor;
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      line(ctx, [[x + 178, 200], [x + 252, 200]]);
+      line(ctx, [[x + 178, 226], [x + 232, 226]]);
+      circle(ctx, x + 216, 280, 26);
+      break;
     case 9: // Dumbbells on a rack.
       for (const y of [230, 310]) {
         ctx.fillStyle = p.decor;
@@ -314,6 +424,9 @@ function drawDecor(ctx: Ctx, x: number, kind: number, p: Palette): void {
       ctx.fill();
   }
 }
+
+/** An even-looking but patternless 0 to 1 for each i. */
+const scatter = (i: number) => Math.abs(Math.sin(i * 12.9898 + 4.1) * 43758.5453) % 1;
 
 const airTextures = new Map<string, HTMLCanvasElement>();
 
@@ -463,7 +576,7 @@ function drawGust(ctx: Ctx, s: Storm, power: number, time: number, dark: boolean
     ctx.lineWidth = 4;
     for (let i = 0; i < 46; i++) {
       const u = (time * 1.9 + i * 0.381) % 1;
-      const across = (i * 0.7549) % 1;
+      const across = scatter(i);
       const x = s.x + across * s.w + direction * (u - 0.5) * 120;
       const y = CEILING + 20 + u * (height - 60);
       ctx.globalAlpha = 0.9 * power * Math.sin(across * Math.PI);
@@ -498,6 +611,22 @@ function drawSteam(ctx: Ctx, f: Fan, time: number): void {
 
 function drawToast(ctx: Ctx, t: Toaster, worldTime: number, dark: boolean): void {
   for (const pose of toastPoses(t, worldTime)) {
+    if (t.kind === 'paper') {
+      if (dark) drawGlow(ctx, pose.x, pose.y, 40, '#ffffff');
+      ctx.save();
+      ctx.translate(pose.x, pose.y);
+      ctx.rotate(pose.angle);
+      ctx.fillStyle = '#26324a';
+      box(ctx, -18, -23, 36, 46, 4);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      box(ctx, -15.5, -20.5, 31, 41, 2);
+      ctx.fill();
+      ctx.fillStyle = '#9aa7bf';
+      for (const y of [-12, -4, 4, 12]) ctx.fillRect(-9, y, y === 12 ? 11 : 18, 3);
+      ctx.restore();
+      continue;
+    }
     if (dark) drawGlow(ctx, pose.x, pose.y, 44, '#ffb347');
     ctx.save();
     ctx.translate(pose.x, pose.y);
@@ -512,8 +641,23 @@ function drawToast(ctx: Ctx, t: Toaster, worldTime: number, dark: boolean): void
   }
 }
 
+/** A light that blinks faster as paper is about to shoot out. */
+function drawPrinterLight(ctx: Ctx, t: Toaster, worldTime: number): void {
+  const heat = toasterHeat(t, worldTime);
+  const on = heat > 0 && Math.sin(heat * heat * 40) > 0;
+  ctx.fillStyle = on ? '#ff4d4d' : '#5ad17a';
+  circle(ctx, t.x + 44, t.y + 16, 5);
+  if (on) drawGlow(ctx, t.x + 44, t.y + 16, 34, '#ff4d4d');
+  if (heat > 0) {
+    // The next sheet creeps out.
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(t.x - 16, t.y - 16 * heat, 32, 16 * heat);
+  }
+}
+
 /** The slots glow as the toast is about to pop. */
 function drawToasterGlow(ctx: Ctx, t: Toaster, worldTime: number): void {
+  if (t.kind === 'paper') return drawPrinterLight(ctx, t, worldTime);
   const heat = toasterHeat(t, worldTime);
   if (heat === 0) return;
   const rattle = Math.sin(worldTime * 70) * 2 * heat;
@@ -1118,6 +1262,62 @@ function drawBed(ctx: Ctx, b: Bed, p: Palette, worldTime: number, dark: boolean)
     ctx.restore();
     return;
   }
+  if (b.kind === 'chair') {
+    // A swivel chair: a fat cushion on a star base with castors.
+    ctx.strokeStyle = p.solid;
+    ctx.lineWidth = 11;
+    ctx.lineCap = 'round';
+    line(ctx, [[middle, b.y + 40], [middle, FLOOR - 22]]);
+    ctx.lineWidth = 9;
+    line(ctx, [[middle - 46, FLOOR - 13], [middle, FLOOR - 25], [middle + 46, FLOOR - 13]]);
+    ctx.fillStyle = p.solid;
+    for (const x of [-46, 0, 46]) circle(ctx, middle + x, FLOOR - 7, 7);
+    box(ctx, b.x + 14, b.y + 38, b.w - 28, 12, 6);
+    ctx.fill();
+    ctx.fillStyle = p.accent;
+    box(ctx, b.x - squash / 3, y, b.w + (squash * 2) / 3, b.y + 44 - y, 22);
+    ctx.fill();
+    ctx.strokeStyle = p.solid;
+    ctx.lineWidth = 3;
+    ctx.globalAlpha = 0.4;
+    line(ctx, [[b.x + 16, b.y + 30 + squash * 0.3], [b.x + b.w - 16, b.y + 30 + squash * 0.3]]);
+    ctx.globalAlpha = 1;
+    return;
+  }
+  if (b.kind === 'tub') {
+    // A rubber duck bobs in the foam.
+    ctx.save();
+    ctx.translate(b.x + b.w * 0.72, y + 6 + Math.sin(worldTime * 2.2) * 3 - squash);
+    ctx.rotate(Math.sin(worldTime * 1.7) * 0.09);
+    ctx.fillStyle = dark ? blend('#ffd43b', '#0a0d22', 0.6) : '#ffd43b';
+    ctx.strokeStyle = p.solid;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, -14, 24, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    circle(ctx, -13, -33, 13);
+    ctx.fillStyle = '#ff7b00';
+    polygon(ctx, [[-24, -37], [-37, -31], [-24, -28]]);
+    ctx.fillStyle = '#1b1b2f';
+    circle(ctx, -16, -36, 2.6);
+    ctx.restore();
+    // Foam heaped along the top, then the tub on its feet.
+    ctx.fillStyle = dark ? p.decor2 : '#ffffff';
+    box(ctx, b.x + 4, y, b.w - 8, 50, [24, 24, 0, 0]);
+    ctx.fill();
+    for (let i = 0; i < 9; i++) {
+      circle(ctx, b.x + 28 + (i * (b.w - 56)) / 8, y + 13 + Math.sin(i * 2.4 + worldTime * 1.3) * 2, 14 + ((i * 5) % 7));
+    }
+    ctx.fillStyle = p.solid;
+    for (const foot of [b.x + 48, b.x + b.w - 48]) circle(ctx, foot, FLOOR - 10, 10);
+    ctx.fillStyle = p.accent;
+    box(ctx, b.x + 6, b.y + 34, b.w - 12, FLOOR - 12 - b.y - 34, [4, 4, 34, 34]);
+    ctx.fill();
+    ctx.fillStyle = p.solid;
+    box(ctx, b.x, b.y + 28, b.w, 13, 7);
+    ctx.fill();
+    return;
+  }
   if (b.kind === 'beanbag' || b.kind === 'pouf') {
     ctx.save();
     ctx.translate(0, FLOOR);
@@ -1292,6 +1492,355 @@ function drawBird(ctx: Ctx, b: Bird, p: Palette, worldTime: number, time: number
   circle(ctx, -18, -12, 4.5);
   ctx.fillStyle = '#1b1b2f';
   circle(ctx, -19, -12, 2.2);
+  ctx.restore();
+}
+
+/** Something to watch: 0 pong, 1 a bouncing frog, 2 a tiny flight, 3 fish, 4 typing, 5 a chart. */
+function drawScreen(ctx: Ctx, x: number, y: number, w: number, h: number, show: number, time: number): void {
+  /** Bounces between 0 and 1. */
+  const pingpong = (t: number) => Math.abs(((t % 2) + 2) % 2 - 1);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  ctx.translate(x, y);
+  ctx.fillStyle = ['#1b1b3a', '#231942', '#7bdff2', '#0077b6', '#1e2a38', '#fdf6e3'][show]!;
+  ctx.fillRect(0, 0, w, h);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  switch (show) {
+    case 0: {
+      const bx = 14 + pingpong(time * 0.9) * (w - 28);
+      const by = 8 + pingpong(time * 0.67 + 0.3) * (h - 16);
+      ctx.fillStyle = '#5c5c8a';
+      for (let k = 4; k < h; k += 14) ctx.fillRect(w / 2 - 1.5, k, 3, 7);
+      ctx.fillStyle = '#ffffff';
+      // Each bat only hurries once the ball is coming its way.
+      const follow = (near: number) => h / 2 + (by - h / 2) * (0.45 + 0.55 * near) - 13;
+      ctx.fillRect(6, Math.max(0, Math.min(h - 26, follow(1 - bx / w))), 5, 26);
+      ctx.fillRect(w - 11, Math.max(0, Math.min(h - 26, follow(bx / w))), 5, 26);
+      circle(ctx, bx, by, 4.5);
+      break;
+    }
+    case 1: {
+      const fx = 24 + pingpong(time * 0.37) * (w - 48);
+      const fy = 26 + pingpong(time * 0.53) * (h - 44);
+      ctx.fillStyle = ['#5fd068', '#ffd166', '#ff6b9d', '#6cc4f5'][Math.floor(time * 0.37) % 4]!;
+      ctx.beginPath();
+      ctx.ellipse(fx, fy, 20, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      for (const side of [-10, 10]) circle(ctx, fx + side, fy - 12, 8);
+      ctx.fillStyle = '#ffffff';
+      for (const side of [-10, 10]) circle(ctx, fx + side, fy - 13, 5);
+      ctx.fillStyle = '#1b1b2f';
+      for (const side of [-10, 10]) circle(ctx, fx + side + 1, fy - 13, 2.5);
+      break;
+    }
+    case 2: {
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < 3; i++) {
+        const cx = w + 30 - ((time * 26 + i * 90) % (w + 60));
+        circle(ctx, cx, 20 + i * 13, 9);
+        circle(ctx, cx + 11, 22 + i * 13, 7);
+      }
+      ctx.fillStyle = '#5fd068';
+      for (let i = 0; i < 4; i++) circle(ctx, w + 50 - ((time * 60 + i * 80) % (w + 100)), h + 26, 48);
+      const py = h * 0.45 + Math.sin(time * 1.8) * h * 0.2;
+      ctx.translate(w * 0.4, py);
+      ctx.rotate(Math.cos(time * 1.8) * 0.4);
+      ctx.fillStyle = '#ffffff';
+      polygon(ctx, [[18, 0], [-15, -10], [-8, 1]]);
+      ctx.fillStyle = '#a9b8d0';
+      polygon(ctx, [[18, 0], [-8, 1], [-12, 9]]);
+      break;
+    }
+    case 3: {
+      ctx.fillStyle = '#e9c46a';
+      ctx.fillRect(0, h - 10, w, 10);
+      ctx.strokeStyle = '#2a9d8f';
+      ctx.lineWidth = 5;
+      for (const wx of [0.12, 0.2, 0.86]) {
+        const bend = Math.sin(time * 1.6 + wx * 9) * 6;
+        ctx.beginPath();
+        ctx.moveTo(w * wx, h - 6);
+        ctx.quadraticCurveTo(w * wx - bend, h - 28, w * wx + bend, h - 50);
+        ctx.stroke();
+      }
+      const fish = [['#ff7b00', 34, 0.3, 11], ['#ffd166', 24, 0.55, 8], ['#ff6b9d', 42, 0.72, 9]] as const;
+      for (const [color, speed, depth, r] of fish) {
+        const fx = w + 24 - ((time * speed + depth * 200) % (w + 48));
+        const fy = h * depth + Math.sin(time * 2 + speed) * 4;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.ellipse(fx, fy, r * 1.5, r, 0, 0, Math.PI * 2);
+        ctx.fill();
+        polygon(ctx, [[fx + r, fy], [fx + r * 2.4, fy - r * 0.8], [fx + r * 2.4, fy + r * 0.8]]);
+        ctx.fillStyle = '#1b1b2f';
+        circle(ctx, fx - r * 0.8, fy - 2, 2);
+      }
+      break;
+    }
+    case 4: {
+      const colors = ['#ff6b9d', '#ffd166', '#6cc4f5', '#5fd068'];
+      const typed = time * 9;
+      const lineLength = 13;
+      const rows = Math.floor(h / 12) - 1;
+      const current = Math.floor(typed / lineLength);
+      for (let row = 0; row <= rows; row++) {
+        const n = current - rows + row;
+        if (n < 0) continue;
+        const full = 5 + ((n * 7) % 8);
+        const shown = n === current ? Math.min(full, typed % lineLength) : full;
+        const indent = ((n * 3) % 4) * 9;
+        ctx.fillStyle = colors[((n % 4) + 4) % 4]!;
+        box(ctx, 9 + indent, 7 + row * 12, Math.max(4, shown * 6.5), 5, 2.5);
+        ctx.fill();
+      }
+      break;
+    }
+    default: {
+      ctx.strokeStyle = '#d8cfb8';
+      ctx.lineWidth = 2;
+      for (let k = 1; k < 4; k++) line(ctx, [[8, (h * k) / 4], [w - 8, (h * k) / 4]]);
+      ctx.strokeStyle = '#ef476f';
+      ctx.lineWidth = 5;
+      const points: Point[] = [];
+      const u = Math.min(1, (time % 5) / 3.5);
+      for (let k = 0; k <= 20 * u; k++) {
+        points.push([10 + (k * (w - 20)) / 20, h * 0.78 - k * h * 0.028 + Math.sin(k * 1.1) * h * 0.09]);
+      }
+      if (points.length > 1) line(ctx, points);
+    }
+  }
+  ctx.restore();
+}
+
+/** One ornament: books, vase, globe, trophy, picture or cactus. */
+function drawTrinket(ctx: Ctx, s: Solid, p: Palette, rock: number): void {
+  ctx.save();
+  ctx.translate(s.x + s.w / 2, s.y + s.h);
+  ctx.rotate(rock * 0.14);
+  const { w, h } = s;
+  switch (s.look) {
+    case 0:
+      for (const [i, color] of [p.accent, p.solid, p.bright].entries()) {
+        ctx.fillStyle = color;
+        box(ctx, -w / 2 + i * 4, -h / 3 - (i * h) / 3, w - i * 8, h / 3, 3);
+        ctx.fill();
+      }
+      break;
+    case 1:
+      ctx.fillStyle = p.accent;
+      ctx.beginPath();
+      ctx.ellipse(0, -h * 0.34, w / 2, h * 0.34, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(-6, -h, 12, h * 0.5);
+      ctx.fillStyle = p.solid;
+      box(ctx, -10, -h, 20, 6, 3);
+      ctx.fill();
+      break;
+    case 2:
+      ctx.fillStyle = p.solid;
+      box(ctx, -13, -6, 26, 6, 3);
+      ctx.fill();
+      circle(ctx, 0, -h + 22, 22);
+      ctx.fillStyle = p.bright;
+      circle(ctx, 0, -h + 22, 17);
+      ctx.fillStyle = p.accent;
+      ctx.beginPath();
+      ctx.ellipse(-4, -h + 18, 9, 6, 0.6, 0, Math.PI * 2);
+      ctx.fill();
+      circle(ctx, 8, -h + 29, 5);
+      ctx.fillStyle = p.solid;
+      ctx.fillRect(-3, -9, 6, 6);
+      break;
+    case 3:
+      ctx.fillStyle = p.solid;
+      box(ctx, -12, -9, 24, 9, 2);
+      ctx.fill();
+      ctx.fillRect(-3, -20, 6, 14);
+      ctx.fillStyle = p.accent;
+      box(ctx, -w / 2 + 4, -h, w - 8, h * 0.6, [3, 3, 13, 13]);
+      ctx.fill();
+      ctx.fillStyle = p.bright;
+      circle(ctx, 0, -h + 11, 5);
+      break;
+    case 4:
+      ctx.fillStyle = p.solid;
+      box(ctx, -w / 2, -h, w, h, 4);
+      ctx.fill();
+      ctx.fillStyle = p.decor2;
+      ctx.fillRect(-w / 2 + 6, -h + 6, w - 12, h - 12);
+      ctx.fillStyle = FROG;
+      circle(ctx, 0, -h / 2 + 5, 9);
+      circle(ctx, -6, -h / 2 - 4, 4.5);
+      circle(ctx, 6, -h / 2 - 4, 4.5);
+      break;
+    default:
+      ctx.fillStyle = blend(p.accent, '#2f9e5a', 0.75);
+      box(ctx, -8, -h, 16, h - 10, 8);
+      ctx.fill();
+      box(ctx, -15, -h + 14, 8, 15, 4);
+      ctx.fill();
+      box(ctx, 7, -h + 8, 8, 15, 4);
+      ctx.fill();
+      ctx.fillStyle = p.solid;
+      polygon(ctx, [[-14, -18], [14, -18], [10, 0], [-10, 0]]);
+  }
+  ctx.restore();
+}
+
+/** A pale full-length mirror, with the frog going by in it. */
+function drawMirror(ctx: Ctx, m: Mirror, p: Palette, scene: Scene): void {
+  const { plane } = scene.run;
+  ctx.fillStyle = p.decor;
+  box(ctx, m.x - 9, m.y - 9, m.w + 18, m.h + 18, m.w / 2 + 9);
+  ctx.fill();
+  ctx.save();
+  box(ctx, m.x, m.y, m.w, m.h, m.w / 2);
+  ctx.fillStyle = p.decor2;
+  ctx.fill();
+  ctx.clip();
+  ctx.fillStyle = p.wall;
+  polygon(ctx, [[m.x + 10, m.y + m.h], [m.x + m.w * 0.55, m.y], [m.x + m.w * 0.72, m.y], [m.x + 40, m.y + m.h]]);
+  if (scene.crashTime === null && Math.abs(plane.x - m.x - m.w / 2) < m.w + 80) {
+    // Smaller, and set back from the real one so both can be seen.
+    ctx.globalAlpha = 0.6;
+    ctx.translate(plane.x + 34, plane.y - 26);
+    ctx.scale(0.85, 0.85);
+    ctx.translate(-plane.x, -plane.y);
+    drawPlane(ctx, scene, 0);
+  }
+  ctx.restore();
+}
+
+/** Harmless, but wet. */
+function drawShower(ctx: Ctx, s: Shower, p: Palette, time: number): void {
+  const middle = s.x + s.w / 2;
+  ctx.save();
+  ctx.lineCap = 'round';
+  // A pale glass cubicle, a tray and the pipe.
+  ctx.fillStyle = '#ffffff';
+  ctx.globalAlpha = 0.16;
+  ctx.fillRect(s.x, CEILING + 30, s.w, FLOOR - CEILING - 30);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = p.decor;
+  ctx.fillRect(s.x - 5, CEILING + 30, 8, FLOOR - CEILING - 30);
+  ctx.fillRect(s.x + s.w - 3, CEILING + 30, 8, FLOOR - CEILING - 30);
+  box(ctx, s.x - 12, FLOOR - 9, s.w + 24, 12, 5);
+  ctx.fill();
+  ctx.fillRect(middle - 6, CEILING, 12, SHOWER_HEAD - CEILING - 10);
+  box(ctx, middle - 58, SHOWER_HEAD - 16, 116, 18, [16, 16, 4, 4]);
+  ctx.fill();
+  ctx.strokeStyle = '#4f9be8';
+  ctx.lineWidth = 4;
+  const fall = FLOOR - SHOWER_HEAD;
+  for (let i = 0; i < 38; i++) {
+    const u = (time * 1.7 + i * 0.381) % 1;
+    const across = scatter(i) - 0.5;
+    const y = SHOWER_HEAD + 6 + u * (fall - 34);
+    // Spreads out quickly, then falls straight.
+    const x = middle + across * (100 + Math.min(1, u * 3) * (s.w - 116));
+    ctx.globalAlpha = 0.75;
+    line(ctx, [[x, y], [x, y + 24]]);
+  }
+  ctx.fillStyle = '#4f9be8';
+  for (let i = 0; i < 9; i++) {
+    const u = (time * 2.3 + i * 0.381) % 1;
+    ctx.globalAlpha = 0.7 * (1 - u);
+    circle(ctx, s.x + 14 + ((i * 0.618) % 1) * (s.w - 28), FLOOR - 10 - Math.sin(u * Math.PI) * 20, 4);
+  }
+  // Steam.
+  ctx.fillStyle = '#ffffff';
+  for (let i = 0; i < 6; i++) {
+    const u = (time * 0.22 + i * 0.381) % 1;
+    ctx.globalAlpha = 0.28 * Math.sin(u * Math.PI);
+    circle(ctx, s.x + ((i * 0.618) % 1) * s.w + Math.sin(time + i) * 14, FLOOR - 60 - u * 420, 18 + u * 26);
+  }
+  ctx.restore();
+}
+
+/** Their body goes behind the worktop. */
+function drawDishwasherBody(ctx: Ctx, d: Dishwasher, dark: boolean, plane: Plane, worldTime: number): void {
+  const person: Person = {
+    x: d.x, y: d.y, home: d.x, standing: true, grabs: d.t >= 0, walk: 0, phase: 0, look: d.look,
+    t: -1, startledAt: d.t >= 0 ? worldTime - d.t : -1, targetX: 0, targetY: 0,
+  };
+  drawPersonBody(ctx, person, dark, plane, worldTime);
+}
+
+/** The tap, the suds, their arms and the plate. */
+function drawDishwashing(ctx: Ctx, d: Dishwasher, p: Palette, dark: boolean, time: number): void {
+  const look = features(d.look);
+  const sleeve = dark ? blend(look.shirt, '#0a0d22', 0.84) : look.shirt;
+  const skin = dark ? blend(look.skin, '#0a0d22', 0.55) : look.skin;
+  const china = dark ? '#aab4dd' : '#ffffff';
+  const dish = dishPose(d);
+  const top = d.y + 63;
+  ctx.save();
+  ctx.lineCap = 'round';
+  // Tap and running water, off to the side.
+  ctx.strokeStyle = '#4f9be8';
+  ctx.lineWidth = 5;
+  line(ctx, [[d.x + 34, top - 30], [d.x + 34, top - 4]]);
+  ctx.strokeStyle = p.solid;
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.moveTo(d.x + 60, top);
+  ctx.lineTo(d.x + 60, top - 34);
+  ctx.quadraticCurveTo(d.x + 58, top - 48, d.x + 34, top - 40);
+  ctx.stroke();
+
+  const plate = (x: number, y: number, angle: number) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    // Tumbling edge over edge.
+    ctx.scale(1, dish.phase === 'air' ? 0.55 + 0.45 * Math.abs(Math.cos(angle)) : 1);
+    ctx.fillStyle = p.solid;
+    circle(ctx, 0, 0, DISH_RADIUS + 3);
+    ctx.fillStyle = china;
+    circle(ctx, 0, 0, DISH_RADIUS);
+    ctx.fillStyle = p.accent;
+    circle(ctx, 0, 0, DISH_RADIUS - 8);
+    ctx.fillStyle = china;
+    circle(ctx, 0, 0, DISH_RADIUS - 11);
+    ctx.restore();
+  };
+  if (dish.phase === 'smashed') {
+    const out = 1 - Math.exp(-dish.since * 7);
+    for (let i = 0; i < 7; i++) {
+      const across = (i - 3) * 13 * out;
+      const hop = Math.max(0, Math.sin(Math.min(1, dish.since * 2.4) * Math.PI)) * (18 + ((i * 13) % 30));
+      ctx.save();
+      ctx.translate(dish.x + across, FLOOR - 6 - hop);
+      ctx.rotate(i * 1.3 + out * 2);
+      ctx.fillStyle = i % 2 ? china : p.accent;
+      polygon(ctx, [[-9, 5], [8, 6], [1, -8]]);
+      ctx.restore();
+    }
+  } else {
+    if (dark) drawGlow(ctx, dish.x, dish.y, 40, '#ffffff');
+    plate(dish.x, dish.y, dish.angle);
+  }
+
+  const shoulder = d.y - 47;
+  const cheeks = dish.phase === 'held' ? 0 : Math.min(1, dish.since / 0.15);
+  // Hands to cheeks for a moment, then back to the sink.
+  const calm = d.t > 2.2 ? Math.min(1, (d.t - 2.2) / 0.3) : 0;
+  const up = cheeks * (1 - calm);
+  const scrub = d.t < 0 ? Math.sin(time * 9) * 7 : 0;
+  const mixTo = (a: number, b: number) => a + (b - a) * up;
+  drawArm(ctx, [d.x + 27, shoulder], [mixTo(d.x - 18 + scrub, d.x + 31), mixTo(d.y + 32 + scrub * 0.5, d.y - 74)], 16, 0, p.solid, sleeve, skin);
+  drawArm(ctx, [d.x - 27, shoulder], [mixTo(d.x - 62, d.x - 31), mixTo(d.y + 44, d.y - 74)], -14, 0, p.solid, sleeve, skin);
+  // Suds heaped in the sink, with a few drifting off.
+  ctx.fillStyle = dark ? p.decor2 : '#ffffff';
+  for (let i = 0; i < 6; i++) circle(ctx, d.x - 52 + i * 17, top - 2, 10 + ((i * 5) % 6));
+  for (let i = 0; i < 4; i++) {
+    const u = (time * 0.35 + i * 0.27) % 1;
+    ctx.globalAlpha = 0.7 * (1 - u);
+    circle(ctx, d.x - 40 + i * 22 + Math.sin(time * 2 + i) * 8, top - 14 - u * 110, 4 + (i % 3) * 2);
+  }
   ctx.restore();
 }
 
@@ -1491,6 +2040,219 @@ function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: boolean, 
       ctx.fillStyle = p.accent;
       for (let i = 0; i < 3; i++) ctx.fillRect(s.x + 9, s.y + 10 + i * 19, s.w - 18, 14);
       break;
+    case 'basin':
+      ctx.strokeStyle = p.solid;
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(s.x + s.w - 14, s.y + s.h);
+      ctx.lineTo(s.x + s.w - 14, s.y + 12);
+      ctx.quadraticCurveTo(s.x + s.w - 18, s.y + 3, s.x + s.w - 38, s.y + 5);
+      ctx.stroke();
+      ctx.fillStyle = dark ? p.decor2 : '#ffffff';
+      ctx.lineWidth = 5;
+      box(ctx, s.x + 3, s.y + 13, s.w - 32, s.h - 13, [4, 4, 20, 20]);
+      ctx.stroke();
+      ctx.fill();
+      break;
+    case 'post':
+      // Wound with rope.
+      ctx.fillRect(s.x, s.y, s.w, s.h);
+      ctx.fillStyle = p.decor;
+      for (let y = s.y + 8; y < FLOOR - 16; y += 11) ctx.fillRect(s.x + 3, y, s.w - 6, 5);
+      ctx.fillStyle = p.solid;
+      box(ctx, s.x - 30, FLOOR - 12, s.w + 60, 12, [6, 6, 0, 0]);
+      ctx.fill();
+      break;
+    case 'perch':
+      ctx.fillStyle = p.accent;
+      box(ctx, s.x, s.y, s.w, s.h, 8);
+      ctx.fill();
+      break;
+    case 'duct':
+      box(ctx, s.x, s.y, s.w, s.h, [0, 0, 6, 6]);
+      ctx.fill();
+      break;
+    case 'hood':
+      box(ctx, s.x, s.y, s.w, s.h, [20, 20, 6, 6]);
+      ctx.fill();
+      ctx.fillStyle = p.accent;
+      ctx.fillRect(s.x, s.y + s.h - 15, s.w, 9);
+      ctx.fillStyle = '#fff3bf';
+      for (const x of [46, s.w - 46]) circle(ctx, s.x + x, s.y + s.h - 1, 6);
+      break;
+    case 'pan': {
+      // Left rocking once the plane has gone by.
+      const r = s.w / 2;
+      ctx.save();
+      ctx.translate(s.x + r, CEILING);
+      ctx.rotate(-wake(s.x, s.y) * 0.16);
+      ctx.translate(-s.x - r, -CEILING);
+      ctx.fillRect(s.x + r - 6, s.y - 46, 12, 52);
+      circle(ctx, s.x + r, s.y + r, r);
+      ctx.fillStyle = s.look! % 2 ? p.bright : p.accent;
+      if (dark) ctx.fillStyle = p.accent;
+      circle(ctx, s.x + r, s.y + r, r - 7);
+      ctx.fillStyle = p.solid;
+      ctx.globalAlpha = 0.25;
+      circle(ctx, s.x + r, s.y + r, r - 16);
+      ctx.restore();
+      break;
+    }
+    case 'plates':
+      for (let i = 0; i < 5; i++) {
+        ctx.fillStyle = i % 2 ? p.solid : dark ? p.decor2 : '#ffffff';
+        box(ctx, s.x + (i % 2) * 3, s.y + s.h - 9 - i * 8.7, s.w - (i % 2) * 6, 9, 4);
+        ctx.fill();
+      }
+      break;
+    case 'media':
+      box(ctx, s.x, s.y, s.w, s.h - 8, 6);
+      ctx.fill();
+      ctx.fillRect(s.x + 16, FLOOR - 10, 12, 10);
+      ctx.fillRect(s.x + s.w - 28, FLOOR - 10, 12, 10);
+      ctx.fillStyle = p.accent;
+      box(ctx, s.x + 10, s.y + 12, 74, s.h - 32, 4);
+      ctx.fill();
+      box(ctx, s.x + s.w - 84, s.y + 12, 74, s.h - 32, 4);
+      ctx.fill();
+      // A games console, with its light on.
+      ctx.fillStyle = p.decor2;
+      box(ctx, s.x + 102, s.y + 34, 66, 16, 4);
+      ctx.fill();
+      ctx.fillStyle = '#5ad17a';
+      circle(ctx, s.x + 158, s.y + 42, 3);
+      break;
+    case 'tv':
+      ctx.fillRect(s.x + s.w / 2 - 30, s.y + s.h - 14, 60, 14);
+      box(ctx, s.x, s.y, s.w, s.h - 10, 9);
+      ctx.fill();
+      if (dark) drawGlow(ctx, s.x + s.w / 2, s.y + s.h / 2, 190, '#a5e8ff');
+      drawScreen(ctx, s.x + 8, s.y + 8, s.w - 16, s.h - 26, s.look ?? 0, time);
+      break;
+    case 'monitor':
+      ctx.fillRect(s.x + s.w / 2 - 7, s.y + s.h - 26, 14, 22);
+      box(ctx, s.x + s.w / 2 - 30, s.y + s.h - 7, 60, 7, 3);
+      ctx.fill();
+      box(ctx, s.x, s.y, s.w, s.h - 22, 8);
+      ctx.fill();
+      if (dark) drawGlow(ctx, s.x + s.w / 2, s.y + 45, 150, '#a5e8ff');
+      drawScreen(ctx, s.x + 7, s.y + 7, s.w - 14, s.h - 36, [4, 5, 0, 1, 2][s.look ?? 0]!, time);
+      break;
+    case 'wardrobe': {
+      box(ctx, s.x, s.y, s.w, s.h - 10, [10, 10, 4, 4]);
+      ctx.fill();
+      ctx.fillRect(s.x + 12, FLOOR - 12, 18, 12);
+      ctx.fillRect(s.x + s.w - 30, FLOOR - 12, 18, 12);
+      const door = (s.w - 30) / 2;
+      for (const x of [s.x + 11, s.x + 19 + door]) {
+        ctx.fillStyle = p.accent;
+        box(ctx, x, s.y + 16, door, s.h - 84, 6);
+        ctx.fill();
+        box(ctx, x, FLOOR - 58, door, 36, 6);
+        ctx.fill();
+        ctx.fillStyle = p.solid;
+        circle(ctx, x + door / 2, FLOOR - 40, 5);
+      }
+      ctx.fillStyle = p.solid;
+      for (const x of [-12, 12]) box(ctx, s.x + s.w / 2 + x - 3, s.y + s.h * 0.4, 6, 34, 3), ctx.fill();
+      // A sleeve caught in the door.
+      ctx.fillStyle = p.bright;
+      if (dark) ctx.fillStyle = p.decor2;
+      box(ctx, s.x + s.w / 2 - 7, s.y + s.h * 0.62, 24, 44, [3, 3, 9, 9]);
+      ctx.fill();
+      break;
+    }
+    case 'shelf':
+      box(ctx, s.x, s.y, s.w, s.h, 6);
+      ctx.fill();
+      // Brackets are background.
+      ctx.fillStyle = p.decor;
+      for (const x of [s.x + 34, s.x + s.w - 34]) polygon(ctx, [[x - 5, s.y + s.h], [x + 5, s.y + s.h], [x + 5, s.y + s.h + 30]]);
+      break;
+    case 'trinket':
+      drawTrinket(ctx, s, p, wake(s.x, s.y));
+      break;
+    case 'toilet':
+      // Bowl, seat and foot.
+      ctx.fillStyle = dark ? p.decor2 : '#ffffff';
+      ctx.strokeStyle = p.solid;
+      ctx.lineWidth = 6;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(s.x + 6, s.y + 14);
+      ctx.quadraticCurveTo(s.x + 10, s.y + 52, s.x + 36, s.y + 56);
+      ctx.lineTo(s.x + 30, FLOOR - 4);
+      ctx.lineTo(s.x + 84, FLOOR - 4);
+      ctx.lineTo(s.x + 84, s.y + 14);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fill();
+      ctx.fillStyle = p.accent;
+      box(ctx, s.x, s.y, s.w, 15, 7);
+      ctx.fill();
+      break;
+    case 'cistern':
+      ctx.fillStyle = dark ? p.decor2 : '#ffffff';
+      ctx.strokeStyle = p.solid;
+      ctx.lineWidth = 6;
+      box(ctx, s.x + 4, s.y + 12, s.w - 8, s.h - 16, 6);
+      ctx.stroke();
+      ctx.fill();
+      ctx.fillStyle = p.solid;
+      box(ctx, s.x, s.y, s.w, 14, 5);
+      ctx.fill();
+      box(ctx, s.x - 4, s.y + 26, 16, 7, 3);
+      ctx.fill();
+      break;
+    case 'printer':
+      box(ctx, s.x, s.y, s.w, s.h, [12, 12, 5, 5]);
+      ctx.fill();
+      ctx.fillStyle = p.accent;
+      box(ctx, s.x + 8, s.y + 26, s.w - 16, 12, 4);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      if (dark) ctx.fillStyle = p.decor2;
+      ctx.fillRect(s.x + 24, s.y + 31, s.w - 48, 11);
+      break;
+    case 'filing':
+      box(ctx, s.x + 1, s.y, s.w - 2, s.h, [8, 8, 0, 0]);
+      ctx.fill();
+      for (let y = s.y + 9; y + 60 < FLOOR; y += 72) {
+        ctx.fillStyle = p.accent;
+        box(ctx, s.x + 9, y, s.w - 18, 63, 5);
+        ctx.fill();
+        ctx.fillStyle = p.solid;
+        box(ctx, s.x + s.w / 2 - 15, y + 32, 30, 7, 3);
+        ctx.fill();
+        ctx.fillStyle = p.decor2;
+        ctx.fillRect(s.x + s.w / 2 - 12, y + 12, 24, 12);
+      }
+      break;
+    case 'cooler': {
+      box(ctx, s.x, s.y + 92, s.w, s.h - 92, [8, 8, 4, 4]);
+      ctx.fill();
+      ctx.fillStyle = dark ? '#33507f' : '#6cc4f5';
+      ctx.strokeStyle = p.solid;
+      ctx.lineWidth = 5;
+      box(ctx, s.x + 5, s.y + 3, s.w - 10, 80, [20, 20, 10, 10]);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = p.solid;
+      ctx.fillRect(s.x + 20, s.y + 80, s.w - 40, 16);
+      // Glug.
+      ctx.fillStyle = '#ffffff';
+      ctx.globalAlpha = 0.8;
+      for (let i = 0; i < 3; i++) {
+        const u = (time * 0.5 + i * 0.37) % 1;
+        circle(ctx, s.x + 24 + i * 11, s.y + 74 - u * 56, 3 + i);
+      }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = p.accent;
+      box(ctx, s.x + 14, s.y + 112, s.w - 28, 34, 5);
+      ctx.fill();
+      break;
+    }
     case 'rack': {
       // A frame with rows of dumbbells.
       ctx.fillRect(s.x, s.y, 12, s.h);

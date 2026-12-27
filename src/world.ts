@@ -6,8 +6,10 @@ export const WORLD_HEIGHT = 720;
 export const CEILING = 36;
 export const FLOOR = 672;
 
-export type SolidKind = 'table' | 'lamp' | 'cord' | 'bookcase' | 'wall' | 'blades' | 'fan' | 'cabinet' | 'crate' | 'counter' | 'stove' | 'toaster' | 'kettle' | 'fridge' | 'seat' | 'rack';
-export type Theme = 'living' | 'bedroom' | 'workshop' | 'kitchen' | 'gym';
+export type SolidKind = 'table' | 'lamp' | 'cord' | 'bookcase' | 'wall' | 'blades' | 'fan' | 'cabinet' | 'crate' | 'counter' | 'stove' | 'toaster' | 'kettle' | 'fridge' | 'seat' | 'rack'
+  | 'duct' | 'hood' | 'pan' | 'plates' | 'media' | 'tv' | 'wardrobe' | 'shelf' | 'trinket' | 'toilet' | 'cistern'
+  | 'monitor' | 'printer' | 'filing' | 'cooler' | 'post' | 'perch' | 'basin';
+export type Theme = 'living' | 'bedroom' | 'workshop' | 'kitchen' | 'gym' | 'bathroom' | 'office';
 
 export interface Solid {
   kind: SolidKind;
@@ -15,6 +17,8 @@ export interface Solid {
   y: number;
   w: number;
   h: number;
+  /** Picks between versions of the same kind: what's on a screen, or which ornament. */
+  look?: number;
 }
 
 export interface Vent {
@@ -36,7 +40,7 @@ export interface Fan {
   period: number;
 }
 
-export type BedKind = 'bed' | 'sofa' | 'armchair' | 'beanbag' | 'pouf' | 'ball';
+export type BedKind = 'bed' | 'sofa' | 'armchair' | 'beanbag' | 'pouf' | 'ball' | 'tub' | 'chair';
 
 interface BedShape {
   height: number;
@@ -54,6 +58,8 @@ export const BED_KINDS: Record<BedKind, BedShape> = {
   armchair: { height: 118, power: 1, round: 36, depth: 40 },
   beanbag: { height: 78, power: 0.95, round: 'dome', depth: 42 },
   pouf: { height: 76, power: 1.3, round: 'dome', depth: 42 },
+  chair: { height: 112, power: 1.2, round: 22, depth: 36 },
+  tub: { height: 104, power: 1.05, round: 26, depth: 34 },
   ball: { height: 150, power: 1.2, round: 'ball', depth: 62 },
 };
 
@@ -149,8 +155,9 @@ export interface Swing {
   phase: number;
 }
 
-/** Pops two slices of toast on a cycle. x is its middle, y its top. */
+/** Pops up two slices of toast, or sheets of paper, on a cycle. x is its middle, y its top. */
 export interface Toaster {
+  kind: 'toast' | 'paper';
   x: number;
   y: number;
   period: number;
@@ -189,6 +196,31 @@ export interface Person {
   /** Where they grab, fixed when the arm shoots out. */
   targetX: number;
   targetY: number;
+}
+
+/** Someone washing up, who fumbles a plate when the plane gets close. */
+export interface Dishwasher {
+  x: number;
+  /** Chest height. */
+  y: number;
+  /** See LOOKS. */
+  look: number;
+  /** Seconds since they noticed the plane, or -1. */
+  t: number;
+}
+
+/** Running water, which soaks the paper. */
+export interface Shower {
+  x: number;
+  w: number;
+}
+
+/** A mirror on the back wall. The plane shows up in it as it passes. */
+export interface Mirror {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 /** Someone working out, over and over. They never go for the plane. */
@@ -247,9 +279,9 @@ export interface World {
   hadVent: boolean;
   /** Patterns met so far, so each new thing is first seen on its own. */
   seen: Set<string>;
-  /** Themes still to come. Each batch visits all of them, in a random order. */
+  /** Themes still to come, in a random order. */
   upcoming: Theme[];
-  /** Whether each of the next few rooms is dark: one in every five is. */
+  /** Whether each of the next few rooms is dark: one in every three is. */
   darkness: boolean[];
   rooms: Room[];
   solids: Solid[];
@@ -263,6 +295,9 @@ export interface World {
   stoves: Stove[];
   people: Person[];
   athletes: Athlete[];
+  dishwashers: Dishwasher[];
+  showers: Shower[];
+  mirrors: Mirror[];
   cords: PullCord[];
   storms: Storm[];
   plants: Plant[];
@@ -294,7 +329,10 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** 0 at the start, 0.5 after roughly 20 seconds, approaching 1. */
 export const difficulty = (x: number) => Math.max(0, x) / (Math.max(0, x) + 6000);
 
-const THEMES: readonly Theme[] = ['living', 'bedroom', 'workshop', 'kitchen', 'gym'];
+/** Each batch of rooms holds all of these, so speciality rooms come up half as often. */
+const THEMES: readonly Theme[] = [
+  'living', 'living', 'bedroom', 'bedroom', 'workshop', 'office', 'kitchen', 'gym', 'bathroom',
+];
 
 function shuffle<T>(list: readonly T[], rng: () => number): T[] {
   const result = [...list];
@@ -303,6 +341,13 @@ function shuffle<T>(list: readonly T[], rng: () => number): T[] {
     [result[i], result[j]] = [result[j]!, result[i]!];
   }
   return result;
+}
+
+/** The next room's theme, never the same one twice running. */
+function nextTheme(w: World, previous: Theme): Theme {
+  if (w.upcoming.every((t) => t === previous)) w.upcoming.push(...shuffle(THEMES, w.rng));
+  const i = w.upcoming.findIndex((t) => t !== previous);
+  return w.upcoming.splice(i, 1)[0]!;
 }
 
 export function createWorld(seed: number): World {
@@ -314,7 +359,7 @@ export function createWorld(seed: number): World {
     rng,
     upcoming,
     // The first room is always lit.
-    darkness: shuffle([true, false, false, false], rng),
+    darkness: shuffle([true, false], rng),
     time: 0,
     cursor: mix(460, 640, rng()),
     chunksLeft: 2 + Math.floor(rng() * 3),
@@ -333,6 +378,9 @@ export function createWorld(seed: number): World {
     stoves: [],
     people: [],
     athletes: [],
+    dishwashers: [],
+    showers: [],
+    mirrors: [],
     cords: [],
     storms: [],
     plants: [],
@@ -368,6 +416,9 @@ export function trimWorld(w: World, x: number): void {
   w.swings = w.swings.filter((s) => s.x + 250 > x);
   w.toasters = w.toasters.filter((t) => t.x + 60 > x);
   w.stoves = w.stoves.filter((s) => s.x + 100 > x);
+  w.dishwashers = w.dishwashers.filter((p) => p.x + 300 > x);
+  w.showers = w.showers.filter((s) => s.x + s.w > x);
+  w.mirrors = w.mirrors.filter((m) => m.x + m.w > x);
   w.athletes = w.athletes.filter((a) => a.x + 200 > x);
   w.people = w.people.filter((p) => p.x + 300 > x);
   w.cords = w.cords.filter((c) => c.x > x);
@@ -402,6 +453,12 @@ export function windAt(w: World, x: number, y: number): Wind {
       if (s.rain) wind.rain += power;
     }
   }
+  for (const s of w.showers) {
+    if (x > s.x && x < s.x + s.w && y > SHOWER_HEAD) {
+      wind.rain += 1;
+      wind.up -= 40;
+    }
+  }
   for (const v of w.vents) {
     // Fades near the ceiling so the plane isn't pinned against it.
     if (x > v.x && x < v.x + v.w) wind.up += v.strength * clamp01((y - CEILING) / 170);
@@ -426,6 +483,9 @@ export function windAt(w: World, x: number, y: number): Wind {
   }
   return wind;
 }
+
+/** Height the water starts from. */
+export const SHOWER_HEAD = 130;
 
 export const STOVE_DRAFT = 170;
 const FLAME_WARNING = 0.7;
@@ -588,6 +648,28 @@ export function startle(p: Person, time: number): void {
 
 export const roomAt = (w: World, x: number): Room => w.rooms.find((r) => x < r.x1) ?? w.rooms[0]!;
 
+const DISH_NOTICE = 460;
+const FUMBLE_SECONDS = 0.35;
+const DISH_THROW = 820;
+
+/** The plate a dishwasher is holding, throwing in fright, or has smashed on the floor. */
+export function dishPose(p: Dishwasher): { x: number; y: number; angle: number; phase: 'held' | 'air' | 'smashed'; since: number } {
+  const x = p.x - 46;
+  const y = p.y + 34;
+  if (p.t < FUMBLE_SECONDS) {
+    const wobble = p.t < 0 ? 0 : Math.sin(p.t * 40) * 0.3;
+    return { x, y, angle: wobble, phase: 'held', since: 0 };
+  }
+  const t = p.t - FUMBLE_SECONDS;
+  const at = y - DISH_THROW * t + 650 * t * t;
+  // Solves the same arc for when it reaches the floor.
+  const landing = (DISH_THROW + Math.sqrt(DISH_THROW ** 2 + 2600 * (FLOOR - 8 - y))) / 1300;
+  if (t > landing) return { x: x - 105 * landing, y: FLOOR - 8, angle: 0, phase: 'smashed', since: t - landing };
+  return { x: x - 105 * t, y: at, angle: -t * 7, phase: 'air', since: t };
+}
+
+export const DISH_RADIUS = 24;
+
 export const PLATE_RADIUS = 44;
 /** From an athlete's chest to their feet, tucked up behind them on the bar. */
 export const TUCKED = 148;
@@ -669,6 +751,10 @@ export function stepWorld(w: World, plane: Plane, dt: number): void {
     else if (p.grabs && p.x - planeX < PERSON_NOTICE && p.x > planeX) p.t = 0;
     if (p.t >= 0 && p.t < PERSON_WINDUP) aim(p, plane);
   }
+  for (const p of w.dishwashers) {
+    if (p.t >= 0) p.t += dt;
+    else if (p.x - planeX < DISH_NOTICE && p.x > planeX) p.t = 0;
+  }
   for (const b of w.birds) {
     if (b.fledAt >= 0) continue;
     if (b.t < 0) {
@@ -692,6 +778,12 @@ function addVent(w: World, d: number): void {
   w.cursor += width;
 }
 
+/** Rooms with full-length mirrors. */
+const MIRRORED: readonly Theme[] = ['living', 'bedroom', 'gym'];
+
+/** Sizes of the ornaments a shelf can hold, in the order they're drawn. */
+const TRINKETS = [[52, 40], [28, 52], [42, 50], [34, 44], [40, 46], [30, 54]] as const;
+
 interface Pattern {
   /** How likely, relative to the others. */
   weight: number;
@@ -708,19 +800,24 @@ const PATTERNS: Record<Theme, Record<string, Pattern>> = {
     lamp: { weight: 2, from: 0 },
     bookcase: { weight: 2, from: 0 },
     sofa: { weight: 3, from: 0 },
+    tv: { weight: 3, from: 0 },
+    shelf: { weight: 2, from: 0 },
     armchairs: { weight: 3, from: 0.3, after: ['sofa'] },
     bird: { weight: 2, from: 0.35 },
     person: { weight: 3, from: 0.25 },
     storm: { weight: 3, from: 0.2 },
     birdSofa: { weight: 2, from: 0.5, after: ['bird', 'sofa'] },
-    cat: { weight: 2, from: 0.35 },
-    vacuum: { weight: 2, from: 0.4 },
-    vacuumCat: { weight: 2, from: 0.5, after: ['vacuum', 'cat'] },
+    cat: { weight: 3, from: 0.2 },
+    vacuum: { weight: 2, from: 0.25 },
+    vacuumCat: { weight: 3, from: 0.3, after: ['vacuum'] },
     swing: { weight: 2, from: 0.4 },
     squeeze: { weight: 1, from: 0.5 },
   },
   bedroom: {
     bed: { weight: 3, from: 0 },
+    wardrobe: { weight: 3, from: 0 },
+    shelf: { weight: 1, from: 0 },
+    tv: { weight: 1, from: 0 },
     table: { weight: 1, from: 0 },
     swarm: { weight: 1, from: 0 },
     bookcase: { weight: 1, from: 0 },
@@ -742,6 +839,7 @@ const PATTERNS: Record<Theme, Record<string, Pattern>> = {
     ceilingFan: { weight: 1, from: 0 },
     pouf: { weight: 3, from: 0 },
     crates: { weight: 3, from: 0 },
+    shelf: { weight: 2, from: 0 },
     lamp: { weight: 1, from: 0 },
     tunnel: { weight: 3, from: 0.4 },
     person: { weight: 2, from: 0.25 },
@@ -753,6 +851,8 @@ const PATTERNS: Record<Theme, Record<string, Pattern>> = {
   },
   kitchen: {
     toaster: { weight: 3, from: 0 },
+    pans: { weight: 3, from: 0 },
+    dishes: { weight: 3, from: 0 },
     stove: { weight: 3, from: 0.12 },
     table: { weight: 1, from: 0 },
     swarm: { weight: 1, from: 0 },
@@ -771,11 +871,35 @@ const PATTERNS: Record<Theme, Record<string, Pattern>> = {
     bench: { weight: 3, from: 0 },
     runner: { weight: 2, from: 0 },
     rack: { weight: 2, from: 0 },
-    bag: { weight: 2, from: 0.25 },
+    bag: { weight: 4, from: 0 },
     headwind: { weight: 1, from: 0 },
     ceilingFan: { weight: 1, from: 0 },
     swarm: { weight: 1, from: 0 },
     person: { weight: 1, from: 0.25 },
+  },
+  bathroom: {
+    shower: { weight: 4, from: 0 },
+    tub: { weight: 4, from: 0 },
+    vanity: { weight: 2, from: 0 },
+    toilet: { weight: 2, from: 0 },
+    lamp: { weight: 1, from: 0 },
+    swarm: { weight: 1, from: 0 },
+    shelf: { weight: 1, from: 0 },
+    tunnel: { weight: 1, from: 0.4 },
+    cat: { weight: 1, from: 0.35 },
+  },
+  office: {
+    desk: { weight: 4, from: 0 },
+    chairs: { weight: 3, from: 0 },
+    printer: { weight: 3, from: 0 },
+    filing: { weight: 2, from: 0 },
+    cooler: { weight: 2, from: 0 },
+    shelf: { weight: 1, from: 0 },
+    headwind: { weight: 1, from: 0 },
+    lamp: { weight: 1, from: 0 },
+    person: { weight: 2, from: 0.25 },
+    storm: { weight: 1, from: 0.2 },
+    squeeze: { weight: 1, from: 0.5 },
   },
 };
 
@@ -829,11 +953,19 @@ function addChunk(w: World): void {
     w.hadVent = true;
     return w.cursor;
   };
+  /** Sometimes a cat sits up here, though never so high that there's no way over. */
+  const maybeCat = (cx: number, y: number, chance = 0.35) => {
+    if (d < 0.15 || y < 400 || rng() > chance) return;
+    w.cats.push({ x: cx, y, jump: Math.min(range(70, 130), y - 300), t: -1 });
+  };
   const counter = (cx: number, width: number) =>
     w.solids.push({ kind: 'counter', x: cx, y: COUNTER, w: width, h: FLOOR - COUNTER });
   const finish = (end: number, space = mix(330, 200, d)) => {
-    // Often a plant in the gap that follows.
-    if (rng() < 0.6) {
+    // Often a plant or a mirror in the gap that follows.
+    const { theme } = w.rooms[w.rooms.length - 1]!;
+    if (MIRRORED.includes(theme) && rng() < 0.22) {
+      w.mirrors.push({ x: end + Math.max(20, space * 0.45 - 65), y: 130, w: 130, h: 330 });
+    } else if (rng() < 0.6) {
       const kinds: PlantKind[] = ['fern', 'snake', 'rubber', 'hanging'];
       const kind = kinds[Math.floor(rng() * kinds.length)]!;
       w.plants.push({ kind, x: end + Math.max(50, space * 0.45), size: range(0.85, 1.15) });
@@ -885,12 +1017,23 @@ function addChunk(w: World): void {
       const height = range(mix(170, 230, d), mix(260, 360, d));
       const width = range(100, 150);
       bookcase(x, width, height);
+      maybeCat(x + width / 2, FLOOR - height);
       if (rng() < 0.6) bug(x + width / 2, FLOOR - height - 80);
       finish(x + width);
       break;
     }
     case 'cat': {
       const x = vent(undefined, true);
+      if (rng() < 0.65) {
+        // Up a cat tree, where it's much harder to ignore.
+        const y = FLOOR - range(120, 220);
+        w.solids.push({ kind: 'post', x: x + 48, y: y + 14, w: 24, h: FLOOR - y - 14 });
+        w.solids.push({ kind: 'perch', x, y, w: 120, h: 16 });
+        w.cats.push({ x: x + 60, y, jump: range(80, 130), t: -1 });
+        bug(x + 60, y - range(170, 210));
+        finish(x + 120);
+        break;
+      }
       w.cats.push({ x: x + 60, y: FLOOR, jump: range(150, mix(200, 290, d)), t: -1 });
       // Either safely high, or right where the cat is batting at it.
       bug(x + 20, rng() < 0.5 ? range(200, 270) : FLOOR - range(150, 210));
@@ -914,6 +1057,8 @@ function addChunk(w: World): void {
       // No vent: the bounce is the way back up.
       const x = w.cursor + 60;
       const width = addBed(w, pattern, x, pattern === 'pouf' ? 230 : range(300, 380));
+      // At the far end, so there's still room to land.
+      if (pattern !== 'pouf') maybeCat(x + width - 50, FLOOR - BED_KINDS[pattern].height, 0.3);
       bug(x + width + 90, range(330, 400));
       finish(x + width + 90, 170);
       break;
@@ -1037,6 +1182,7 @@ function addChunk(w: World): void {
       // Its heat replaces the vent, if you time it.
       const x = vent(undefined, true);
       addStove(w, x + 100, d);
+      addHood(w, x + 100);
       bug(x + 330, range(250, 350));
       finish(x + 330, 110);
       break;
@@ -1049,6 +1195,167 @@ function addChunk(w: World): void {
       counter(x + 420, 120);
       bug(x + 215, range(230, 330));
       finish(x + 540, 150);
+      break;
+    }
+    case 'pans': {
+      const x = vent(mix(230, 180, d), true) + 40;
+      const count = d > 0.3 && rng() < 0.5 ? 4 : 3;
+      w.solids.push({ kind: 'duct', x: x - 12, y: CEILING, w: (count - 1) * 92 + 92, h: 12 });
+      for (let i = 0; i < count; i++) {
+        const size = 58 + Math.floor(rng() * 3) * 9;
+        const drop = range(70, mix(150, 210, d));
+        const centre = x + 34 + i * 92;
+        w.solids.push({ kind: 'cord', x: centre - 4, y: CEILING, w: 8, h: drop + 6 });
+        w.solids.push({ kind: 'pan', x: centre - size / 2, y: CEILING + drop, w: size, h: size, look: i });
+      }
+      const end = x + (count - 1) * 92 + 68;
+      bug((x + end) / 2, range(430, 500));
+      finish(end, mix(250, 140, d));
+      break;
+    }
+    case 'dishes': {
+      const x = vent();
+      counter(x, 270);
+      w.solids.push({ kind: 'plates', x: x + 196, y: COUNTER - 44, w: 56, h: 44 });
+      w.dishwashers.push({ x: x + 120, y: FLOOR - 167, look: Math.floor(rng() * LOOKS), t: -1 });
+      bug(x + 330, range(300, 380));
+      finish(x + 290, 170);
+      break;
+    }
+    case 'tv': {
+      const x = vent(undefined, true);
+      w.solids.push({ kind: 'media', x, y: FLOOR - 78, w: 270, h: 78 });
+      w.solids.push({ kind: 'tv', x: x + 32, y: FLOOR - 212, w: 206, h: 134, look: Math.floor(rng() * 4) });
+      maybeCat(x + 135, FLOOR - 212, 0.4);
+      bug(x + 135, FLOOR - 212 - range(75, 130));
+      finish(x + 270);
+      break;
+    }
+    case 'wardrobe': {
+      const x = vent();
+      const height = range(250, mix(290, 350, d));
+      w.solids.push({ kind: 'wardrobe', x, y: FLOOR - height, w: 190, h: height });
+      // Where there are clothes, there are moths.
+      bug(x + 95, FLOOR - height - 80, 'moth');
+      finish(x + 190);
+      break;
+    }
+    case 'shelf': {
+      const x = vent(undefined, true);
+      const count = !isNew && d > 0.35 && rng() < 0.5 ? 2 : 1;
+      const width = 230;
+      for (let i = 0; i < count; i++) {
+        const left = x + i * (width + mix(230, 190, d));
+        // The second one swaps between high and low.
+        const y = i === 0 ? range(330, 460) : range(300, 440);
+        w.solids.push({ kind: 'shelf', x: left, y, w: width, h: 14 });
+        let at = left + 12;
+        let look = Math.floor(rng() * TRINKETS.length);
+        while (at + 54 < left + width) {
+          const [tw, th] = TRINKETS[look % TRINKETS.length]!;
+          w.solids.push({ kind: 'trinket', x: at, y: y - th, w: tw, h: th, look: look % TRINKETS.length });
+          at += tw + range(10, 34);
+          look++;
+        }
+        if (rng() < 0.5) bug(left + width / 2, y + 90);
+        else bug(left + width / 2, y - 130);
+      }
+      finish(x + (count - 1) * (width + mix(230, 190, d)) + width);
+      break;
+    }
+    case 'shower': {
+      const x = w.cursor + 40;
+      w.showers.push({ x, w: 190 });
+      bug(x + 95, range(260, 380));
+      // Wet paper sinks fast, so lift (which also dries it) always follows.
+      w.cursor = x + 190 + 50;
+      addVent(w, d);
+      w.hadVent = true;
+      finish(w.cursor, mix(190, 130, d));
+      break;
+    }
+    case 'tub': {
+      const x = w.cursor + 60;
+      const width = addBed(w, 'tub', x, 320);
+      bug(x + width + 90, range(330, 400));
+      finish(x + width + 90, 170);
+      break;
+    }
+    case 'vanity': {
+      const x = vent(undefined, true);
+      counter(x, 210);
+      w.solids.push({ kind: 'basin', x: x + 50, y: COUNTER - 30, w: 110, h: 30 });
+      w.mirrors.push({ x: x + 20, y: 190, w: 170, h: 250 });
+      bug(x + 105, range(260, 400));
+      finish(x + 210);
+      break;
+    }
+    case 'toilet': {
+      const x = vent(undefined, true);
+      w.solids.push({ kind: 'toilet', x, y: FLOOR - 82, w: 84, h: 82 });
+      w.solids.push({ kind: 'cistern', x: x + 76, y: FLOOR - 158, w: 48, h: 158 });
+      bug(x + 100, FLOOR - range(260, 320));
+      finish(x + 124);
+      break;
+    }
+    case 'desk': {
+      const x = vent();
+      const y = 512;
+      const worker = !isNew && d > 0.15 && rng() < 0.65;
+      const width = worker ? 350 : 260;
+      w.solids.push({ kind: 'table', x, y, w: width, h: 16 });
+      w.solids.push({ kind: 'monitor', x: x + 40, y: y - 112, w: 142, h: 112, look: Math.floor(rng() * 5) });
+      if (worker) {
+        const px = x + 262;
+        w.solids.push({ kind: 'seat', x: px - 42, y: SEAT, w: 84, h: FLOOR - SEAT });
+        addPerson(w, px, y, Math.floor(rng() * LOOKS), { standing: false, grabs: true, walk: 0 });
+      }
+      // An empty chair, pushed back from the desk.
+      const chairX = x + width + mix(150, 190, d);
+      if (!worker) addBed(w, 'chair', chairX, 130);
+      const end = worker ? x + width : chairX + 130;
+      bug(end + 70, range(250, 340));
+      finish(end + 70, 130);
+      break;
+    }
+    case 'chairs': {
+      const x = vent(undefined, true) + 50;
+      const step = 130 + mix(230, 260, d);
+      for (const i of [0, 1]) {
+        addBed(w, 'chair', x + i * step, 130);
+        bug(x + i * step + 230, range(330, 400));
+      }
+      finish(x + step + 220, 150);
+      break;
+    }
+    case 'printer': {
+      const x = vent(undefined, true);
+      const y = COUNTER - 46;
+      counter(x, 200);
+      w.solids.push({ kind: 'printer', x: x + 40, y, w: 120, h: 46 });
+      w.toasters.push({ kind: 'paper', x: x + 100, y, period: mix(3.4, 2.7, d), phase: rng() });
+      bug(x + 100, range(220, 340));
+      finish(x + 200);
+      break;
+    }
+    case 'filing': {
+      const x = vent();
+      const count = rng() < 0.5 ? 2 : 3;
+      const first = 2 + Math.floor(rng() * 2);
+      for (let i = 0; i < count; i++) {
+        const h = (i % 2 === 0 ? first : 5 - first) * 72 + 10;
+        w.solids.push({ kind: 'filing', x: x + i * 92, y: FLOOR - h, w: 92, h });
+      }
+      maybeCat(x + 46, FLOOR - first * 72 - 10);
+      bug(x + count * 46, FLOOR - 330);
+      finish(x + count * 92);
+      break;
+    }
+    case 'cooler': {
+      const x = vent(undefined, true);
+      w.solids.push({ kind: 'cooler', x, y: FLOOR - 214, w: 70, h: 214 });
+      bug(x + 35, FLOOR - 300);
+      finish(x + 70);
       break;
     }
     case 'kettle': {
@@ -1226,12 +1533,18 @@ const COUNTER = FLOOR - 104;
 function addToaster(w: World, centre: number, d: number): void {
   const y = COUNTER - 50;
   w.solids.push({ kind: 'toaster', x: centre - 40, y, w: 80, h: 50 });
-  w.toasters.push({ x: centre, y, period: mix(3.4, 2.7, d), phase: w.rng() });
+  w.toasters.push({ kind: 'toast', x: centre, y, period: mix(3.4, 2.7, d), phase: w.rng() });
 }
 
 function addStove(w: World, centre: number, d: number): void {
   w.solids.push({ kind: 'stove', x: centre - 100, y: COUNTER, w: 200, h: FLOOR - COUNTER });
   w.stoves.push({ x: centre, y: COUNTER - 16, period: mix(3.8, 3, d), phase: w.rng() });
+}
+
+/** An extractor over the hob: no more sailing over the top of the flame. */
+function addHood(w: World, centre: number): void {
+  w.solids.push({ kind: 'duct', x: centre - 32, y: CEILING, w: 64, h: 96 });
+  w.solids.push({ kind: 'hood', x: centre - 85, y: CEILING + 96, w: 170, h: 44 });
 }
 
 function addPerson(
@@ -1279,15 +1592,10 @@ function addWall(w: World): void {
 
   const room = w.rooms[w.rooms.length - 1]!;
   room.x1 = x + WALL_WIDTH / 2;
-  if (w.upcoming.length === 0) {
-    w.upcoming = shuffle(THEMES, w.rng);
-    // Never the same theme twice running.
-    if (w.upcoming.at(-1) === room.theme) w.upcoming.reverse();
-  }
-  const theme = w.upcoming.pop()!;
+  const theme = nextTheme(w, room.theme);
   // Any colours but the last room's.
   const palette = (room.palette + 1 + Math.floor(w.rng() * (PALETTE_COUNT - 1))) % PALETTE_COUNT;
-  if (w.darkness.length === 0) w.darkness = shuffle([true, false, false, false, false], w.rng);
+  if (w.darkness.length === 0) w.darkness = shuffle([true, false, false], w.rng);
   const dark = w.darkness.pop()!;
   w.rooms.push({ x0: room.x1, x1: Infinity, index: room.index + 1, palette, theme, dark });
   w.chunksLeft = 4 + Math.floor(w.rng() * 3);

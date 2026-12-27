@@ -1,5 +1,5 @@
 import { bouncePlane, createPlane, stepPlane, type Plane } from './plane.ts';
-import { athletePose, BAG, BED_KINDS, bedTop, birdPose, bugPose, type BugKind, CEILING, catPose, createWorld, difficulty, extendWorld } from './world.ts';
+import { athletePose, BAG, BED_KINDS, bedTop, birdPose, DISH_RADIUS, dishPose, bugPose, type BugKind, CEILING, catPose, createWorld, difficulty, extendWorld } from './world.ts';
 import { flameHeight, flipLights, FLOOR, personPose, PLATE_RADIUS, roomAt, TUCKED, toastPoses } from './world.ts';
 import { startle, stepWorld, SWING_RADIUS, swingPose, VACUUM_HEIGHT, VACUUM_WIDTH, vacuumX, windAt } from './world.ts';
 import type { Athlete, Bed, World } from './world.ts';
@@ -199,6 +199,10 @@ function hits(run: Run, radius: number): boolean {
     const y = plane.y - sin * along - cos * above;
     if (y + radius > FLOOR) return true;
     for (const s of world.solids) {
+      if (s.kind === 'pan' || s.kind === 'fan') {
+        if (Math.hypot(x - s.x - s.w / 2, y - s.y - s.h / 2) < s.w / 2 + radius) return true;
+        continue;
+      }
       const dx = x - Math.max(s.x, Math.min(x, s.x + s.w));
       const dy = y - Math.max(s.y, Math.min(y, s.y + s.h));
       if (dx * dx + dy * dy < radius * radius) return true;
@@ -235,6 +239,13 @@ function hits(run: Run, radius: number): boolean {
       if (b.fledAt >= 0) continue;
       const pose = birdPose(b, world.time);
       if (Math.hypot(x - pose.x, y - pose.y) < 17 + radius) return true;
+    }
+    for (const p of world.dishwashers) {
+      if (Math.abs(p.x - x) > 300) continue;
+      if (Math.hypot(x - p.x, y - (p.y - 95)) < 31 + radius) return true;
+      if (Math.abs(x - p.x) < 34 + radius && y > p.y - 62) return true;
+      const dish = dishPose(p);
+      if (dish.phase === 'air' && Math.hypot(x - dish.x, y - dish.y) < DISH_RADIUS + radius) return true;
     }
     for (const a of world.athletes) {
       if (Math.abs(a.x - x) < 200 && hitsAthlete(a, world.time, x, y, radius)) return true;
