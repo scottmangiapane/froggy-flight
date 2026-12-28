@@ -59,6 +59,7 @@ export class Game {
     this.record = farthest;
     // Nobody can turn a phone and fly at the same time.
     display.onTurn = () => this.pause();
+    input.canWait = () => this.paused || this.state === 'waiting' || this.state === 'crashed';
     input.onTap = (pageX, pageY) => {
       const [x, y] = display.locate(pageX, pageY);
       if (this.showsSound && onSoundButton(display, x, y)) {

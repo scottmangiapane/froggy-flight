@@ -1,6 +1,13 @@
 const KEYS = new Set(['Space', 'ArrowUp', 'KeyW', 'Enter']);
 const PAUSE_KEYS = new Set(['Escape', 'KeyP', 'MediaPlayPause']);
 
+/** Touches this near the edge of the page may be the start of a swipe that's meant for the phone, e.g. to go back. */
+const EDGE = 48;
+/** Further than a finger wobbles in a tap. */
+const SLID = 14;
+const atEdge = (e: PointerEvent): boolean =>
+  e.pointerType === 'touch' && Math.min(e.clientX, e.clientY, window.innerWidth - e.clientX, window.innerHeight - e.clientY) < EDGE;
+
 /** TV remotes don't all fill in which physical key it was, only what it means. */
 const codeOf = (e: KeyboardEvent): string => e.code || e.key;
 
@@ -9,6 +16,10 @@ export class Input {
   private pointers = new Set<number>();
   private keys = new Set<string>();
   private pressed = false;
+  /** Touches at the edge that will only count if they turn out to be taps, and where they began. */
+  private maybes = new Map<number, [x: number, y: number]>();
+  /** Whether nothing needs an instant response, so a touch at the edge can wait to see if it's a swipe. */
+  canWait: () => boolean = () => false;
   /** Offered each touch or click first, as a place on the page; returns whether it took it, e.g. for a button. */
   onTap: (x: number, y: number) => boolean = () => false;
   onPauseKey: () => void = () => {};
@@ -23,14 +34,28 @@ export class Input {
 
   constructor(canvas: HTMLCanvasElement) {
     canvas.addEventListener('pointerdown', (e) => {
+      if (atEdge(e) && this.canWait()) {
+        canvas.setPointerCapture(e.pointerId);
+        this.maybes.set(e.pointerId, [e.clientX, e.clientY]);
+        return;
+      }
       if (this.onTap(e.clientX, e.clientY)) return;
       canvas.setPointerCapture(e.pointerId);
       this.pointers.add(e.pointerId);
       this.pressed = true;
     });
-    const release = (e: PointerEvent) => this.pointers.delete(e.pointerId);
-    canvas.addEventListener('pointerup', release);
-    canvas.addEventListener('pointercancel', release);
+    canvas.addEventListener('pointerup', (e) => {
+      this.pointers.delete(e.pointerId);
+      const from = this.maybes.get(e.pointerId);
+      this.maybes.delete(e.pointerId);
+      if (!from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > SLID) return;
+      if (!this.onTap(...from)) this.pressed = true;
+    });
+    // The phone took the touch over for a gesture of its own.
+    canvas.addEventListener('pointercancel', (e) => {
+      this.pointers.delete(e.pointerId);
+      this.maybes.delete(e.pointerId);
+    });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     // Stops iPhones from treating a long hold as the start of a text selection.
     canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
@@ -71,6 +96,7 @@ export class Input {
   /** Forgets anything currently held. */
   release(): void {
     this.pointers.clear();
+    this.maybes.clear();
     this.keys.clear();
     this.pressed = false;
   }
