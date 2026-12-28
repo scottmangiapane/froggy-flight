@@ -2,7 +2,7 @@ import { drawOwlTree, drawPond, GARDEN } from './draw-garden.ts';
 import { drawCatFace, OVERHEAD } from './draw-overhead.ts';
 import { drawArm, drawHead, drawPersonBody, features, figure, GASP_SECONDS, hairIn, skinIn, type Face } from './draw-people.ts';
 import {
-  CANNON, cannonBall, POOL, poolPose, TREE, treePose, beat, KID, kidSpeed, cannonFuse, HOOP, hoopsPose, rimY,
+  CANNON, cannonBall, POOL, poolPose, TREE, treePose, KID, kidSpeed, cannonFuse, HOOP, hoopsPose, rimY,
   AXE, axeAngle, axeGrip, balloonPose, BARK, barkPower, barkWaves, batPose, beePoses, BOWL, dronePose, fishPose, type Gadget, ghostPose, jackPose,
   metronomeAngle, mobilePoses, pancakePose, sheepPoses, skipPose, skipRope, slideEnd, spiderY, SPRAY, sprinklerAim, trapPose, trapStem, TRAIN,
   trainX, tubaBell, tubaPower, umbrellaPose,
@@ -1378,10 +1378,9 @@ const drawPool: Artist = (ctx, g, light) => {
   limb(ctx, g, light, [g.x - 27, g.y - 47], front, -10);
   limb(ctx, g, light, [g.x + 27, g.y - 47], along(0.86), 16);
 
-  // The cue ball. A new one appears for the next go.
-  const c = beat(g, now) * g.period;
+  // The cue ball.
   ctx.save();
-  ctx.globalAlpha = f > 1 ? clamp01((1.3 - f) / 0.1) : clamp01(c / 0.25);
+  ctx.globalAlpha = clamp01((1.3 - f) / 0.1);
   if (dark) drawGlow(ctx, x, y, 36, '#ffffff');
   ctx.fillStyle = INK;
   circle(ctx, x, y, POOL.ball + 1.5);

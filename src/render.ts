@@ -1,5 +1,5 @@
 import { backdrop } from './backdrop.ts';
-import { drawBricks, drawDoor, drawOutside, drawView, drawWeather } from './draw-outside.ts';
+import { drawBricks, drawDoor, drawGlasshouse, drawOutside, glassSky, drawView, drawWeather } from './draw-outside.ts';
 import type { Display } from './display.ts';
 import { blend, paletteFor, type Palette } from './palettes.ts';
 import { introPose, LAUNCH_SECONDS, LAUNCH_SPEED, SHELF, TERRARIUM } from './intro.ts';
@@ -315,15 +315,9 @@ function drawRoom(ctx: Ctx, world: World, room: Room, dark: boolean, left: numbe
   }
 
   if (room.theme === 'greenhouse') {
-    // Glass from floor to ceiling, with hills beyond that barely move.
-    ctx.fillStyle = p.decor2;
-    ctx.fillRect(x0, CEILING, x1 - x0 + 1, FLOOR - CEILING);
-    ctx.fillStyle = blend(p.decor2, p.wall, 0.6);
-    const far = left * 0.7;
-    for (let i = Math.floor((left - far) / 330) - 1; i * 330 + far < right + 330; i++) {
-      circle(ctx, i * 330 + far, FLOOR + 90 + (i & 1) * 50, 270);
-    }
-    ctx.fillStyle = p.wall;
+    // Glass from floor to ceiling, with the same storm beyond it as everywhere else.
+    drawGlasshouse(ctx, p, x0, x1, left, right, dark, time, world.time);
+    ctx.fillStyle = dark ? blend(p.decor2, '#ffffff', 0.08) : p.wall;
     for (let i = Math.floor(x0 / 215); i * 215 < x1; i++) ctx.fillRect(i * 215, CEILING, 13, FLOOR - CEILING);
     for (const y of [CEILING + 120, FLOOR - 150]) ctx.fillRect(x0, y, x1 - x0 + 1, 11);
   } else if (room.theme === 'attic') {
@@ -347,10 +341,13 @@ function drawRoom(ctx: Ctx, world: World, room: Room, dark: boolean, left: numbe
     ctx.fillRect(x0, FLOOR - 28, x1 - x0 + 1, 5);
   }
 
+  // Against the night, a room's own colours would look solid enough to hit.
+  const sky = glassSky(p, dark);
+  const faded = room.theme === 'greenhouse' && !dark ? { ...p, decor: blend(p.decor, sky, 0.5), decor2: blend(p.decor2, sky, 0.5) } : p;
   for (const { kind, x, drop } of backdrop(world, room, x0, x1)) {
     ctx.save();
     ctx.translate(0, drop);
-    drawDecor(ctx, x, kind, p, dark, time);
+    drawDecor(ctx, x, kind, faded, dark, time);
     ctx.restore();
   }
 
@@ -471,16 +468,31 @@ function drawMouse(ctx: Ctx, m: Mouse, p: Palette, now: number): void {
   ctx.restore();
 }
 
+/** An empty picture frame, hung from a nail so that it can't be taken for a window. Leaves the paint set to p.decor. */
+function drawFrame(ctx: Ctx, x: number, y: number, w: number, h: number, p: Palette): void {
+  ctx.strokeStyle = p.decor;
+  ctx.lineCap = 'butt';
+  ctx.lineWidth = 4;
+  line(ctx, [[x + w * 0.25, y + 2], [x + w / 2, y - 26], [x + w * 0.75, y + 2]]);
+  ctx.fillStyle = p.decor;
+  circle(ctx, x + w / 2, y - 26, 5);
+  box(ctx, x, y, w, h, 6);
+  ctx.fill();
+  ctx.fillStyle = p.decor2;
+  box(ctx, x + 9, y + 9, w - 18, h - 18, 3);
+  ctx.fill();
+  ctx.fillStyle = p.decor;
+}
+
 function drawDecor(ctx: Ctx, x: number, kind: number, p: Palette, dark: boolean, time: number): void {
   ctx.fillStyle = p.decor;
   switch (kind) {
-    case 0: // Window with a sun and a hill.
+    case 0: // Painting of a sun and a hill.
+      drawFrame(ctx, x, 165, 190, 215, p);
       ctx.save();
-      box(ctx, x, 150, 190, 230, 95);
-      ctx.fillStyle = p.decor2;
-      ctx.fill();
+      ctx.beginPath();
+      ctx.rect(x + 15, 180, 160, 185);
       ctx.clip();
-      ctx.fillStyle = p.decor;
       circle(ctx, x + 125, 235, 32);
       circle(ctx, x + 50, 420, 105);
       ctx.restore();
@@ -523,8 +535,10 @@ function drawDecor(ctx: Ctx, x: number, kind: number, p: Palette, dark: boolean,
         circle(ctx, x + px, 216 + r, r * 0.68);
       }
       break;
-    case 6: // Night window: moon and stars.
-      circle(ctx, x + 105, 240, 100);
+    case 6: // Painting of the moon and stars.
+      drawFrame(ctx, x + 5, 145, 200, 190, p);
+      box(ctx, x + 20, 160, 170, 160, 3);
+      ctx.fill();
       ctx.fillStyle = p.decor2;
       circle(ctx, x + 105, 240, 46);
       ctx.fillStyle = p.decor;

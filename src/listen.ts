@@ -229,10 +229,10 @@ export class Listener {
         on('swipe', treePose(g).out > 0, 'flick');
         break;
       case 'pool': {
-        const { f } = poolPose(g, now);
+        const { x, f } = poolPose(g, now);
         on('miscue', f > 0, 'tock', 1.3, g.x - POOL.spot);
         on('oops', f > 0.12, 'gasp', 0.6);
-        on('land', f > 1, 'clink', 0.6, g.x - POOL.lands);
+        on('land', f > 1, 'clink', 0.6, x);
         break;
       }
       case 'cannon': {

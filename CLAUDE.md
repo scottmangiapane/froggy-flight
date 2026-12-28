@@ -76,6 +76,8 @@ It has no vents. An updraft across the whole garden every 4 seconds keeps the pl
 It must fade near the next house (`SHELTER`), or it throws planes at the wall above the door.
 What's out there is dealt from two shuffled decks, `garden.obstacles` and `garden.treats`, so everything comes up before anything repeats.
 Each garden has exactly one treat (something friendly to bounce on). It's drawn by `src/draw-garden.ts`.
+It's always a stormy night out there, so anything that looks like a window must show that too (`drawView`, `drawGlasshouse`).
+Paintings hang from a nail (`drawFrame`) so they aren't taken for windows.
 
 ## Randomness
 

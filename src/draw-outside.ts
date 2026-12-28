@@ -58,6 +58,48 @@ export function drawView(ctx: Ctx, x0: number, x1: number, ground: number, left:
   drawFence(ctx, x0, x1, left * 0.45, ground, shade(0.3));
 }
 
+/** The colour of the night beyond a wall of glass. Mostly blue, as any more of a yellow room's own colour makes it muddy. */
+export const glassSky = (p: Palette, dark: boolean): string => blend(p.decor2, dark ? '#1f2a52' : '#7385ba', dark ? 0.5 : 0.8);
+
+/** The storm as seen through a wall of glass. Paler than being out in it, so what's indoors stands out. */
+export function drawGlasshouse(ctx: Ctx, p: Palette, x0: number, x1: number, left: number, right: number, dark: boolean, time: number, now: number): void {
+  const flash = skyFlash(now);
+  const night = glassSky(p, dark);
+  const sky = blend(night, '#ffffff', flash * 0.3);
+  ctx.fillStyle = sky;
+  ctx.fillRect(x0, CEILING, x1 - x0 + 1, FLOOR - CEILING);
+  ctx.fillStyle = blend(sky, '#1d2647', 0.2);
+  const cloud = left * 0.85;
+  for (const [i, x] of spaced(x0 - cloud, x1 - cloud, 150)) circle(ctx, x + cloud + Math.sin(time * 0.25 + i) * 12, CEILING - 12 + scatter(i) * 14, 76 + scatter(i * 3) * 18);
+  drawView(ctx, x0, x1, FLOOR, left, blend(night, '#ffffff', dark ? 0 : 0.12), flash, Math.sin(time * 1.6) * 5);
+
+  // Rain beyond the glass, then drops running down it.
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineCap = 'butt';
+  ctx.lineWidth = 3;
+  ctx.globalAlpha = dark ? 0.16 : 0.3;
+  const height = FLOOR - CEILING;
+  const span = right - left + 160;
+  for (let i = 0; i < 44; i++) {
+    const u = (time * (1.4 + scatter(i * 3) * 0.5) + i * 0.381) % 1;
+    const drift = i * 137.3 + u * 110 - left * 0.4;
+    const x = left - 80 + (((drift % span) + span) % span);
+    if (x < x0 || x > x1 - 9) continue;
+    const y = CEILING + u * (height - 27);
+    line(ctx, [[x, y], [x + 9, y + 27]]);
+  }
+  ctx.fillStyle = '#ffffff';
+  for (const [i, x] of spaced(x0, x1, 74)) {
+    const at = x + scatter(i) * 50;
+    const u = (time * (0.1 + scatter(i * 3) * 0.12) + scatter(i * 7)) % 1;
+    const y = CEILING + 50 + u * (height - 60);
+    const trail = 18 + scatter(i * 5) * 30;
+    ctx.fillRect(at - 1.5, y - trail, 3, trail);
+    circle(ctx, at, y, 4);
+  }
+  ctx.globalAlpha = 1;
+}
+
 /** A stormy night over somebody's garden. The nearer something is, the faster it goes by. */
 export function drawOutside(ctx: Ctx, room: Room, p: Palette, [x0, x1, y0, y1]: [number, number, number, number], left: number, time: number, now: number): void {
   const flash = skyFlash(now);

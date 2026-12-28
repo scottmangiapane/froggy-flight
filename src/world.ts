@@ -2081,7 +2081,7 @@ function addChunk(w: World): void {
     case 'pool': {
       // Close behind the vent, as there's a player to climb over at the far end.
       const x = vent(70) + POOL.from;
-      gadget('pool', x, FLOOR - 167, range(255, 300), mix(4.3, 3.6, d));
+      gadget('pool', x, FLOOR - 167, 0);
       bug(x + 150, range(340, 410));
       finish(x + 60);
       break;

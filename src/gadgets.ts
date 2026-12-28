@@ -49,10 +49,13 @@ export interface Gadget {
   poppedAt: number;
   /** Which way a dog is barking, or a cat is swiping. */
   aim?: number;
+  /** How fast a miscued pool ball goes along, and how high it gets. */
+  shot?: { speed: number; top: number };
 }
 
 /** Only these wait for the plane, from this far away. */
-const NOTICES: Partial<Record<GadgetKind, number>> = { jackbox: 400, bat: 520, knight: 330, dog: 620, umbrella: 620, bin: 720, owl: 620, pond: 420, catflap: 820, drone: 420 };
+const NOTICES: Partial<Record<GadgetKind, number>> = {
+  pool: 790, jackbox: 400, bat: 520, knight: 330, dog: 620, umbrella: 620, bin: 720, owl: 620, pond: 420, catflap: 820, drone: 420 };
 
 /** Harmless: they pop and give the plane a nudge. */
 export const pops = (g: Gadget) => g.kind === 'balloon' || g.kind === 'bubble';
@@ -421,25 +424,40 @@ function stepTree(g: Gadget, plane: Plane, dt: number): void {
   g.aim = Math.max(-1.5, Math.min(0.2, Math.atan2(y - holeY, Math.max(1, x - g.x))));
 }
 
-/** A pool table, measured back from whoever's playing: its ends, where the cue ball sits, and where a miscue lands. */
-export const POOL = { from: 345, to: 55, spot: 165, lands: 425, height: 112, ball: 12 };
-const POOL_FLIGHT = 1.3;
-/** Taking aim for ages, then a terrible shot. Draw is how far back the cue is, and f is 0 until the ball's hit, then past 1 once it lands. */
-export function poolPose(g: Gadget, time: number): { x: number; y: number; f: number; draw: number; aim: number } {
-  const c = beat(g, time) * g.period;
-  const hold = g.period - 1.75;
+/** A pool table, measured back from whoever's playing: its ends, and where the cue ball sits. */
+export const POOL = { from: 345, to: 55, spot: 165, height: 112, ball: 13 };
+/** Seconds spent pulling the cue right back, then from the miscue to the top of the ball's arc, which is where it meets the plane. */
+// This leaves about 0.3 s to react to a miscue. At a rise of 0.62 it was under 0.2, which is quicker than people are.
+const MISCUE = { ready: 0.5, rise: 0.72 };
+/** Draw is how far back the cue is. F is 0 until the ball's hit, 1 as it lands, and more as it bounces off. */
+export function poolPose(g: Gadget, time: number): { x: number; y: number; f: number; draw: number } {
   const rest = FLOOR - POOL.height - POOL.ball;
-  if (c < hold) {
-    const aim = c / hold;
-    // Little practice strokes, then right back for the real one.
-    const draw = aim < 0.75 ? 9 - 9 * Math.cos(aim * 25) : aim < 0.95 ? mix(9, 42, ease((aim - 0.75) / 0.2)) : 42 - 50 * ((aim - 0.95) / 0.05);
-    return { x: g.x - POOL.spot, y: rest, f: 0, draw, aim };
+  const spot = g.x - POOL.spot;
+  // Little practice strokes, until there's a plane to be put off by.
+  if (g.t < 0) return { x: spot, y: rest, f: 0, draw: 9 - 9 * Math.cos((time + g.phase * 9) * 6) };
+  const t = g.t - MISCUE.ready;
+  if (t < 0 || !g.shot) {
+    const u = clamp01(g.t / MISCUE.ready);
+    return { x: spot, y: rest, f: 0, draw: u < 0.9 ? mix(9, 46, ease(u / 0.9)) : mix(46, -8, (u - 0.9) / 0.1) };
   }
-  const f = (c - hold) / POOL_FLIGHT;
-  const x = g.x - POOL.spot - (POOL.lands - POOL.spot) * f;
-  if (f <= 1) return { x, y: mix(rest, FLOOR - POOL.ball, f) - g.size * 4 * f * (1 - f), f, draw: -8, aim: 1 };
-  const u = f - 1;
-  return { x, y: FLOOR - POOL.ball - Math.max(0, 330 * u - 1100 * u * u), f, draw: -8, aim: 1 };
+  const { speed, top } = g.shot;
+  const floor = FLOOR - POOL.ball;
+  const pull = (rest - top) / MISCUE.rise ** 2;
+  const lands = MISCUE.rise + Math.sqrt((floor - top) / pull);
+  const f = t / lands;
+  const x = spot + speed * t;
+  if (f <= 1) return { x, y: top + pull * (t - MISCUE.rise) ** 2, f, draw: -8 };
+  const u = t - lands;
+  return { x, y: floor - Math.max(0, 260 * u - 700 * u * u), f, draw: -8 };
+}
+/** Hits the ball to wherever the plane is heading, so carrying on the same way is the one thing that won't do. */
+function stepPool(g: Gadget, plane: Plane, dt: number): void {
+  if (g.t < MISCUE.ready || g.t - dt >= MISCUE.ready) return;
+  const x = plane.x + Math.cos(plane.angle) * plane.speed * MISCUE.rise;
+  g.shot = {
+    speed: Math.max(-900, Math.min(-170, (x - g.x + POOL.spot) / MISCUE.rise)),
+    top: Math.max(CEILING + 60, Math.min(FLOOR - 230, plane.y - Math.sin(plane.angle) * plane.speed * 0.3)),
+  };
 }
 
 /** How long, and how fast, the child with the drone runs. A little slower than a plane. */
@@ -731,7 +749,7 @@ export function shapesOf(g: Gadget, time: number): Shape[] {
       const top = FLOOR - POOL.height;
       return [
         ...person(g.x, g.y), [a + 16, top + 16, b - 16, top + 16, 16], [a + 46, FLOOR - 38, b - 46, FLOOR - 38, 36],
-        ...(ball.f < 1.25 ? [circle(ball.x, ball.y, POOL.ball)] : []),
+        ...(ball.f < 1.2 ? [circle(ball.x, ball.y, POOL.ball)] : []),
       ];
     }
     case 'cannon': {
@@ -803,4 +821,5 @@ export function stepGadget(g: Gadget, plane: Plane, dt: number, time: number): v
   g.x += kidSpeed(g) * dt;
   if (g.kind === 'dog') stepBarks(g, plane, dt);
   if (g.kind === 'cattree') stepTree(g, plane, dt);
+  if (g.kind === 'pool') stepPool(g, plane, dt);
 }

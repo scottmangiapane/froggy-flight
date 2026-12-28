@@ -294,14 +294,23 @@ export function drawRoomDecor(ctx: Ctx, x: number, kind: number, p: Palette, dar
       ctx.fill();
       line(ctx, [[x + 246, 276], [x + 280, 226]]);
       break;
-    case 29: { // Round window, a moon, and a web in it.
+    case 29: { // Round window, with the storm outside and a web in it.
       circle(ctx, x + 110, 220, 92);
-      ctx.fillStyle = p.decor2;
+      const sky = blend(p.decor, '#3a4a78', 0.85);
+      ctx.fillStyle = sky;
       circle(ctx, x + 110, 220, 78);
-      ctx.fillStyle = p.decor;
-      circle(ctx, x + 136, 196, 27);
-      ctx.fillStyle = p.decor2;
-      circle(ctx, x + 126, 189, 23);
+      ctx.fillStyle = blend(sky, '#1d2647', 0.35);
+      for (const [dx, dy, r] of [[-34, -32, 27], [0, -45, 30], [35, -31, 26], [8, -24, 24]] as const) circle(ctx, x + 110 + dx, 220 + dy, r);
+      // Each streak stops at the edge of the glass, which saves a clip.
+      ctx.strokeStyle = blend(sky, '#ffffff', 0.4);
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 9; i++) {
+        const dx = -62 + i * 14;
+        const half = Math.sqrt(76 ** 2 - (Math.abs(dx) + 6) ** 2);
+        const dy = -half + ((time * 1.5 + i * 0.381) % 1) * Math.max(0, half * 2 - 18);
+        line(ctx, [[x + 107 + dx, 220 + dy], [x + 113 + dx, 238 + dy]]);
+      }
+      ctx.strokeStyle = p.decor;
       ctx.fillStyle = p.decor;
       ctx.fillRect(x + 105, 140, 10, 160);
       ctx.fillRect(x + 30, 215, 160, 10);
