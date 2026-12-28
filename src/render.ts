@@ -1,5 +1,5 @@
 import { backdrop } from './backdrop.ts';
-import { drawBricks, drawDoor, drawOutside, drawWeather } from './draw-outside.ts';
+import { drawBricks, drawDoor, drawOutside, drawView, drawWeather } from './draw-outside.ts';
 import type { Display } from './display.ts';
 import { blend, paletteFor, type Palette } from './palettes.ts';
 import { introPose, LAUNCH_SECONDS, LAUNCH_SPEED, SHELF, TERRARIUM } from './intro.ts';
@@ -123,7 +123,7 @@ export function render(display: Display, scene: Scene): void {
     if (visible(o.x - 300, o.x + 330)) drawDoor(ctx, o, world);
   }
   for (const s of world.storms) {
-    if (visible(s.x, s.x + s.w)) drawWindow(ctx, s, paletteAt(s.x), world.time, time, darkAt(s.x), wake);
+    if (visible(s.x, s.x + s.w)) drawWindow(ctx, s, paletteAt(s.x), world.time, time, darkAt(s.x), wake, left);
   }
   for (const a of world.performers) {
     if (a.kind === 'painter' && visible(a.x - 60, a.x + 260)) drawFreshPaint(ctx, a, paletteAt(a.x));
@@ -760,7 +760,7 @@ const scatter = (i: number) => Math.abs(Math.sin(i * 12.9898 + 4.1) * 43758.5453
 const RISING = { left: 0.35, right: 0.35, top: 0.4, bottom: 0.08 };
 
 /** A tall window with a storm outside, and curtains that show the wind. */
-function drawWindow(ctx: Ctx, s: Storm, p: Palette, worldTime: number, time: number, dark: boolean, wake: Wake): void {
+function drawWindow(ctx: Ctx, s: Storm, p: Palette, worldTime: number, time: number, dark: boolean, wake: Wake, left: number): void {
   const power = gustPower(s, worldTime);
   const warning = gustWarning(s, worldTime);
   const flash = lightning(s, worldTime);
@@ -768,7 +768,6 @@ function drawWindow(ctx: Ctx, s: Storm, p: Palette, worldTime: number, time: num
   const w = s.w - 140;
   const top = CEILING + 34;
   const bottom = FLOOR - 26;
-  const middle = x + w / 2;
   const direction = Math.sign(s.push);
 
   ctx.save();
@@ -782,26 +781,22 @@ function drawWindow(ctx: Ctx, s: Storm, p: Palette, worldTime: number, time: num
   const sky = blend(p.decor, '#3a4a78', 0.72);
   ctx.fillStyle = blend(sky, '#ffffff', flash * 0.45);
   ctx.fillRect(x, top, w, bottom - top);
-  // Clouds, then hills.
+  // Clouds, then the street.
   ctx.fillStyle = blend(sky, '#1d2647', 0.3);
-  for (const [cx, cy, r] of [[40, 30, 62], [130, 14, 74], [230, 34, 66], [320, 12, 70]] as const) {
-    circle(ctx, x + cx + Math.sin(time * 0.3 + cx) * 10, top + cy, r);
-  }
-  ctx.fillStyle = blend(sky, '#1d2647', 0.42);
-  circle(ctx, x + 70, bottom + 110, 190);
-  circle(ctx, x + 290, bottom + 130, 190);
+  for (let cx = 40, i = 0; cx < w + 40; cx += 93, i++) circle(ctx, x + cx + Math.sin(time * 0.3 + cx) * 10, top + (i % 2 ? 13 : 32), i % 2 ? 72 : 64);
   if (flash > 0.15) {
     ctx.fillStyle = '#fff6c2';
-    const bx = x + 90 + ((Math.floor(worldTime / s.period + s.phase) * 97) % 170);
+    const bx = x + 40 + ((Math.floor(worldTime / s.period + s.phase) * 97) % (w - 100));
     const bolt: Point[] = [[bx, top + 70], [bx + 34, top + 70], [bx + 14, top + 160], [bx + 38, top + 160]];
     polygon(ctx, [...bolt, [bx - 18, top + 300], [bx - 2, top + 190], [bx - 24, top + 190]]);
   }
+  drawView(ctx, x, x + w, bottom, left, sky, flash, direction * power * 14 + Math.sin(time * 9) * (2 + power * 5));
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 3;
   ctx.lineCap = 'round';
   ctx.globalAlpha = 0.4;
   const slant = direction * (10 + power * 26);
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < w / 13; i++) {
     const u = (time * 1.7 + i * 0.381) % 1;
     const rx = x + ((i * 61) % w);
     const ry = top - 40 + u * (bottom - top + 40);
@@ -810,7 +805,8 @@ function drawWindow(ctx: Ctx, s: Storm, p: Palette, worldTime: number, time: num
   ctx.restore();
   // Glazing bars.
   ctx.fillStyle = p.decor2;
-  ctx.fillRect(middle - 5, top, 10, bottom - top);
+  const panes = Math.max(1, Math.round(w / 170));
+  for (let i = 1; i < panes; i++) ctx.fillRect(x + (w * i) / panes - 5, top, 10, bottom - top);
   ctx.fillRect(x, top + (bottom - top) * 0.38, w, 9);
 
   // Curtains stir as a warning, then stream out with the gust.

@@ -25,6 +25,9 @@ const GRAVITY = 300; // Speed gained diving and lost climbing.
 const DRAG = 0.0005; // Higher sinks faster and lowers top speed.
 const CLIMB_ANGLE = 0.65;
 const DIVE_ANGLE = -0.6;
+// Held for longer, a dive gets steeper and faster, as with real paper planes.
+const STEEP_ANGLE = -0.95;
+const STEEPEN_RATE = 0.6;
 const PULL_UP_RATE = 3.4; // How quickly the nose answers a press...
 const NOSE_DROP_RATE = 2.4; // ...and a release.
 const STALL_SPEED = 140;
@@ -64,7 +67,9 @@ export function stepPlane(p: Plane, hold: boolean, wind: Wind, dt: number): void
   const climbing = hold && !p.stalled;
   const target = climbing ? CLIMB_ANGLE : DIVE_ANGLE;
   const rate = climbing ? PULL_UP_RATE : NOSE_DROP_RATE;
-  p.angle += (target - p.angle) * (1 - Math.exp(-rate * dt));
+  // A stalled plane needs its height, so its dive stays shallow.
+  if (!hold && !p.stalled && p.angle < DIVE_ANGLE + 0.08) p.angle = Math.max(STEEP_ANGLE, p.angle - STEEPEN_RATE * dt);
+  else p.angle += (target - p.angle) * (1 - Math.exp(-rate * dt));
 
   if (p.rattled > 0) {
     p.angle += Math.cos((1 - p.rattled) * RATTLE_SECONDS * RATTLE_RATE) * RATTLE_TURN * p.rattled * dt;

@@ -351,10 +351,10 @@ const drawCatflap: Artist = (ctx, g, { p, dark, plane, now }) => {
   box(ctx, -9, 0, 18, g.size - 14, 7);
   ctx.fill();
   ctx.fillStyle = dark ? '#33406b' : '#d6f0ff';
-  box(ctx, -5, 6, 10, g.size - 26, 4);
+  box(ctx, -5, 6, 10, g.size - 46, 4);
   ctx.fill();
   ctx.fillStyle = p.accent;
-  box(ctx, -9, g.size - 34, 18, 20, 6);
+  box(ctx, -5, g.size - 36, 10, 18, 4);
   ctx.fill();
   ctx.restore();
   ctx.fillStyle = p.solid;

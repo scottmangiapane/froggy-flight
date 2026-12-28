@@ -611,9 +611,8 @@ export function windAt(w: World, x: number, y: number): Wind {
     }
   }
   for (const s of w.stoves) {
-    if (Math.abs(x - s.x) < STOVE_DRAFT / 2 && flameHeight(s, w.time) === 0) {
-      wind.up += 400 * rush(s.y, y) * clamp01((y - 200) / 130);
-    }
+    // Fades well below the hood, so as not to throw anyone into it.
+    if (Math.abs(x - s.x) < STOVE_DRAFT / 2) wind.up += 360 * stoveHeat(s, w.time) * rush(s.y, y) * clamp01((y - 280) / 130);
   }
   for (const f of w.fans) {
     if (x > f.x && x < f.x + f.w && y > f.y && y < f.y + f.h) {
@@ -632,8 +631,8 @@ export function windAt(w: World, x: number, y: number): Wind {
 export const SHOWER_HEAD = 212;
 
 export const STOVE_DRAFT = 170;
-const FLAME_WARNING = 0.7;
-const FLAME_SECONDS = 1;
+const FLAME_WARNING = 1;
+const FLAME_SECONDS = 0.85;
 
 /** Seconds into a repeating cycle. */
 const cycle = (o: { period: number; phase: number }, time: number) =>
@@ -643,7 +642,7 @@ const cycle = (o: { period: number; phase: number }, time: number) =>
 export function flameHeight(s: Stove, time: number): number {
   const t = cycle(s, time) - FLAME_WARNING;
   if (t < 0 || t > FLAME_SECONDS) return 0;
-  return 250 * Math.sin((t / FLAME_SECONDS) * Math.PI) ** 0.5;
+  return 205 * Math.sin((t / FLAME_SECONDS) * Math.PI) ** 0.5;
 }
 
 /** Rises from 0 to 1 while the skillet sizzles before a burst. */
@@ -672,12 +671,12 @@ export function lightning(s: Storm, time: number): number {
   return Math.max(0, 1 - cycle(s, time) / 0.35);
 }
 
-/** How visible the stove's rising heat is: it fades either side of a burst. */
+/** How strongly the stove's heat rises: none during a burst, then it builds up again gently. */
 export function stoveHeat(s: Stove, time: number): number {
   const t = cycle(s, time);
   return t < FLAME_WARNING
     ? Math.min(1, (FLAME_WARNING - t) / 0.2)
-    : clamp01((t - FLAME_WARNING - FLAME_SECONDS) / 0.35);
+    : clamp01((t - FLAME_WARNING - FLAME_SECONDS) / 0.8);
 }
 
 const TOAST_WARNING = 0.7;
@@ -811,7 +810,7 @@ export const CHILD = 0.7;
 const JUMP = 85;
 
 /** How far each child stands from the middle of the sofa. */
-export const PILLOW_SPAN = 160;
+export const PILLOW_SPAN = 122;
 export const PILLOW_RADIUS = 25;
 
 /** The pillow, and which child threw it last: -1 left, 1 right. */
@@ -819,7 +818,7 @@ export function pillowPose(a: Performer, time: number): { x: number; y: number; 
   const beat = (((time / a.period + a.phase) % 1) + 1) % 1 * 2;
   const from = beat < 1 ? -1 : 1;
   // Held for a moment, then thrown.
-  const f = clamp01(((beat % 1) - 0.52) / 0.48);
+  const f = clamp01(((beat % 1) - 0.64) / 0.36);
   const reach = PILLOW_SPAN - 34;
   const y = a.y - 118 - 245 * 4 * f * (1 - f);
   return { x: a.x + from * reach * (1 - 2 * f), y, angle: -from * f * Math.PI * 2, from, f };
@@ -1114,7 +1113,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
     armchairs: { weight: 3, from: 0.3, after: ['sofa'] },
     bird: { weight: 2, from: 0.35 },
     person: { weight: 3, from: 0.25 },
-    storm: { weight: 3, from: 0.2 },
+    storm: { weight: 17, from: 0.1 },
     birdSofa: { weight: 2, from: 0.5, after: ['bird', 'sofa'] },
     cat: { weight: 3, from: 0.2 },
     vacuum: { weight: 2, from: 0.25 },
@@ -1134,7 +1133,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
     swarm: { weight: 1, from: 0 },
     bookcase: { weight: 1, from: 0 },
     person: { weight: 2, from: 0.25 },
-    storm: { weight: 3, from: 0.2 },
+    storm: { weight: 17, from: 0.1 },
     beanbags: { weight: 3, from: 0.12, after: ['bed'] },
     lamp: { weight: 2, from: 0 },
     bird: { weight: 3, from: 0.3 },
@@ -1158,7 +1157,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
     lamp: { weight: 1, from: 0 },
     tunnel: { weight: 3, from: 0.4 },
     person: { weight: 2, from: 0.25 },
-    storm: { weight: 1, from: 0.2 },
+    storm: { weight: 17, from: 0.1 },
     swing: { weight: 2, from: 0.4 },
     fanTable: { weight: 2, from: 0.5, after: ['ceilingFan'] },
     squeeze: { weight: 2, from: 0.5 },
@@ -1224,10 +1223,11 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
     headwind: { weight: 1, from: 0 },
     lamp: { weight: 1, from: 0 },
     person: { weight: 2, from: 0.25 },
-    storm: { weight: 1, from: 0.2 },
+    storm: { weight: 17, from: 0.1 },
     squeeze: { weight: 1, from: 0.5 },
   },
   playroom: {
+    storm: { weight: 17, from: 0.1 },
     hanging: { weight: 3, from: 0 },
     train: { weight: 5, from: 0 },
     jackbox: { weight: 5, from: 0 },
@@ -1242,6 +1242,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
     cat: { weight: 1, from: 0.35 },
   },
   music: {
+    storm: { weight: 17, from: 0.1 },
     hanging: { weight: 3, from: 0 },
     drums: { weight: 5, from: 0 },
     tuba: { weight: 5, from: 0 },
@@ -1286,9 +1287,10 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
     cuckoo: { weight: 1, from: 0.2 },
     swing: { weight: 1, from: 0.4 },
     globe: { weight: 1, from: 0 },
-    storm: { weight: 1, from: 0.2 },
+    storm: { weight: 17, from: 0.1 },
   },
   library: {
+    storm: { weight: 17, from: 0.1 },
     hanging: { weight: 3, from: 0 },
     dominoes: { weight: 5, from: 0 },
     bookcat: { weight: 4, from: 0 },
@@ -1603,8 +1605,9 @@ function addChunk(w: World): void {
       break;
     }
     case 'chinups': {
-      // Down and under, so no vent straight before it when that can be helped.
-      const x = vent(260, true) + 70;
+      // Down and under, so no vent straight before it when that can be helped. But after a fan the last one can be too far back.
+      const last = w.vents.at(-1);
+      const x = vent(260, !!last && w.cursor - last.x - last.w < 330) + 100;
       const count = !isNew && d > 0.35 && rng() < 0.6 ? 2 : 1;
       const bar = CEILING + mix(52, 62, d);
       const look = Math.floor(rng() * LOOKS);
@@ -1637,9 +1640,9 @@ function addChunk(w: World): void {
     }
     case 'pillows': {
       // Close behind the vent, while there's still plenty of height.
-      const x = vent(90);
-      const width = addBed(w, 'sofa', x, 420);
-      busy('pillows', x + width / 2, FLOOR - BED_KINDS.sofa.height, mix(4.2, 3.6, d));
+      const x = vent(40);
+      const width = addBed(w, 'sofa', x, 340);
+      busy('pillows', x + width / 2, FLOOR - BED_KINDS.sofa.height, mix(5.6, 4.8, d));
       // Any lower and there is no getting out again.
       bug(x + width / 2, range(410, 425));
       finish(x + width);
@@ -2327,20 +2330,22 @@ function addChunk(w: World): void {
     }
     case 'storm': {
       const x = vent();
-      const width = 480;
+      // A narrow window blows hard, and a wide one gives a long ride.
+      const width = [320, 480, 760][Math.floor(rng() * 3)]!;
       w.storms.push({
         x,
         w: width,
         // Always a tailwind: it fills the room, so a headwind couldn't be avoided.
-        push: 230,
+        push: width === 320 ? 300 : 230,
         up: 40,
         // Learn the wind first; the rain comes later.
         rain: !isNew && rng() < 0.6,
         period: mix(4, 3.3, d),
         phase: rng(),
       });
-      bug(x + 250, range(285, 390));
-      if (!isNew && rng() < 0.5) bookcase(x + 340, 110, range(130, 190));
+      bug(x + width * 0.52, range(285, 390));
+      if (width === 760) bug(x + 640, range(260, 340));
+      if (width > 320 && !isNew && rng() < 0.5) bookcase(x + 340, 110, range(130, 190));
       finish(x + width, 100);
       break;
     }
@@ -2462,7 +2467,7 @@ function addToaster(w: World, centre: number, d: number): void {
 
 function addStove(w: World, centre: number, d: number): void {
   w.solids.push({ kind: 'stove', x: centre - 100, y: COUNTER, w: 200, h: FLOOR - COUNTER });
-  w.stoves.push({ x: centre, y: COUNTER - 16, period: mix(3.8, 3, d), phase: w.rng() });
+  w.stoves.push({ x: centre, y: COUNTER - 16, period: mix(4.2, 3.5, d), phase: w.rng() });
 }
 
 /** An extractor over the hob: no more sailing over the top of the flame. */
@@ -2607,7 +2612,7 @@ function addWall(w: World): void {
   w.hadVent = true;
   // Now and then the door's shut, and the only way through is the cat's.
   const flap = w.rooms.length > 1 && w.rng() < CATFLAPS;
-  const gap = flap ? mix(250, 205, d) : mix(310, 205, d);
+  const gap = flap ? mix(234, 192, d) : mix(310, 205, d);
   const middle = flap ? FLOOR - 34 - gap / 2 : mix(CEILING + 70 + gap / 2, FLOOR - 60 - gap / 2, w.rng());
   // Low openings need more room to dive after the vent's lift.
   w.cursor += mix(280, 220, d) + Math.max(0, middle - 410) * (flap ? 2.4 : 1.5);

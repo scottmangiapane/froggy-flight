@@ -13,6 +13,51 @@ function* spaced(from: number, to: number, spacing: number): Generator<[i: numbe
   for (let i = Math.floor(from / spacing) - 1; i * spacing < to + spacing; i++) yield [i, i * spacing];
 }
 
+/** The neighbours, whose lights are mostly on. They're shifted along by so much. */
+function drawHouses(ctx: Ctx, x0: number, x1: number, shift: number, ground: number, colors: { house: string; lamplight: string; unlit: string }): void {
+  for (const [i, x] of spaced(x0 - shift, x1 - shift, 360)) {
+    const at = x + shift + scatter(i) * 90;
+    const w = 130 + scatter(i * 5) * 50;
+    const h = 120 + scatter(i * 7) * 60;
+    ctx.fillStyle = colors.house;
+    ctx.fillRect(at, ground - h, w, h);
+    ctx.fillRect(at + w * 0.68, ground - h - 62, 20, 50);
+    polygon(ctx, [[at - 16, ground - h], [at + w / 2, ground - h - 66], [at + w + 16, ground - h]]);
+    for (const [k, dx] of [0.2, 0.62].entries()) {
+      ctx.fillStyle = scatter(i * 11 + k * 3) < 0.6 ? colors.lamplight : colors.unlit;
+      ctx.fillRect(at + w * dx, ground - h + 22, 26, 30);
+    }
+  }
+}
+
+function drawFence(ctx: Ctx, x0: number, x1: number, shift: number, ground: number, color: string): void {
+  ctx.fillStyle = color;
+  for (const dy of [82, 40]) ctx.fillRect(x0, ground - dy, x1 - x0 + 1, 9);
+  for (const [, x] of spaced(x0 - shift, x1 - shift, 38)) {
+    ctx.fillRect(x + shift, ground - 96, 17, 96);
+    polygon(ctx, [[x + shift, ground - 95], [x + shift + 8.5, ground - 108], [x + shift + 17, ground - 95]]);
+  }
+}
+
+/** The same street, seen from indoors through a window. Sway is how far the wind bends the trees. */
+export function drawView(ctx: Ctx, x0: number, x1: number, ground: number, left: number, sky: string, flash: number, sway: number): void {
+  const shade = (dark: number) => blend(blend(sky, '#141c3c', dark), '#ffffff', flash * 0.3);
+  const far = left * 0.75;
+  ctx.fillStyle = shade(0.2);
+  for (const [i, x] of spaced(x0 - far, x1 - far, 300)) circle(ctx, x + far, ground + 120 + (i & 1) * 35, 270);
+  const street = left * 0.6;
+  drawHouses(ctx, x0, x1, street, ground, { house: shade(0.42), lamplight: blend('#ffe6a3', sky, 0.25), unlit: shade(0.24) });
+  // A tree in each gap between them.
+  for (const [i, x] of spaced(x0 - street, x1 - street, 360)) {
+    const at = x + street + 315 + scatter(i) * 30;
+    const h = 150 + scatter(i * 13) * 60;
+    ctx.fillStyle = shade(0.55);
+    polygon(ctx, [[at - 8, ground], [at - 5 + sway * 0.6, ground - h], [at + 5 + sway * 0.6, ground - h], [at + 8, ground]]);
+    for (const [dx, dy, r] of [[-26, 0, 34], [24, -6, 36], [-4, -36, 38]] as const) circle(ctx, at + dx + sway, ground - h + dy, r);
+  }
+  drawFence(ctx, x0, x1, left * 0.45, ground, shade(0.3));
+}
+
 /** A stormy night over somebody's garden. The nearer something is, the faster it goes by. */
 export function drawOutside(ctx: Ctx, room: Room, p: Palette, [x0, x1, y0, y1]: [number, number, number, number], left: number, time: number, now: number): void {
   const flash = skyFlash(now);
@@ -39,27 +84,10 @@ export function drawOutside(ctx: Ctx, room: Room, p: Palette, [x0, x1, y0, y1]: 
   ctx.fillStyle = lit(blend(p.wall, p.decor, 0.6));
   for (const [i, x] of spaced(x0 - far, x1 - far, 380)) circle(ctx, x + far, FLOOR + 150 + (i & 1) * 45, 330);
   const street = left * 0.4;
-  for (const [i, x] of spaced(x0 - street, x1 - street, 360)) {
-    const at = x + street + scatter(i) * 90;
-    const w = 130 + scatter(i * 5) * 50;
-    const h = 120 + scatter(i * 7) * 60;
-    ctx.fillStyle = lit(p.decor);
-    ctx.fillRect(at, FLOOR - h, w, h);
-    ctx.fillRect(at + w * 0.68, FLOOR - h - 62, 20, 50);
-    polygon(ctx, [[at - 16, FLOOR - h], [at + w / 2, FLOOR - h - 66], [at + w + 16, FLOOR - h]]);
-    for (const [k, dx] of [0.2, 0.62].entries()) {
-      ctx.fillStyle = scatter(i * 11 + k * 3) < 0.6 ? blend(p.accent, p.decor, 0.45) : lit(p.decor2);
-      ctx.fillRect(at + w * dx, FLOOR - h + 22, 26, 30);
-    }
-  }
+  drawHouses(ctx, x0, x1, street, FLOOR, { house: lit(p.decor), lamplight: blend(p.accent, p.decor, 0.45), unlit: lit(p.decor2) });
 
   // A picket fence.
-  ctx.fillStyle = lit(p.decor2);
-  for (const dy of [82, 40]) ctx.fillRect(x0, FLOOR - dy, x1 - x0 + 1, 9);
-  for (const [, x] of spaced(x0, x1, 38)) {
-    ctx.fillRect(x, FLOOR - 96, 17, 96);
-    polygon(ctx, [[x, FLOOR - 95], [x + 8.5, FLOOR - 108], [x + 17, FLOOR - 95]]);
-  }
+  drawFence(ctx, x0, x1, 0, FLOOR, lit(p.decor2));
 
   // Grass, leaning with the wind.
   ctx.fillStyle = lit(p.floor);
