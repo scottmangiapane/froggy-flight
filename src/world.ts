@@ -1,4 +1,4 @@
-import { CANNON, HOOP, KID, type Gadget, gadgetWind, type GadgetKind, shapesOf, stepGadget } from './gadgets.ts';
+import { CANNON, HOOP, KID, POOL, type Gadget, gadgetWind, type GadgetKind, shapesOf, stepGadget } from './gadgets.ts';
 import { OUTSIDE_PALETTE, PALETTE_COUNT } from './palettes.ts';
 import type { Plane } from './plane.ts';
 
@@ -1107,6 +1107,8 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
     bookcase: { weight: 2, from: 0 },
     sofa: { weight: 3, from: 0 },
     fish: { weight: 4, from: 0 },
+    pool: { weight: 5, from: 0 },
+    cattree: { weight: 5, from: 0 },
     tv: { weight: 3, from: 0 },
     pillows: { weight: 4, from: 0.05 },
     shelf: { weight: 2, from: 0 },
@@ -1127,6 +1129,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
     wardrobe: { weight: 3, from: 0 },
     jumper: { weight: 5, from: 0 },
     sheep: { weight: 5, from: 0 },
+    cattree: { weight: 4, from: 0 },
     shelf: { weight: 1, from: 0 },
     tv: { weight: 1, from: 0 },
     table: { weight: 1, from: 0 },
@@ -1294,6 +1297,8 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Record<string, Pattern>> = {
     hanging: { weight: 3, from: 0 },
     dominoes: { weight: 5, from: 0 },
     bookcat: { weight: 4, from: 0 },
+    pool: { weight: 4, from: 0 },
+    cattree: { weight: 3, from: 0 },
     cuckoo: { weight: 4, from: 0 },
     globe: { weight: 4, from: 0 },
     stacks: { weight: 3, from: 0 },
@@ -2061,6 +2066,23 @@ function addChunk(w: World): void {
       w.vents.push({ x: x - 250, w: 140, strength: mix(430, 400, d) });
       // Under the shot, like the office's.
       bug(x - 175, range(345, 385));
+      finish(x + 60);
+      break;
+    }
+    case 'cattree': {
+      const x = vent() + 60;
+      const size = range(215, mix(245, 280, d));
+      gadget('cattree', x, FLOOR - size, size);
+      // Tempting, but best reached from well above.
+      bug(x + 95, FLOOR - size - range(45, 75));
+      finish(x + 60);
+      break;
+    }
+    case 'pool': {
+      // Close behind the vent, as there's a player to climb over at the far end.
+      const x = vent(70) + POOL.from;
+      gadget('pool', x, FLOOR - 167, range(255, 300), mix(4.3, 3.6, d));
+      bug(x + 150, range(340, 410));
       finish(x + 60);
       break;
     }

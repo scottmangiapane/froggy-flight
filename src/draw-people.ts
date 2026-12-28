@@ -68,7 +68,7 @@ export function reactionOf(person: Person, worldTime: number): Reaction {
 export interface Face {
   /** Direction the eyes look, in radians. */
   gaze: number;
-  mouth: 'smile' | 'grin' | 'open' | 'gasp' | 'frown' | 'scared';
+  mouth: 'smile' | 'grin' | 'open' | 'gasp' | 'frown' | 'scared' | 'focus';
 }
 
 /** A head from the front, centred on x = 0. */
@@ -100,6 +100,22 @@ export function drawHead(ctx: Ctx, y: number, skin: string, hair: string, bun: b
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     for (const x of [-9, -2.5, 4]) ctx.fillRect(x, y + 16, 5, 8);
+    return;
+  }
+  if (mouth === 'focus') {
+    // Eyes screwed up, and the tip of the tongue out.
+    ctx.fillStyle = skin;
+    for (const x of [-12, 11]) ctx.fillRect(x - 9, y - 7, 18, 7);
+    ctx.strokeStyle = hair;
+    ctx.lineWidth = 4;
+    line(ctx, [[-21, y - 6], [-4, y - 1]]);
+    line(ctx, [[20, y - 6], [3, y - 1]]);
+    ctx.fillStyle = '#7a2331';
+    box(ctx, -9, y + 15, 18, 5, 2.5);
+    ctx.fill();
+    ctx.fillStyle = '#ff7d96';
+    box(ctx, -10, y + 16, 9, 11, 4.5);
+    ctx.fill();
     return;
   }
   ctx.fillStyle = blend('#7a2331', skin, 0.12);

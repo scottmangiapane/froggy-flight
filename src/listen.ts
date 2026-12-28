@@ -1,5 +1,5 @@
 import {
-  axeAngle, CANNON, cannonBall, kidSpeed, HOOP, hoopsPose, barksSoFar, beat, billow, binPose, mowerPose, owlPose, fishPose, type Gadget, ghostPose, jackPose, metronomeAngle, pancakePose, sheepPoses, spiderY, trainX, TRAIN,
+  axeAngle, CANNON, cannonBall, POOL, poolPose, treePose, kidSpeed, HOOP, hoopsPose, barksSoFar, beat, billow, binPose, mowerPose, owlPose, fishPose, type Gadget, ghostPose, jackPose, metronomeAngle, pancakePose, sheepPoses, spiderY, trainX, TRAIN,
   trapPose, tubaPower,
 } from './gadgets.ts';
 import type { Plane } from './plane.ts';
@@ -222,6 +222,17 @@ export class Listener {
         on('bounce', y > FLOOR - 45, 'thud', 0.5, f > 1 ? g.x - HOOP : g.x);
         on('throw', f > 0, 'flick', 0.8);
         on('in', f > 0.98, 'puff', 0.6, g.x - HOOP);
+        break;
+      }
+      case 'cattree':
+        on('ready', g.t >= 0, 'meow', 0.7);
+        on('swipe', treePose(g).out > 0, 'flick');
+        break;
+      case 'pool': {
+        const { f } = poolPose(g, now);
+        on('miscue', f > 0, 'tock', 1.3, g.x - POOL.spot);
+        on('oops', f > 0.12, 'gasp', 0.6);
+        on('land', f > 1, 'clink', 0.6, g.x - POOL.lands);
         break;
       }
       case 'cannon': {

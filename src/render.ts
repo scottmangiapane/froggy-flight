@@ -3135,7 +3135,8 @@ function drawBug(ctx: Ctx, kind: BugKind, at: { x: number; y: number }, p: Palet
   ctx.save();
   ctx.translate(at.x, at.y);
   if (kind === 'butterfly') {
-    drawGlow(ctx, 0, 0, 50, dark ? p.bright : '#ffffff');
+    drawGlow(ctx, 0, 0, 44, dark ? p.bright : '#ffffff');
+    ctx.scale(0.8, 0.8);
     const open = 0.35 + 0.65 * Math.abs(Math.sin(time * 7 + at.x * 0.01));
     for (const [color, grow] of [['#1b1b2f', 2.5], [dark ? '#ffb3d9' : '#ff70a6', 0]] as const) {
       ctx.fillStyle = color;

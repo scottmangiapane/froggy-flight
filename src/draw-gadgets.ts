@@ -1,8 +1,8 @@
 import { drawOwlTree, drawPond, GARDEN } from './draw-garden.ts';
-import { OVERHEAD } from './draw-overhead.ts';
-import { drawArm, drawHead, drawPersonBody, features, figure, GASP_SECONDS, hairIn, skinIn } from './draw-people.ts';
+import { drawCatFace, OVERHEAD } from './draw-overhead.ts';
+import { drawArm, drawHead, drawPersonBody, features, figure, GASP_SECONDS, hairIn, skinIn, type Face } from './draw-people.ts';
 import {
-  CANNON, cannonBall, KID, kidSpeed, cannonFuse, HOOP, hoopsPose, rimY,
+  CANNON, cannonBall, POOL, poolPose, TREE, treePose, beat, KID, kidSpeed, cannonFuse, HOOP, hoopsPose, rimY,
   AXE, axeAngle, axeGrip, balloonPose, BARK, barkPower, barkWaves, batPose, beePoses, BOWL, dronePose, fishPose, type Gadget, ghostPose, jackPose,
   metronomeAngle, mobilePoses, pancakePose, sheepPoses, skipPose, skipRope, slideEnd, spiderY, SPRAY, sprinklerAim, trapPose, trapStem, TRAIN,
   trainX, tubaBell, tubaPower, umbrellaPose,
@@ -1238,6 +1238,160 @@ const drawHoops: Artist = (ctx, g, light) => {
   limb(ctx, g, light, [g.x + 27, g.y - 47], ball.f > 0 ? [g.x - 14, g.y - 128] : [g.x + 40, g.y + 40], ball.f > 0 ? -18 : 12);
 };
 
+const drawCattree: Artist = (ctx, g, light) => {
+  const { p, dark, plane, now } = light;
+  const { out, wiggle, x, y, holeY } = treePose(g);
+  const top = holeY - TREE.box / 2;
+  const rope = night('#e0b98a', dark);
+  // The post, wound with rope.
+  ctx.fillStyle = p.solid;
+  ctx.fillRect(g.x - 18, top + TREE.box - 6, 36, FLOOR - top - TREE.box);
+  ctx.fillStyle = rope;
+  ctx.fillRect(g.x - 13, top + TREE.box, 26, FLOOR - top - TREE.box - 14);
+  ctx.fillStyle = night('#b98a5a', dark);
+  for (let ry = top + TREE.box + 8; ry < FLOOR - 24; ry += 11) ctx.fillRect(g.x - 13, ry, 26, 3);
+  ctx.fillStyle = p.solid;
+  box(ctx, g.x - 62, FLOOR - 20, 124, 20, [9, 9, 3, 3]);
+  ctx.fill();
+  // A toy to bat about, when there are no planes.
+  const swing = Math.sin(now * 2.2 + g.phase * 6) * 7;
+  ctx.strokeStyle = p.solid;
+  ctx.lineWidth = 3;
+  line(ctx, [[g.x - 42, top + TREE.box - 4], [g.x - 42 + swing, top + TREE.box + 34]]);
+  ctx.fillStyle = p.solid;
+  circle(ctx, g.x - 42 + swing, top + TREE.box + 40, 10);
+  ctx.fillStyle = night(p.bright, dark);
+  circle(ctx, g.x - 42 + swing, top + TREE.box + 40, 7);
+
+  // The box shivers as the cat gets ready.
+  ctx.save();
+  ctx.translate(Math.sin(now * 55) * 2.5 * wiggle, 0);
+  ctx.fillStyle = p.solid;
+  box(ctx, g.x - TREE.half, top, TREE.half * 2, TREE.box, 18);
+  ctx.fill();
+  ctx.fillStyle = p.accent;
+  box(ctx, g.x - TREE.half + 6, top + 6, TREE.half * 2 - 12, TREE.box - 12, 13);
+  ctx.fill();
+  ctx.fillStyle = p.solid;
+  circle(ctx, g.x, holeY, 35);
+  ctx.fillStyle = '#0b0d1c';
+  circle(ctx, g.x, holeY, 31);
+  if (g.t < 0) {
+    // Just two eyes in the dark, following you.
+    const look = Math.atan2(plane.y - holeY, plane.x - g.x);
+    const shut = (now + g.phase * 9) % 3.7 < 0.13;
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = '#ffe066';
+      if (shut) ctx.fillRect(g.x + side * 11 - 7, holeY - 1, 14, 3);
+      else {
+        circle(ctx, g.x + side * 11, holeY, 7.5);
+        ctx.fillStyle = INK;
+        oval(ctx, g.x + side * 11 + Math.cos(look) * 3, holeY + Math.sin(look) * 3, 2.6, 6);
+      }
+    }
+  } else {
+    if (out > 0) {
+      const from: Point = [g.x + 17, holeY + 12];
+      ctx.lineCap = 'round';
+      for (const [color, w] of [[whiteIn(dark), 27], [p.cat, 21]] as const) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = w;
+        line(ctx, [from, [x, y]]);
+      }
+      // Claws.
+      const aim = Math.atan2(y - from[1], x - from[0]);
+      ctx.fillStyle = '#ffffff';
+      for (const turn of [-0.55, 0, 0.55]) {
+        const [cx, cy] = [Math.cos(aim + turn), Math.sin(aim + turn)];
+        polygon(ctx, [[x + cx * 9 - cy * 3.5, y + cy * 9 + cx * 3.5], [x + cx * 20, y + cy * 20], [x + cx * 9 + cy * 3.5, y + cy * 9 - cx * 3.5]]);
+      }
+    }
+    // Out it comes, looking the way you went.
+    ctx.save();
+    ctx.translate(g.x - 5, holeY + 1);
+    ctx.scale(-0.95, 0.95);
+    drawCatFace(ctx, p, (plane.y - holeY) / 160);
+    ctx.restore();
+  }
+  ctx.restore();
+};
+
+const drawPool: Artist = (ctx, g, light) => {
+  const { p, dark, now } = light;
+  const { x, y, f, draw } = poolPose(g, now);
+  const [a, b] = [g.x - POOL.from, g.x - POOL.to];
+  const top = FLOOR - POOL.height;
+  // Bent on getting this one right, until it goes wrong.
+  const headY = g.y - 95;
+  const face: Face = {
+    gaze: Math.atan2(y - headY, x - g.x),
+    mouth: f === 0 ? 'focus' : f < 0.75 ? 'gasp' : 'frown',
+  };
+  drawPersonBody(ctx, figure({ x: g.x, y: g.y, look: g.look, startledAt: f > 0 && f < 1 ? now - f * GASP_SECONDS : -1 }), dark, light.plane, now, 7, face);
+
+  // The cabinet reaches the floor, on stubby feet.
+  ctx.fillStyle = p.solid;
+  box(ctx, a, top, b - a, 34, 9);
+  ctx.fill();
+  ctx.fillRect(a + 14, top + 28, b - a - 28, POOL.height - 40);
+  for (const foot of [a + 14, b - 48]) ctx.fillRect(foot, FLOOR - 16, 34, 16);
+  ctx.fillRect(a + 48, FLOOR - 14, b - a - 96, 6);
+  ctx.fillStyle = p.accent;
+  box(ctx, a + 24, top + 42, b - a - 48, 42, 5);
+  ctx.fill();
+  // Felt along the top, with a pocket at each end and one in the middle.
+  ctx.fillStyle = night('#2fa866', dark);
+  box(ctx, a + 6, top + 4, b - a - 12, 10, 4);
+  ctx.fill();
+  ctx.fillStyle = INK;
+  for (const px of [a + 20, (a + b) / 2, b - 20]) {
+    box(ctx, px - 9, top + 4, 18, 13, 5);
+    ctx.fill();
+  }
+  // What they were aiming for.
+  const colors = ['#ffc300', '#e63946', '#3a86ff'];
+  colors.forEach((color, i) => {
+    ctx.fillStyle = INK;
+    circle(ctx, a + 52 + i * 21, top - 8, 11);
+    ctx.fillStyle = night(color, dark);
+    circle(ctx, a + 52 + i * 21, top - 8, 8.5);
+    ctx.fillStyle = whiteIn(dark);
+    circle(ctx, a + 50 + i * 21, top - 10, 3);
+  });
+
+  // The cue slides through one hand, pushed by the other.
+  const tip: Point = [g.x - POOL.spot + 15 + draw, top - 10 - (f > 0 ? Math.min(1, f * 6) * 16 : 0)];
+  const butt: Point = [g.x + 78 + draw, g.y + 6];
+  const along = (u: number): Point => [tip[0] + (butt[0] - tip[0]) * u, tip[1] + (butt[1] - tip[1]) * u];
+  ctx.lineCap = 'round';
+  for (const [color, w] of [[p.solid, 10], [night('#d9a066', dark), 5]] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = w;
+    line(ctx, [tip, butt]);
+  }
+  ctx.strokeStyle = night('#7a3e1d', dark);
+  ctx.lineWidth = 5;
+  line(ctx, [along(0.72), butt]);
+  ctx.strokeStyle = whiteIn(dark);
+  line(ctx, [tip, along(0.03)]);
+  const front = along((g.x - 74 - tip[0]) / (butt[0] - tip[0]));
+  limb(ctx, g, light, [g.x - 27, g.y - 47], front, -10);
+  limb(ctx, g, light, [g.x + 27, g.y - 47], along(0.86), 16);
+
+  // The cue ball. A new one appears for the next go.
+  const c = beat(g, now) * g.period;
+  ctx.save();
+  ctx.globalAlpha = f > 1 ? clamp01((1.3 - f) / 0.1) : clamp01(c / 0.25);
+  if (dark) drawGlow(ctx, x, y, 36, '#ffffff');
+  ctx.fillStyle = INK;
+  circle(ctx, x, y, POOL.ball + 1.5);
+  ctx.fillStyle = '#ffffff';
+  circle(ctx, x, y, POOL.ball - 1.5);
+  ctx.fillStyle = '#e63946';
+  circle(ctx, x + Math.cos(f * 11) * 5, y + Math.sin(f * 11) * 5, 2.4);
+  ctx.restore();
+};
+
 const drawCannon: Artist = (ctx, g, { p, dark, now }) => {
   const ball = cannonBall(g, now);
   const fuse = cannonFuse(g, now);
@@ -1690,4 +1844,6 @@ const ARTISTS: Record<Gadget['kind'], Artist> = {
   sheep: drawSheep,
   hoops: drawHoops,
   cannon: drawCannon,
+  pool: drawPool,
+  cattree: drawCattree,
 };

@@ -26,7 +26,9 @@ export type GadgetKind =
   // Elsewhere
   | 'fish' | 'chef' | 'drone' | 'skipper' | 'sheep'
   // Things that throw things
-  | 'hoops' | 'cannon';
+  | 'hoops' | 'cannon' | 'pool'
+  // Somewhere to hide
+  | 'cattree';
 
 export interface Gadget {
   kind: GadgetKind;
@@ -45,7 +47,7 @@ export interface Gadget {
   startledAt: number;
   /** World time it was popped, or -9. */
   poppedAt: number;
-  /** Which way a dog is barking. */
+  /** Which way a dog is barking, or a cat is swiping. */
   aim?: number;
 }
 
@@ -61,7 +63,7 @@ export const POP_LIFT = 95;
 const SCARY: readonly GadgetKind[] = [
   'train', 'jackbox', 'mobile', 'tuba', 'trombone', 'metronome', 'flytrap', 'beehive', 'ghost', 'bat', 'spider', 'knight',
   'fish', 'chef', 'drone', 'skipper', 'sheep', 'dog', 'umbrella',
-  'line', 'hose', 'tubeman', 'owl', 'hoops', 'cannon',
+  'line', 'hose', 'tubeman', 'owl', 'hoops', 'cannon', 'pool', 'cattree',
 ];
 export const isScary = (g: Gadget) => SCARY.includes(g.kind);
 
@@ -397,6 +399,49 @@ export function cannonBall(g: Gadget, time: number): { x: number; y: number; f: 
 /** 0 to 1 as the fuse burns down. */
 export const cannonFuse = (g: Gadget, time: number) => clamp01((beat(g, time) * g.period) / (g.period - 1.75));
 
+/** A cat in a box on a post. It lets you go by, then takes a swipe from behind. */
+export const TREE = { half: 58, box: 92, reach: 138 };
+const SWIPE = { wait: 0.42, out: 0.1, hold: 0.1, back: 0.35 };
+/** How far its paw is out, from 0 to 1, and where the paw is. */
+export function treePose(g: Gadget): { out: number; wiggle: number; x: number; y: number; holeY: number } {
+  const holeY = FLOOR - g.size + TREE.box / 2;
+  const t = g.t - SWIPE.wait;
+  const out = g.t < 0 || t < 0 ? 0 : t < SWIPE.out ? ease(t / SWIPE.out) : ease(clamp01(1 - (t - SWIPE.out - SWIPE.hold) / SWIPE.back));
+  const aim = g.aim ?? -0.8;
+  return { out, wiggle: g.t >= 0 && t < 0 ? g.t / SWIPE.wait : 0, x: g.x + Math.cos(aim) * TREE.reach * out, y: holeY + Math.sin(aim) * TREE.reach * out, holeY };
+}
+/** Waits for the plane to go by, then goes for where it's heading. */
+function stepTree(g: Gadget, plane: Plane, dt: number): void {
+  if (g.t < 0 && plane.x > g.x - 25) g.t = 0;
+  if (g.t < SWIPE.wait || g.t - dt >= SWIPE.wait) return;
+  const { holeY } = treePose(g);
+  const x = plane.x + Math.cos(plane.angle) * plane.speed * SWIPE.out * 0.5;
+  const y = plane.y - Math.sin(plane.angle) * plane.speed * SWIPE.out * 0.5;
+  // Up and forwards only, as the box is in the way of the rest.
+  g.aim = Math.max(-1.5, Math.min(0.2, Math.atan2(y - holeY, Math.max(1, x - g.x))));
+}
+
+/** A pool table, measured back from whoever's playing: its ends, where the cue ball sits, and where a miscue lands. */
+export const POOL = { from: 345, to: 55, spot: 165, lands: 425, height: 112, ball: 12 };
+const POOL_FLIGHT = 1.3;
+/** Taking aim for ages, then a terrible shot. Draw is how far back the cue is, and f is 0 until the ball's hit, then past 1 once it lands. */
+export function poolPose(g: Gadget, time: number): { x: number; y: number; f: number; draw: number; aim: number } {
+  const c = beat(g, time) * g.period;
+  const hold = g.period - 1.75;
+  const rest = FLOOR - POOL.height - POOL.ball;
+  if (c < hold) {
+    const aim = c / hold;
+    // Little practice strokes, then right back for the real one.
+    const draw = aim < 0.75 ? 9 - 9 * Math.cos(aim * 25) : aim < 0.95 ? mix(9, 42, ease((aim - 0.75) / 0.2)) : 42 - 50 * ((aim - 0.95) / 0.05);
+    return { x: g.x - POOL.spot, y: rest, f: 0, draw, aim };
+  }
+  const f = (c - hold) / POOL_FLIGHT;
+  const x = g.x - POOL.spot - (POOL.lands - POOL.spot) * f;
+  if (f <= 1) return { x, y: mix(rest, FLOOR - POOL.ball, f) - g.size * 4 * f * (1 - f), f, draw: -8, aim: 1 };
+  const u = f - 1;
+  return { x, y: FLOOR - POOL.ball - Math.max(0, 330 * u - 1100 * u * u), f, draw: -8, aim: 1 };
+}
+
 /** How long, and how fast, the child with the drone runs. A little slower than a plane. */
 export const KID = { fright: 0.35, seconds: 3, speed: 215 };
 export const kidSpeed = (g: Gadget): number =>
@@ -672,6 +717,23 @@ export function shapesOf(g: Gadget, time: number): Shape[] {
         circle(g.x - HOOP + 30, rim, 4),
       ];
     }
+    case 'cattree': {
+      const { out, x, y, holeY } = treePose(g);
+      return [
+        [g.x - TREE.half + 24, holeY - 22, g.x + TREE.half - 24, holeY - 22, 24], [g.x - TREE.half + 24, holeY + 22, g.x + TREE.half - 24, holeY + 22, 24],
+        [g.x, holeY + 40, g.x, FLOOR - 10, 17], [g.x - 50, FLOOR - 10, g.x + 50, FLOOR - 10, 10],
+        ...(out > 0.1 ? [[g.x, holeY, x, y, 11] as Shape] : []),
+      ];
+    }
+    case 'pool': {
+      const ball = poolPose(g, time);
+      const [a, b] = [g.x - POOL.from, g.x - POOL.to];
+      const top = FLOOR - POOL.height;
+      return [
+        ...person(g.x, g.y), [a + 16, top + 16, b - 16, top + 16, 16], [a + 46, FLOOR - 38, b - 46, FLOOR - 38, 36],
+        ...(ball.f < 1.25 ? [circle(ball.x, ball.y, POOL.ball)] : []),
+      ];
+    }
     case 'cannon': {
       const ball = cannonBall(g, time);
       return [[g.x - 40, FLOOR - 74, g.x + 22, FLOOR - 34, 23], ...(ball ? [circle(ball.x, ball.y, CANNON.ball)] : [])];
@@ -740,4 +802,5 @@ export function stepGadget(g: Gadget, plane: Plane, dt: number, time: number): v
   }
   g.x += kidSpeed(g) * dt;
   if (g.kind === 'dog') stepBarks(g, plane, dt);
+  if (g.kind === 'cattree') stepTree(g, plane, dt);
 }
