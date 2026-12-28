@@ -1605,9 +1605,10 @@ function addChunk(w: World): void {
       break;
     }
     case 'chinups': {
-      // Down and under, so no vent straight before it when that can be helped. But after a fan the last one can be too far back.
+      // You have to dive under it, which takes about 500 along if you've just climbed over something or ridden a vent.
       const last = w.vents.at(-1);
-      const x = vent(260, !!last && w.cursor - last.x - last.w < 330) + 100;
+      const start = vent(450, !!last && w.cursor - last.x - last.w < 330);
+      const x = start + (w.hadVent ? 120 : 330);
       const count = !isNew && d > 0.35 && rng() < 0.6 ? 2 : 1;
       const bar = CEILING + mix(52, 62, d);
       const look = Math.floor(rng() * LOOKS);

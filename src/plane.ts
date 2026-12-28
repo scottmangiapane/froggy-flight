@@ -26,8 +26,8 @@ const DRAG = 0.0005; // Higher sinks faster and lowers top speed.
 const CLIMB_ANGLE = 0.65;
 const DIVE_ANGLE = -0.6;
 // Held for longer, a dive gets steeper and faster, as with real paper planes.
-const STEEP_ANGLE = -0.95;
-const STEEPEN_RATE = 0.6;
+const STEEP_ANGLE = -0.78;
+const STEEPEN_RATE = 0.35;
 const PULL_UP_RATE = 3.4; // How quickly the nose answers a press...
 const NOSE_DROP_RATE = 2.4; // ...and a release.
 const STALL_SPEED = 140;
