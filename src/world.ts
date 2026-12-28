@@ -516,8 +516,6 @@ export interface Wind {
   push: number;
   /** 0 to 1, or less than 0 for hot air that dries the paper. */
   rain: number;
-  /** Rattles the plane, tipping its nose up (above 0) or down. */
-  shake: number;
 }
 
 /**
@@ -564,7 +562,7 @@ export const updraftAge = (time: number): number =>
 export const skyFlash = (time: number): number => Math.max(0, 1 - (time % 7.3) / 0.35);
 
 export function windAt(w: World, x: number, y: number): Wind {
-  const wind = { up: 0, push: 0, rain: 0, shake: 0 };
+  const wind = { up: 0, push: 0, rain: 0 };
   const garden = roomAt(w, x);
   if (garden.theme === 'outside') {
     // The next house shelters its door, so nobody's thrown at the wall above it.

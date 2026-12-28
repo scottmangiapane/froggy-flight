@@ -1,4 +1,4 @@
-import type { Plane } from './plane.ts';
+import { type Plane, rattlePlane } from './plane.ts';
 import { CEILING, CHILD, FLOOR, rush, type Wind } from './world.ts';
 
 /**
@@ -45,10 +45,12 @@ export interface Gadget {
   startledAt: number;
   /** World time it was popped, or -9. */
   poppedAt: number;
+  /** Which way a dog is barking. */
+  aim?: number;
 }
 
 /** Only these wait for the plane, from this far away. */
-const NOTICES: Partial<Record<GadgetKind, number>> = { jackbox: 400, bat: 520, knight: 330, dog: 620, umbrella: 620, bin: 720, owl: 620, pond: 420, catflap: 820, drone: 330 };
+const NOTICES: Partial<Record<GadgetKind, number>> = { jackbox: 400, bat: 520, knight: 330, dog: 620, umbrella: 620, bin: 720, owl: 620, pond: 420, catflap: 820, drone: 420 };
 
 /** Harmless: they pop and give the plane a nudge. */
 export const pops = (g: Gadget) => g.kind === 'balloon' || g.kind === 'bubble';
@@ -110,7 +112,7 @@ export function mobilePoses(g: Gadget, time: number): { x: number; y: number; de
 }
 
 /** Two barks, then a breath. */
-const BARKS = { every: 1.5, at: [0.25, 0.6], seconds: 0.26 };
+const BARKS = { every: 2.4, at: [0.25, 0.6], seconds: 0.26 };
 export const barksSoFar = (g: Gadget): number =>
   g.t < 0 ? 0 : BARKS.at.reduce((n, at) => n + Math.floor((g.t - at) / BARKS.every + 1), 0);
 /** How loud the dog's bark is, 0 to 1. */
@@ -119,9 +121,37 @@ export function barkPower(g: Gadget): number {
   const t = g.t % BARKS.every;
   return BARKS.at.reduce((most, at) => Math.max(most, t > at && t < at + BARKS.seconds ? Math.sin(((t - at) / BARKS.seconds) * Math.PI) : 0), 0);
 }
-export const barkFrom = (g: Gadget) => ({ x: g.x - 62, y: FLOOR - g.size - 66 });
-/** How far away a bark can be felt. */
-export const BARK_REACH = 340;
+/** Its mouth, when facing the way it's aiming. */
+const barkFrom = (g: Gadget, aim: number) => ({ x: g.x + (Math.cos(aim) > 0 ? 62 : -62), y: FLOOR - g.size - 66 });
+/** A bark is a wave that spreads from its mouth, aimed at where the plane is going. Climb or dive to get out of its way. */
+export const BARK = { reach: 390, speed: 430, spread: 0.24 };
+/** The barks in the air, with how far each has got. */
+export function barkWaves(g: Gadget): { x: number; y: number; aim: number; r: number }[] {
+  const { aim } = g;
+  if (g.t < 0 || aim === undefined) return [];
+  return BARKS.at.flatMap((at) => {
+    const age = (g.t - at) % BARKS.every;
+    const r = 24 + age * BARK.speed;
+    return age >= 0 && r < BARK.reach ? [{ ...barkFrom(g, aim), aim, r }] : [];
+  });
+}
+
+/** Aims each pair of barks, and rattles a plane that one reaches. */
+function stepBarks(g: Gadget, plane: Plane, dt: number): void {
+  const age = g.t - BARKS.at[0]!;
+  if (age >= 0 && age % BARKS.every < dt) {
+    // Where the plane will be when it arrives. Both go the same way, so moving at the first avoids the second.
+    const from = barkFrom(g, plane.x > g.x + 20 ? 0 : Math.PI);
+    let x = plane.x;
+    for (let n = 0; n < 4; n++) x = plane.x + (Math.hypot(x - from.x, plane.y - from.y) / BARK.speed) * plane.speed * Math.cos(plane.angle);
+    g.aim = Math.atan2(plane.y - from.y, x - from.x);
+  }
+  for (const w of barkWaves(g)) {
+    const [dx, dy] = [plane.x - w.x, plane.y - w.y];
+    const off = Math.atan2(dy, dx) - w.aim;
+    if (Math.abs(Math.hypot(dx, dy) - w.r) < 20 && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < BARK.spread) rattlePlane(plane);
+  }
+}
 
 const THROW = 0.12;
 /** The middle of an umbrella's canopy: held up, flung into the wind, then upside down on the grass. */
@@ -368,9 +398,9 @@ export function cannonBall(g: Gadget, time: number): { x: number; y: number; f: 
 export const cannonFuse = (g: Gadget, time: number) => clamp01((beat(g, time) * g.period) / (g.period - 1.75));
 
 /** How long, and how fast, the child with the drone runs. A little slower than a plane. */
-export const KID = { seconds: 3, speed: 215 };
+export const KID = { fright: 0.35, seconds: 3, speed: 215 };
 export const kidSpeed = (g: Gadget): number =>
-  g.kind !== 'drone' || g.t < 0 || g.t > KID.seconds ? 0 : KID.speed * clamp01(g.t / 0.35) * clamp01((KID.seconds - g.t) / 0.35);
+  g.kind !== 'drone' ? 0 : KID.speed * clamp01((g.t - KID.fright) / 0.35) * clamp01((KID.fright + KID.seconds - g.t) / 0.35);
 /** The drone keeps ahead of whoever's flying it. */
 export function dronePose(g: Gadget, time: number): { x: number; y: number; tilt: number } {
   const a = beat(g, time) * Math.PI * 2;
@@ -667,16 +697,11 @@ export function toShape([x0, y0, x1, y1, r]: Shape, x: number, y: number): numbe
 
 /** Adds whatever it's blowing, spraying or bubbling. */
 export function gadgetWind(g: Gadget, time: number, x: number, y: number, wind: Wind): void {
-  if (Math.abs(x - g.x) > Math.max(SPRAY + 20, BARK_REACH + 70)) return;
+  if (Math.abs(x - g.x) > SPRAY + 20) return;
   const room = clamp01((y - CEILING) / 140);
   if (g.kind === 'tuba') {
     const bell = tubaBell(g);
     if (Math.abs(x - bell.x) < 75 && y < bell.y + 10) wind.up += 560 * tubaPower(g, time) * rush(bell.y, y, bell.y - CEILING) * room;
-  } else if (g.kind === 'dog') {
-    const from = barkFrom(g);
-    const power = barkPower(g) * clamp01(1.4 - (1.4 * Math.hypot(x - from.x, y - from.y)) / BARK_REACH);
-    wind.shake += power * Math.sin(time * 26);
-    wind.push -= 70 * power;
   } else if (g.kind === 'mower') {
     if (Math.abs(x - mowerPose(g, time).x) < 60) wind.up += 420 * rush(FLOOR - 50, y) * room;
   } else if (g.kind === 'hose') {
@@ -714,4 +739,5 @@ export function stepGadget(g: Gadget, plane: Plane, dt: number, time: number): v
     if (notice && g.x > plane.x && g.x - plane.x < notice) g.t = 0;
   }
   g.x += kidSpeed(g) * dt;
+  if (g.kind === 'dog') stepBarks(g, plane, dt);
 }

@@ -7,6 +7,11 @@ export const SHIRTS = ['#2a9d8f', '#ef476f', '#7b4fa3', '#3a6ea5', '#f4803c'];
 export const SKINS = ['#f6c9a4', '#c98d5f', '#8a5535', '#ffdcc0', '#a86b43'];
 export const HAIR = ['#2b1d1a', '#7a3e1d', '#e0a030', '#1d2440', '#b7472a'];
 
+/** People by moonlight: dimmer and bluer, but everyone keeps their own skin and hair colour. */
+const MOONLIGHT = '#1c2452';
+export const skinIn = (skin: string, dark: boolean): string => (dark ? blend(skin, MOONLIGHT, 0.45) : skin);
+export const hairIn = (hair: string, dark: boolean): string => (dark ? blend(hair, '#0a0d22', 0.6) : hair);
+
 /** Splits a look into independent features. */
 export const features = (look: number) => ({
   skin: SKINS[look % 5]!,
@@ -63,7 +68,7 @@ export function reactionOf(person: Person, worldTime: number): Reaction {
 export interface Face {
   /** Direction the eyes look, in radians. */
   gaze: number;
-  mouth: 'smile' | 'open' | 'gasp' | 'frown';
+  mouth: 'smile' | 'grin' | 'open' | 'gasp' | 'frown' | 'scared';
 }
 
 /** A head from the front, centred on x = 0. */
@@ -77,16 +82,31 @@ export function drawHead(ctx: Ctx, y: number, skin: string, hair: string, bun: b
   ctx.fill();
   if (bun) circle(ctx, 6, y - 40, 14);
   const { gaze, mouth } = face;
+  const wide = mouth === 'gasp' || mouth === 'scared';
   for (const x of [-12, 11]) {
     ctx.fillStyle = '#ffffff';
-    circle(ctx, x, y + 2, mouth === 'gasp' ? 10 : mouth === 'open' ? 8.5 : 7);
+    circle(ctx, x, y + 2, wide ? 10 : mouth === 'open' ? 8.5 : 7);
     ctx.fillStyle = '#1b1b2f';
-    circle(ctx, x + Math.cos(gaze) * 3.5, y + 2 + Math.sin(gaze) * 3.5, 3.6);
+    circle(ctx, x + Math.cos(gaze) * 3.5, y + 2 + Math.sin(gaze) * 3.5, mouth === 'scared' ? 3 : 3.6);
+  }
+  if (mouth === 'scared') {
+    // Eyebrows up in the middle, and chattering teeth.
+    ctx.strokeStyle = hair;
+    ctx.lineWidth = 4;
+    line(ctx, [[-21, y - 11], [-8, y - 16]]);
+    line(ctx, [[20, y - 11], [7, y - 16]]);
+    ctx.fillStyle = '#7a2331';
+    box(ctx, -12, y + 14, 24, 12, 5);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    for (const x of [-9, -2.5, 4]) ctx.fillRect(x, y + 16, 5, 8);
+    return;
   }
   ctx.fillStyle = blend('#7a2331', skin, 0.12);
   ctx.beginPath();
   if (mouth === 'gasp') ctx.ellipse(0, y + 21, 7, 9, 0, 0, Math.PI * 2);
   else if (mouth === 'open') ctx.ellipse(0, y + 19, 7, 6, 0, 0, Math.PI * 2);
+  else if (mouth === 'grin') ctx.arc(0, y + 12, 12, 0, Math.PI);
   else if (mouth === 'frown') ctx.arc(0, y + 23, 7, Math.PI, 0);
   else ctx.arc(0, y + 14, 7, 0, Math.PI);
   ctx.fill();
@@ -109,11 +129,11 @@ export function drawSurprise(ctx: Ctx, y: number, t: number, dark: boolean): voi
   ctx.restore();
 }
 
-export function drawPersonBody(ctx: Ctx, person: Person, dark: boolean, plane: Plane, worldTime: number, cadence = 7): void {
+export function drawPersonBody(ctx: Ctx, person: Person, dark: boolean, plane: Plane, worldTime: number, cadence = 7, face?: Face): void {
   const shade = (color: string) => (dark ? blend(color, '#0a0d22', 0.84) : color);
   const look = features(person.look);
-  const skin = shade(look.skin);
-  const hair = shade(look.hair);
+  const skin = skinIn(look.skin, dark);
+  const hair = hairIn(look.hair, dark);
   const headY = person.y - 95;
   const reaction = reactionOf(person, worldTime);
   const phase = personPose(person).phase;
@@ -164,7 +184,7 @@ export function drawPersonBody(ctx: Ctx, person: Person, dark: boolean, plane: P
   ctx.fill();
   // The eyes follow the plane, or stay on the phone, even after it's been dropped.
   const watching = person.grabs || reaction === 'gasp';
-  drawHead(ctx, headY, skin, hair, look.style === 1, {
+  drawHead(ctx, headY, skin, hair, look.style === 1, face ?? {
     gaze: watching ? Math.atan2(plane.y - headY, plane.x - person.x) : lostPhone ? 1.9 : 2.3,
     mouth: reaction === 'gasp' ? 'gasp' : alert ? 'open' : reaction === 'fist' || lostPhone ? 'frown' : 'smile',
   });
@@ -185,7 +205,7 @@ export function drawPersonArm(ctx: Ctx, person: Person, p: Palette, dark: boolea
   let { handX, handY, open } = pose;
   const look = features(person.look);
   const sleeve = dark ? blend(look.shirt, '#0a0d22', 0.84) : look.shirt;
-  const skin = dark ? blend(look.skin, '#0a0d22', 0.55) : look.skin;
+  const skin = skinIn(look.skin, dark);
   const shoulderY = person.y - 47;
   ctx.save();
   ctx.lineCap = 'round';

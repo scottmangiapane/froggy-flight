@@ -3,7 +3,7 @@ import { drawBricks, drawDoor, drawOutside, drawWeather } from './draw-outside.t
 import type { Display } from './display.ts';
 import { blend, paletteFor, type Palette } from './palettes.ts';
 import { introPose, LAUNCH_SECONDS, LAUNCH_SPEED, SHELF, TERRARIUM } from './intro.ts';
-import { drawArm, drawChair, drawHead, drawPersonArm, drawPersonBody, drawSurprise, features, figure, GASP_SECONDS, TROUSERS } from './draw-people.ts';
+import { drawArm, drawChair, drawHead, drawPersonArm, drawPersonBody, drawSurprise, features, figure, GASP_SECONDS, hairIn, skinIn, TROUSERS } from './draw-people.ts';
 import { drawGadget, drawGadgetBehind } from './draw-gadgets.ts';
 import { drawCatFace, drawOverheadSolid } from './draw-overhead.ts';
 import { drawRoomDecor, drawRoomSolid } from './draw-rooms.ts';
@@ -1074,7 +1074,7 @@ function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane:
   const arm = (look: number, from: Point, to: Point, bend: number) => {
     const { shirt, skin } = features(look);
     const sleeve = dark ? blend(shirt, '#0a0d22', 0.84) : shirt;
-    drawArm(ctx, from, to, bend, 0, p.solid, sleeve, dark ? blend(skin, '#0a0d22', 0.55) : skin);
+    drawArm(ctx, from, to, bend, 0, p.solid, sleeve, skinIn(skin, dark));
   };
   /** A child standing at x, with both hands given in world units. */
   const child = (x: number, feet: number, look: number, hands: [Point, Point], walk = 0) => {
@@ -1317,9 +1317,9 @@ function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane:
 function drawAthlete(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane: Plane, worldTime: number): void {
   const shade = (color: string) => (dark ? blend(color, '#0a0d22', 0.84) : color);
   const look = features(a.look);
-  const skin = dark ? blend(look.skin, '#0a0d22', 0.55) : look.skin;
-  const face = shade(look.skin);
-  const hair = shade(look.hair);
+  const skin = skinIn(look.skin, dark);
+  const face = skinIn(look.skin, dark);
+  const hair = hairIn(look.hair, dark);
   const shirt = shade(look.shirt);
   const shorts = shade(TROUSERS[a.look % 4]!);
   const shoe = shade('#1f2233');
@@ -2248,7 +2248,7 @@ function drawDishwasherBody(ctx: Ctx, d: Dishwasher, dark: boolean, plane: Plane
 function drawDishwashing(ctx: Ctx, d: Dishwasher, p: Palette, dark: boolean, time: number): void {
   const look = features(d.look);
   const sleeve = dark ? blend(look.shirt, '#0a0d22', 0.84) : look.shirt;
-  const skin = dark ? blend(look.skin, '#0a0d22', 0.55) : look.skin;
+  const skin = skinIn(look.skin, dark);
   const china = dark ? '#aab4dd' : '#ffffff';
   const dish = dishPose(d);
   const top = d.y + 63;
@@ -3069,7 +3069,7 @@ function drawDominoes(ctx: Ctx, o: Domino, p: Palette, dark: boolean, plane: Pla
   ctx.restore();
   const { shirt, skin } = features(o.look);
   const sleeve = dark ? blend(shirt, '#0a0d22', 0.84) : shirt;
-  const hand = dark ? blend(skin, '#0a0d22', 0.55) : skin;
+  const hand = skinIn(skin, dark);
   const flail = o.t < 0 ? 0 : falling < 0 ? o.t / DOMINO_WOBBLE : Math.max(0, 1 - Math.max(0, falling - 0.9) / 0.6);
   const wave = Math.sin(worldTime * 19) * 20 * flail;
   // One arm stretches for the top shelf until there's no longer a shelf there.
@@ -3483,14 +3483,14 @@ function drawPlane(ctx: Ctx, scene: Scene, bob: number, rider: { angle: number; 
   const sinceCatch = time - (scene.popups.filter((p) => p.kind !== null).at(-1)?.t ?? -9);
   ctx.save();
   ctx.translate(plane.x, plane.y + bob);
-  ctx.rotate(-plane.angle + (plane.stalled ? Math.sin(time * 40) * 0.07 : 0));
+  ctx.rotate(-plane.angle + (plane.stalled ? Math.sin(time * 40) * 0.07 : 0) + Math.sin(time * 55) * 0.09 * plane.rattled);
   if (rider) {
     ctx.save();
     ctx.rotate(rider.angle);
     ctx.scale(2 - rider.squash, rider.squash);
     drawFrog(ctx, {
       lean: Math.max(-1, Math.min(1, plane.angle * 1.8)),
-      scared: plane.stalled,
+      scared: plane.stalled || plane.rattled > 0.2,
       // Frogs love the rain, whatever it does to the plane.
       blissful: plane.wet > 0.25 || cheering,
       cheering,

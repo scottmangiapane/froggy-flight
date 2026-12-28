@@ -16,6 +16,8 @@ export interface Plane {
   /** How soaked the paper is, 0 to 1. Wet paper is heavy. */
   wet: number;
   stalled: boolean;
+  /** From 1 when a bark hits, down to 0 as the plane steadies. */
+  rattled: number;
 }
 
 // The feel of the game lives in these numbers.
@@ -39,15 +41,20 @@ const DRY_RATE = 0.3;
 /** Rising air dries the paper faster. */
 const DRAFT_DRY_RATE = 1.2;
 const SPRING_FADE = 2.5;
-/** How fast a loud noise can turn the nose. */
-const SHAKE = 7;
+// A bark rocks the nose up and down, and takes a bite out of the speed.
+const RATTLE_SECONDS = 1;
+const RATTLE_TURN = 8;
+const RATTLE_RATE = 21;
+const RATTLE_SPEED = 0.7;
+/** Barks can't stall a plane, only leave it close to it. */
+const RATTLED_SPEED = 175;
 /** Share of a sideways wind that also changes the plane's own speed. */
 const WIND_GRIP = 0.6;
 /** However strong the headwind, the plane keeps creeping forward. */
 const MIN_PROGRESS = 70;
 
 export function createPlane(x: number, y: number): Plane {
-  return { x, y, speed: 320, angle: 0.05, lift: 0, push: 0, spring: 0, wet: 0, stalled: false };
+  return { x, y, speed: 320, angle: 0.05, lift: 0, push: 0, spring: 0, wet: 0, stalled: false, rattled: 0 };
 }
 
 export function stepPlane(p: Plane, hold: boolean, wind: Wind, dt: number): void {
@@ -59,7 +66,10 @@ export function stepPlane(p: Plane, hold: boolean, wind: Wind, dt: number): void
   const rate = climbing ? PULL_UP_RATE : NOSE_DROP_RATE;
   p.angle += (target - p.angle) * (1 - Math.exp(-rate * dt));
 
-  p.angle += wind.shake * SHAKE * dt;
+  if (p.rattled > 0) {
+    p.angle += Math.cos((1 - p.rattled) * RATTLE_SECONDS * RATTLE_RATE) * RATTLE_TURN * p.rattled * dt;
+    p.rattled = Math.max(0, p.rattled - dt / RATTLE_SECONDS);
+  }
 
   p.speed += (-GRAVITY * Math.sin(p.angle) - DRAG * p.speed * p.speed) * dt;
   p.speed += p.push * WIND_GRIP * dt;
@@ -75,6 +85,13 @@ export function stepPlane(p: Plane, hold: boolean, wind: Wind, dt: number): void
   const sink = SINK + WET_SINK * p.wet + SLOW_SINK * (SLOW_SPEED / p.speed) ** 2;
   p.y -= (Math.sin(p.angle) * p.speed + p.lift + p.spring - sink) * dt;
   p.spring *= Math.exp(-SPRING_FADE * dt);
+}
+
+/** Hit by a loud noise. Another can't add to it until the plane is nearly steady. */
+export function rattlePlane(p: Plane): void {
+  if (p.rattled > 0.25) return;
+  p.rattled = 1;
+  p.speed = Math.min(p.speed, Math.max(RATTLED_SPEED, p.speed * RATTLE_SPEED));
 }
 
 /** Bounces off something soft. Steeper, faster dives go higher. */

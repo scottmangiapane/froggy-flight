@@ -86,7 +86,7 @@ export class Listener {
       else if (s.kind === 'speaker') this.each(s, 'beat', Math.floor((clock * 9) / (Math.PI * 2) + 0.8), 'thump', s.x + s.w / 2, 0.6);
     }
     this.performers(near(world.performers), now);
-    for (const g of near(world.gadgets, 300)) this.gadget(g, now);
+    for (const g of near(world.gadgets, 300)) this.gadget(g, now, plane);
     return this.cues;
   }
 
@@ -108,7 +108,7 @@ export class Listener {
     }
   }
 
-  private gadget(g: Gadget, now: number): void {
+  private gadget(g: Gadget, now: number, plane: Plane): void {
     const b = beat(g, now);
     const on = (key: string, is: boolean, name: SoundName, volume = 1, x = g.x) => this.on(g, key, is, name, x, volume);
     const each = (key: string, value: number, name: SoundName, volume = 1) => this.each(g, key, value, name, g.x, volume);
@@ -173,6 +173,7 @@ export class Listener {
         break;
       case 'dog':
         each('bark', barksSoFar(g), 'bark');
+        on('hit', plane.rattled > 0.8, 'flutter');
         break;
       case 'umbrella':
         on('gasp', g.t >= 0, 'gasp');

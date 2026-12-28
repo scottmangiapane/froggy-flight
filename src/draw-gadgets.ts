@@ -1,9 +1,9 @@
 import { drawOwlTree, drawPond, GARDEN } from './draw-garden.ts';
 import { OVERHEAD } from './draw-overhead.ts';
-import { drawArm, drawHead, drawPersonBody, features, figure, GASP_SECONDS } from './draw-people.ts';
+import { drawArm, drawHead, drawPersonBody, features, figure, GASP_SECONDS, hairIn, skinIn } from './draw-people.ts';
 import {
-  CANNON, cannonBall, kidSpeed, cannonFuse, HOOP, hoopsPose, rimY,
-  AXE, axeAngle, axeGrip, balloonPose, BARK_REACH, barkFrom, barkPower, batPose, beePoses, BOWL, dronePose, fishPose, type Gadget, ghostPose, jackPose,
+  CANNON, cannonBall, KID, kidSpeed, cannonFuse, HOOP, hoopsPose, rimY,
+  AXE, axeAngle, axeGrip, balloonPose, BARK, barkPower, barkWaves, batPose, beePoses, BOWL, dronePose, fishPose, type Gadget, ghostPose, jackPose,
   metronomeAngle, mobilePoses, pancakePose, sheepPoses, skipPose, skipRope, slideEnd, spiderY, SPRAY, sprinklerAim, trapPose, trapStem, TRAIN,
   trainX, tubaBell, tubaPower, umbrellaPose,
 } from './gadgets.ts';
@@ -54,7 +54,7 @@ function star(ctx: Ctx, x: number, y: number, r: number, turn = 0): void {
 function limb(ctx: Ctx, g: Gadget, { p, dark }: Light, from: Point, to: Point, bend: number): void {
   const { shirt, skin } = features(g.look);
   ctx.lineCap = 'round';
-  drawArm(ctx, from, to, bend, 0, p.solid, dark ? blend(shirt, '#0a0d22', 0.84) : shirt, dark ? blend(skin, '#0a0d22', 0.55) : skin);
+  drawArm(ctx, from, to, bend, 0, p.solid, dark ? blend(shirt, '#0a0d22', 0.84) : shirt, skinIn(skin, dark));
 }
 
 function body(ctx: Ctx, g: Gadget, light: Light, lift = 0): void {
@@ -430,7 +430,7 @@ const drawTuba: Artist = (ctx, g, light) => {
     ctx.fill();
   }
   if (power > 0) {
-    ctx.fillStyle = night(features(g.look).skin, dark);
+    ctx.fillStyle = skinIn(features(g.look).skin, dark);
     for (const side of [-1, 1]) circle(ctx, g.x + side * 21, g.y - 80, 14 * power);
   }
   limb(ctx, g, light, [g.x - 27, g.y - 47], [bell.x + 8, g.y - 20], -12);
@@ -825,7 +825,7 @@ const drawBeehive: Artist = (ctx, g, { p, dark, now }) => {
 
 const drawGnome: Artist = (ctx, g, { p, dark, plane, now }) => {
   const { x } = g;
-  const skin = night('#f6c9a4', dark);
+  const skin = skinIn('#f6c9a4', dark);
   const white = whiteIn(dark);
   if (g.look === 0) {
     // Fishing for flies.
@@ -1302,19 +1302,32 @@ const drawCannon: Artist = (ctx, g, { p, dark, now }) => {
   circle(ctx, g.x + 6, FLOOR - 27, 6);
 };
 
-/** The child flying it, who runs off with it when a plane turns up. */
+/** The child flying it: happy, until a frog turns up. Then they jump out of their skin and run. */
 function drawPilot(ctx: Ctx, g: Gadget, light: Light): void {
   const { p, dark, plane, now } = light;
   const running = kidSpeed(g) > 0;
   const chest = FLOOR - 167;
-  const scared = frightened(g, now) ? g.startledAt : -1;
+  const seen = g.t >= 0;
+  const jump = seen && g.t < KID.fright ? Math.sin((g.t / KID.fright) * Math.PI) * 26 : 0;
+  const drone = dronePose(g, now);
   ctx.save();
-  ctx.translate(g.x, FLOOR);
+  ctx.translate(g.x, FLOOR - jump);
   // Leans into it.
   ctx.rotate(running ? 0.09 : 0);
   ctx.scale(CHILD, CHILD);
   ctx.translate(-g.x, -FLOOR);
-  drawPersonBody(ctx, figure({ x: g.x, y: chest, look: g.look, startledAt: scared, walk: running ? 1 : 0 }), dark, plane, now, 17);
+  drawPersonBody(ctx, figure({ x: g.x, y: chest, look: g.look, startledAt: seen ? now - g.t : -1, walk: running ? 1 : 0 }), dark, plane, now, 17, {
+    gaze: seen ? Math.atan2(plane.y - (FLOOR - 262 * CHILD), plane.x - g.x) : Math.atan2(drone.y - (FLOOR - 262 * CHILD), drone.x - g.x),
+    mouth: !seen ? 'grin' : g.t < KID.fright ? 'gasp' : 'scared',
+  });
+  if (running) {
+    // Beads of sweat, left behind.
+    ctx.fillStyle = dark ? '#8e98d8' : '#5bb8f5';
+    for (let i = 0; i < 3; i++) {
+      const u = (now * 2.2 + i / 3) % 1;
+      circle(ctx, g.x - 36 - u * 34, chest - 112 - Math.sin(u * Math.PI) * 18 + i * 9, 6 * (1 - u));
+    }
+  }
   const bob = running ? Math.sin(now * 17) * 5 : 0;
   const pad: Point = [g.x + 10, chest + 2 + bob];
   limb(ctx, g, light, [g.x - 27, chest - 47], [pad[0] - 20, pad[1] + 2], -14);
@@ -1408,9 +1421,9 @@ const drawSheep: Artist = (ctx, g, { p, dark, now }) => {
   ctx.translate(g.x + 148, FLOOR - 70 - breath * 0.3);
   ctx.rotate(0.18);
   ctx.scale(0.78, 0.78);
-  drawHead(ctx, 0, dark ? blend(look.skin, '#0a0d22', 0.7) : look.skin, night(look.hair, dark), look.style === 1, { gaze: 0, mouth: 'smile' });
+  drawHead(ctx, 0, skinIn(look.skin, dark), hairIn(look.hair, dark), look.style === 1, { gaze: 0, mouth: 'smile' });
   // Closed eyes over the open ones.
-  ctx.fillStyle = dark ? blend(look.skin, '#0a0d22', 0.7) : look.skin;
+  ctx.fillStyle = skinIn(look.skin, dark);
   for (const ex of [-12, 11]) circle(ctx, ex, 2, 8.6);
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3.5;
@@ -1554,24 +1567,23 @@ const drawDog: Artist = (ctx, g, { p, plane, now }) => {
   oval(ctx, 14, -2 - power * 4, 9, 19, -0.25 - power * 0.5);
   ctx.restore();
 
-  if (power > 0) {
-    // As far as it can be felt.
-    const from = barkFrom(g);
-    const side = plane.x > g.x + 20 ? -1 : 1;
-    const x = side > 0 ? from.x : g.x * 2 - from.x;
-    const aim = Math.atan2(plane.y - from.y, plane.x - x);
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 6;
-    ctx.lineCap = 'round';
-    for (let i = 0; i < 4; i++) {
-      const u = ((now * 2.6 + i / 4) % 1);
-      ctx.globalAlpha = 0.85 * power * Math.sin(u * Math.PI);
-      ctx.beginPath();
-      ctx.arc(x, from.y, 26 + u * BARK_REACH * 0.7, aim - 0.42, aim + 0.42);
-      ctx.stroke();
+  // Each bark on its way: solid enough to dodge, and it hits only where it's drawn.
+  ctx.lineCap = 'round';
+  for (const { x, y, aim, r } of barkWaves(g)) {
+    const fade = Math.min(1, (BARK.reach - r) / 70);
+    for (const [back, w] of [[0, 9], [20, 6], [38, 4]] as const) {
+      if (r - back < 14) continue;
+      ctx.globalAlpha = fade * (1 - back / 70);
+      for (const [color, extra] of [[p.solid, 5], ['#ffffff', 0]] as const) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = w + extra;
+        ctx.beginPath();
+        ctx.arc(x, y, r - back, aim - BARK.spread, aim + BARK.spread);
+        ctx.stroke();
+      }
     }
-    ctx.globalAlpha = 1;
   }
+  ctx.globalAlpha = 1;
 };
 
 const drawUmbrella: Artist = (ctx, g, light) => {
