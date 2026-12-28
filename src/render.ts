@@ -3157,7 +3157,9 @@ function drawBug(ctx: Ctx, kind: BugKind, at: { x: number; y: number }, p: Palet
     return;
   }
   if (kind === 'dragonfly') {
-    drawGlow(ctx, 0, 0, 54, dark ? p.bright : '#ffffff');
+    drawGlow(ctx, 0, 0, 42, dark ? p.bright : '#ffffff');
+    // Smaller than the frog that eats it.
+    ctx.scale(0.62, 0.62);
     // Four long wings: each pair beats in turn, and the far side shows beneath.
     for (const [far, x, lean, beat] of [[true, -5, -2.1, 0], [true, 5, -1.05, 1.9], [false, -5, -1.95, 0], [false, 5, -0.9, 1.9]] as const) {
       const lift = Math.sin(time * 24 + beat);
@@ -3166,7 +3168,7 @@ function drawBug(ctx: Ctx, kind: BugKind, at: { x: number; y: number }, p: Palet
       ctx.translate(x, -5);
       // Up, then down past the body.
       ctx.rotate(far ? -lean + lift * 0.35 : lean + lift * 0.4 * (x < 0 ? -1 : 1));
-      for (const [color, grow] of [['#1b1b2f', 2], [far ? '#b9dcf5' : '#e8f7ff', 0]] as const) {
+      for (const [color, grow] of [['#1b1b2f', 3], [far ? '#b9dcf5' : '#e8f7ff', 0]] as const) {
         ctx.fillStyle = color;
         polygon(ctx, [[0, -1.5 - grow], [length * 0.55, -6 - grow], [length * 0.9, -5 - grow], [length + grow, 0], [length * 0.85, 4 + grow], [0, 1.5 + grow]]);
       }
@@ -3175,14 +3177,14 @@ function drawBug(ctx: Ctx, kind: BugKind, at: { x: number; y: number }, p: Palet
     // A slim tail in segments, a round chest, and a head that's nearly all eyes.
     const curl = Math.sin(time * 3 + at.x * 0.01) * 3;
     ctx.fillStyle = '#1b1b2f';
-    polygon(ctx, [[4, -6.5], [48, -7.5 - curl], [52, -4 - curl], [48, -0.5 - curl], [4, 6.5]]);
-    circle(ctx, 0, 0, 11.5);
-    circle(ctx, -14, -1, 10);
+    polygon(ctx, [[4, -7.5], [38, -8.5 - curl], [43, -4 - curl], [38, 0.5 - curl], [4, 7.5]]);
+    circle(ctx, 0, 0, 12.5);
+    circle(ctx, -14, -1, 11);
     ctx.fillStyle = p.bright;
-    polygon(ctx, [[4, -4], [47, -5.5 - curl], [49, -4 - curl], [47, -2.5 - curl], [4, 4]]);
+    polygon(ctx, [[4, -4], [37, -5.5 - curl], [39, -4 - curl], [37, -2.5 - curl], [4, 4]]);
     circle(ctx, 0, 0, 9);
     ctx.fillStyle = '#1b1b2f';
-    for (const u of [0.3, 0.52, 0.74]) ctx.fillRect(4 + 44 * u, -6 - curl * u - u, 3, 9 - u * 5);
+    for (const u of [0.3, 0.52, 0.74]) ctx.fillRect(4 + 34 * u, -6 - curl * u - u, 3, 9 - u * 5);
     ctx.fillStyle = '#ffffff';
     circle(ctx, -15, -2, 7.5);
     ctx.fillStyle = '#1b1b2f';
