@@ -41,6 +41,8 @@ export class Game {
   /** The longest flight's length when this one began, and when it was passed. */
   private record: number;
   private passedAt: number | null = null;
+  /** Seconds in the air, not counting pauses. */
+  private flown = 0;
   /** Whether the button's been used since taking off. */
   private steered = false;
 
@@ -203,6 +205,7 @@ export class Game {
     const { run, sound } = this;
     const { lastCatch, lastScare, bounces, flips, pops } = run;
     const from = run.plane.x;
+    this.flown += dt;
     const steps = Math.ceil(dt / MAX_PHYSICS_STEP);
     for (let i = 0; i < steps && !run.crashed; i++) stepRun(run, this.input.down, dt / steps);
     this.steered ||= this.input.down;
@@ -252,7 +255,7 @@ export class Game {
     platform.haptic('heavy');
     this.sound.play('crumple');
     const final = score(this.run);
-    void platform.save('tally', this.counter.ended(this.run));
+    void platform.save('tally', this.counter.ended(this.run, this.flown));
     if (plane.x > this.farthest) {
       this.farthest = plane.x;
       void platform.save('farthest', String(Math.round(plane.x)));
@@ -296,6 +299,7 @@ export class Game {
     this.run = newRun(this.beginner, this.opening);
     this.record = this.farthest;
     this.passedAt = null;
+    this.flown = 0;
     this.steered = false;
     this.opening = openingOf(this.run);
     this.trail = [];

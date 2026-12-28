@@ -1,4 +1,4 @@
-import { hitBy, type Run } from './run.ts';
+import { hitBy, type Run, score } from './run.ts';
 import type { World } from './world.ts';
 
 /**
@@ -9,11 +9,11 @@ interface Tally {
   flights: number;
   /** For each kind of thing, how many were passed, and how many ended the flight. */
   things: Record<string, [met: number, hit: number]>;
-  /** The latest endings: what it was, and where the plane was. */
-  last: [what: string, x: number, y: number][];
+  /** The latest flights: what ended each and where, how many seconds it lasted and what it scored. Early ones lack those two. */
+  last: [what: string, x: number, y: number, seconds?: number, score?: number][];
 }
 
-const KEPT = 200;
+const KEPT = 500;
 /** The same kind of thing this close together counts as one. */
 const APART = 260;
 const LISTS = [
@@ -72,13 +72,14 @@ export class Counter {
   }
 
   /** Counts the end of a flight, and returns everything so far, to save. */
-  ended(run: Run): string {
+  ended(run: Run, seconds: number): string {
     const what = culprit(run);
     const { x, y } = run.plane;
     this.meet(what, x);
     this.tally.things[what]![1]++;
     this.tally.flights++;
-    this.tally.last = [...this.tally.last, [what, Math.round(x), Math.round(y)] as [string, number, number]].slice(-KEPT);
+    const flight: Tally['last'][number] = [what, Math.round(x), Math.round(y), Math.round(seconds * 10) / 10, score(run)];
+    this.tally.last = [...this.tally.last, flight].slice(-KEPT);
     this.metAt.clear();
     return JSON.stringify(this.tally);
   }

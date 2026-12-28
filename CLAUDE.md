@@ -58,6 +58,7 @@ The plane also flies level until the first press, as otherwise it's on the floor
 ## What people really crash into
 
 `src/tally.ts` counts what's met and what ends each flight. It's saved under `tally` on the device and never sent anywhere.
+Its `last` list has each recent flight's ending, distance, height, seconds and score.
 To read it from a phone running a debug build, call `Capacitor.Plugins.Preferences.get({ key: 'tally' })` through the WebView debugger.
 Prefer it to a test player's crash rates when deciding what's too hard. In the first 41 real flights, moving things did nearly
 all the damage and furniture none. Things thrown in an arc need to go high enough to fly under, with a long pause between throws.
