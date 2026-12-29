@@ -573,7 +573,7 @@ export function windAt(w: World, x: number, y: number): Wind {
     wind.rain += DRIZZLE;
   }
   for (const s of w.storms) {
-    if (x > s.x && x < s.x + s.w) {
+    if (x > s.x + WINDOW_INSET && x < s.x + s.w) {
       const power = gustPower(s, w.time);
       wind.push += s.push * power;
       wind.up += s.up * power;
@@ -655,6 +655,9 @@ const GUST_WARNING = 0.8;
 const GUST_SECONDS = 1.5;
 
 /** How hard the wind is blowing in, 0 to 1. */
+/** From each end of a storm to the glass. What blows in is carried on past the far side. */
+export const WINDOW_INSET = 70;
+
 export function gustPower(s: Storm, time: number): number {
   const t = (cycle(s, time) - GUST_WARNING) / GUST_SECONDS;
   return t > 0 && t < 1 ? Math.min(1, Math.sin(t * Math.PI) * 1.5) : 0;
@@ -841,9 +844,9 @@ export function ballPose(a: Performer, time: number): { x: number; y: number; f:
 
 export const DRYER_REACH = 340;
 
-/** The nozzle, and the direction it blows: 0 is straight up, more is back the way you came. */
+/** The dryer, and the direction it blows: 0 is straight up, more is back the way you came. It goes through their hair first. */
 export function dryerPose(a: Performer, time: number): { x: number; y: number; aim: number } {
-  return { x: a.x - 62, y: a.y - 118, aim: 0.65 + 0.6 * Math.sin((time / a.period + a.phase) * Math.PI * 2) };
+  return { x: a.x + 84, y: a.y - 68, aim: 1.2 + 0.25 * Math.sin((time / a.period + a.phase) * Math.PI * 2) };
 }
 
 const DISH_NOTICE = 460;
@@ -1667,7 +1670,7 @@ function addChunk(w: World): void {
       const x = vent() + 90;
       busy('dryer', x, FLOOR - 167, mix(3.6, 2.8, d));
       bug(x - 40, range(250, 305));
-      finish(x + 80);
+      finish(x + 110);
       break;
     }
     case 'tosser': {
@@ -2637,21 +2640,19 @@ function addWall(w: World): void {
   w.hadVent = true;
   // Now and then the door's shut, and the only way through is the cat's.
   const flap = w.rooms.length > 1 && w.rng() < CATFLAPS;
-  const gap = flap ? mix(234, 192, d) : mix(310, 205, d);
-  const middle = flap ? FLOOR - 34 - gap / 2 : mix(CEILING + 70 + gap / 2, FLOOR - 60 - gap / 2, w.rng());
-  // Low openings need more room to dive after the vent's lift.
-  w.cursor += mix(280, 220, d) + Math.max(0, middle - 410) * (flap ? 2.4 : 1.5);
+  // Every door stands on the floor.
+  const gap = flap ? mix(214, 178, d) : mix(345, 285, d);
+  const top = FLOOR - gap;
+  // Leaves room to dive after the vent's lift.
+  w.cursor += mix(280, 220, d) + Math.max(0, FLOOR - gap / 2 - 410) * (flap ? 2.4 : 1.5);
   const x = w.cursor;
-  const top = middle - gap / 2;
-  const bottom = middle + gap / 2;
   w.solids.push({ kind: 'wall', x, y: CEILING, w: WALL_WIDTH, h: top - CEILING });
-  w.solids.push({ kind: 'wall', x, y: bottom, w: WALL_WIDTH, h: FLOOR - bottom });
   if (flap) {
     w.gadgets.push({ kind: 'catflap', x: x + WALL_WIDTH / 2, y: top, size: gap, period: 1, phase: 0, look: 0, t: -1, startledAt: -9, poppedAt: -9 });
   }
-  if (top > 262) w.sinceLow = 0;
+  w.sinceLow = 0;
   // Coming through low down, there's always an updraft to climb out on.
-  if (middle > 410) w.hadVent = false;
+  w.hadVent = false;
 
   const room = w.rooms[w.rooms.length - 1]!;
   room.x1 = x + WALL_WIDTH / 2;

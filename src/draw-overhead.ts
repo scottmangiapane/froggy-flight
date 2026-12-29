@@ -3,7 +3,7 @@ import { drawCatHead } from './draw-pets.ts';
 import { flapPose, type Gadget, LANTERNS, pinataAngle, RING, ringAngle } from './gadgets.ts';
 import { blend, type Palette } from './palettes.ts';
 import { box, circle, type Ctx, curve, drawGlow, line, oval, polygon } from './shapes.ts';
-import { CEILING, FLOOR, type Solid, WALL_WIDTH } from './world.ts';
+import { CEILING, FLOOR, type Solid } from './world.ts';
 
 /** Things that hang down from the ceiling, so staying high isn't always the answer. */
 type Artist = (ctx: Ctx, g: Gadget, light: Light) => void;
@@ -325,8 +325,8 @@ const drawCatflap: Artist = (ctx, g, { p, dark, plane, now }) => {
     // Its owner looks out to see who's coming, and thinks better of it.
     ctx.save();
     ctx.globalAlpha = cat;
-    ctx.translate(g.x + 26 - peek * 52, bottom - 62);
-    drawCatHead(ctx, p, [-0.8, (plane.y - bottom + 62) / 260]);
+    ctx.translate(g.x + 26 - peek * 52, bottom - 28);
+    drawCatHead(ctx, p, [-0.8, (plane.y - bottom + 28) / 260]);
     ctx.restore();
   }
   // Hinged along the top.
@@ -358,7 +358,6 @@ const drawCatflap: Artist = (ctx, g, { p, dark, plane, now }) => {
   ctx.fillStyle = p.solid;
   oval(ctx, g.x, y + 9, 12, 9.5);
   for (const [dx, dy] of [[-15, -3], [-6, -13], [6, -13], [15, -3]] as const) circle(ctx, g.x + dx, y + dy, 5);
-  ctx.fillRect(g.x - WALL_WIDTH / 2, bottom, WALL_WIDTH, 4);
 };
 
 export const OVERHEAD = {

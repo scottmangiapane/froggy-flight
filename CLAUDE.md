@@ -42,7 +42,7 @@ Don't put one in front of something that strikes as you approach, like the knigh
 Most furniture can be passed by hugging the ceiling: 72% of obstacles once could, 2 or 3 in a row. So `choosePattern` allows at
 most `HIGH_RUN` of those running before picking one from `LOW`, which must block the way over the top.
 Each room has something of its own that hangs down (`HANGINGS`), sometimes over furniture (`pairUp`).
-Add new patterns to `LOW` or `PAIRS` if they belong there. About 1 doorway in 4 between rooms is a cat flap near the floor.
+Add new patterns to `LOW` or `PAIRS` if they belong there. Every doorway stands on the floor, and about 1 in 4 between rooms is a cat flap instead.
 A low way out is always followed by a vent: without one, anything solid and wide just after it can't be passed.
 
 ## Solid things

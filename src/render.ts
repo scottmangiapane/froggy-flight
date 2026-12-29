@@ -10,10 +10,10 @@ import { DOG, drawCatHead, drawPupHead, drawSock, furIn } from './draw-pets.ts';
 import { drawRoomDecor, drawRoomSolid } from './draw-rooms.ts';
 import type { Plane } from './plane.ts';
 import { recoveryPose } from './recovery.ts';
-import { box, circle, type Ctx, drawGlow, line, outline, type Point, oval, polygon } from './shapes.ts';
+import { box, circle, type Ctx, drawGlow, line, outline, type Point, polygon } from './shapes.ts';
 import { DARK_AIR, softAir, softSpray } from './soft.ts';
 import { type Catch, MAX_STREAK, mouthOf, type Run } from './run.ts';
-import { flameHeight, roomAt, sizzle, pupY, sockPup, STOVE_DRAFT, toasterHeat, toastPoses, type World } from './world.ts';
+import { flameHeight, roomAt, WINDOW_INSET, sizzle, pupY, sockPup, STOVE_DRAFT, toasterHeat, toastPoses, type World } from './world.ts';
 import { gustPower, gustWarning, lightning, stoveHeat } from './world.ts';
 import type { PullCord, Storm, Stove, Toaster } from './world.ts';
 import { birdPose, type BugKind, bugPose, CEILING, catPose, fanPower, FLOOR, VACUUM_DRAFT, VACUUM_HEIGHT } from './world.ts';
@@ -60,10 +60,8 @@ export interface Scene {
   buttons: boolean;
   crashTime: number | null;
   crashPose: CrashPose;
-  /** How far the longest flight got, if that's worth marking. */
-  record: number | null;
-  /** Seconds since passing it, or null. */
-  cheer: number | null;
+  /** Where the best score was beaten, and how many seconds ago. */
+  cheer: { x: number; since: number } | null;
   /** Still learning, so a reminder of how to fly wouldn't hurt. */
   beginner: boolean;
   /** Fades the new run in, from 1 to 0. */
@@ -137,7 +135,6 @@ export function render(display: Display, scene: Scene): void {
   for (const p of world.plants) {
     if (visible(p.x, p.x)) drawPlant(ctx, p, paletteAt(p.x), darkAt(p.x), time, wake);
   }
-  if (scene.record !== null && visible(scene.record - 40, scene.record + 90)) drawRecord(ctx, scene, scene.record, paletteAt(scene.record));
   for (const v of world.vents) {
     if (visible(v.x, v.x + v.w)) drawVent(ctx, v, paletteAt(v.x), time, darkAt(v.x));
   }
@@ -250,7 +247,7 @@ export function render(display: Display, scene: Scene): void {
     if (visible(s.x, s.x + s.w)) drawGust(ctx, s, gustPower(s, world.time), time, darkAt(s.x));
   }
   if (scene.crashTime === null) drawTongue(ctx, scene, paletteAt(plane.x), darkAt(plane.x));
-  if (scene.cheer !== null && scene.record !== null) drawConfetti(ctx, scene.record, scene.cheer);
+  if (scene.cheer) drawConfetti(ctx, scene.cheer.x, scene.cheer.since);
   drawPopups(ctx, scene, paletteAt(plane.x));
   ctx.restore();
 
@@ -788,8 +785,8 @@ function drawWindow(ctx: Ctx, s: Storm, p: Palette, worldTime: number, time: num
   const power = gustPower(s, worldTime);
   const warning = gustWarning(s, worldTime);
   const flash = lightning(s, worldTime);
-  const x = s.x + 70;
-  const w = s.w - 140;
+  const x = s.x + WINDOW_INSET;
+  const w = s.w - WINDOW_INSET * 2;
   const top = CEILING + 34;
   const bottom = FLOOR - 26;
   const direction = Math.sign(s.push);
@@ -819,12 +816,13 @@ function drawWindow(ctx: Ctx, s: Storm, p: Palette, worldTime: number, time: num
   ctx.lineWidth = 3;
   ctx.lineCap = 'round';
   ctx.globalAlpha = 0.4;
-  const slant = direction * (10 + power * 26);
+  // It falls the way it slants, and wraps round so that every window is filled from edge to edge.
+  const fall = bottom - top + 40;
   for (let i = 0; i < w / 13; i++) {
     const u = (time * 1.7 + i * 0.381) % 1;
-    const rx = x + ((i * 61) % w);
-    const ry = top - 40 + u * (bottom - top + 40);
-    line(ctx, [[rx, ry], [rx + slant, ry + 32]]);
+    const rx = x - 12 + ((scatter(i) * (w + 12) + u * fall * RAIN_SLANT) % (w + 12));
+    const ry = top - 40 + u * fall;
+    line(ctx, [[rx, ry], [rx + direction * 32 * RAIN_SLANT, ry + 32]]);
   }
   ctx.restore();
   // Glazing bars.
@@ -832,6 +830,21 @@ function drawWindow(ctx: Ctx, s: Storm, p: Palette, worldTime: number, time: num
   const panes = Math.max(1, Math.round(w / 170));
   for (let i = 1; i < panes; i++) ctx.fillRect(x + (w * i) / panes - 5, top, 10, bottom - top);
   ctx.fillRect(x, top + (bottom - top) * 0.38, w, 9);
+
+  if (s.rain && power > 0) {
+    // Each drop comes in somewhere within the window frame, then blows on a little way, behind the curtains.
+    ctx.strokeStyle = '#4f9be8';
+    ctx.lineWidth = 4;
+    const drops = Math.round(12 + s.w / 14);
+    for (let i = 0; i < drops; i++) {
+      const u = (time * 2.6 + i * 0.381) % 1;
+      const rx = x + scatter(i) * w + direction * u * 170 * RAIN_SLANT;
+      const ry = CEILING + 40 + scatter(i * 7) * (FLOOR - CEILING - 250) + u * 170;
+      ctx.globalAlpha = 0.9 * power * Math.sin(u * Math.PI);
+      line(ctx, [[rx, ry], [rx + direction * 26 * RAIN_SLANT, ry + 26]]);
+    }
+    ctx.globalAlpha = 1;
+  }
 
   // Curtains stir as a warning, then stream out with the gust.
   const cloth = blend(p.decor2, '#ffffff', dark ? 0.12 : 0.5);
@@ -857,36 +870,29 @@ function drawWindow(ctx: Ctx, s: Storm, p: Palette, worldTime: number, time: num
   ctx.restore();
 }
 
-/** Wind, and sometimes rain, coming in through the window. */
+/** How far rain blows sideways as it falls, as in the garden. */
+const RAIN_SLANT = 0.36;
+
+/** Wind coming in through the window. */
 function drawGust(ctx: Ctx, s: Storm, power: number, time: number, dark: boolean): void {
   if (power === 0) return;
   const direction = Math.sign(s.push);
   const height = FLOOR - CEILING;
+  const from = s.x + WINDOW_INSET;
+  const reach = s.w - WINDOW_INSET;
   ctx.save();
   ctx.lineCap = 'round';
   ctx.strokeStyle = '#ffffff';
-  if (!dark) softAir(ctx, [s.x, CEILING, s.w, height], 0.16 * power, { left: 0.3, right: 0.3, top: 0.12, bottom: 0.12 });
+  if (!dark) softAir(ctx, [from, CEILING, reach, height], 0.16 * power, { left: 0.3, right: 0.3, top: 0.12, bottom: 0.12 });
   ctx.lineWidth = 5;
   for (let i = 0; i < 12; i++) {
     const u = (time * 1.5 + i * 0.381) % 1;
     const y = CEILING + 40 + ((i * 0.7549) % 1) * (height - 90) - s.up * u * 0.6;
-    const x = s.x + (direction > 0 ? u : 1 - u) * (s.w - 80);
+    const x = from + (direction > 0 ? u : 1 - u) * (reach - 80);
     ctx.globalAlpha = 0.85 * power * (dark ? DARK_AIR : 1) * Math.sin(u * Math.PI);
     ctx.beginPath();
     for (let k = 0; k <= 8; k++) ctx.lineTo(x + k * 10, y + Math.sin(k * 0.5 + i) * 7);
     ctx.stroke();
-  }
-  if (s.rain) {
-    ctx.strokeStyle = '#4f9be8';
-    ctx.lineWidth = 4;
-    for (let i = 0; i < 46; i++) {
-      const u = (time * 1.9 + i * 0.381) % 1;
-      const across = scatter(i);
-      const x = s.x + across * s.w + direction * (u - 0.5) * 120;
-      const y = CEILING + 20 + u * (height - 60);
-      ctx.globalAlpha = 0.9 * power * Math.sin(across * Math.PI);
-      line(ctx, [[x, y], [x + direction * 15, y + 26]]);
-    }
   }
   ctx.restore();
 }
@@ -1186,13 +1192,10 @@ function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane:
     }
     case 'dryer': {
       const { x, y, aim } = dryerPose(a, worldTime);
-      drawPersonBody(ctx, figure({ x: a.x, y: a.y, look: a.look, startledAt }), dark, plane, worldTime);
-      arm(a.look, [a.x + 27, a.y - 47], [a.x + 40, a.y + 48], 14);
-      const grip: Point = [x + Math.cos(aim) * 8 + Math.sin(aim) * 6, y + 30];
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(-aim);
-      // The gust, fanning out from the nozzle.
+      // The gust, fanning out from the nozzle and past their head.
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 5;
       for (let i = 0; i < 9; i++) {
@@ -1207,9 +1210,21 @@ function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane:
         ctx.stroke();
       }
       if (!dark) softSpray(ctx, 0, -14, [16, 36 + DRYER_REACH * 0.27, DRYER_REACH + 10], 0.36);
-      ctx.globalAlpha = 1;
+      ctx.restore();
+      // Their hair streams out behind them.
+      ctx.fillStyle = hairIn(features(a.look).hair, dark);
+      for (let i = 0; i < 4; i++) {
+        const up = a.y - 120 + i * 11;
+        const tip = Math.sin(worldTime * 17 + i * 1.7) * 6 - 8 * Math.cos(aim);
+        polygon(ctx, [[a.x - 14, up - 9], [a.x - 42, up - 8 + tip * 0.3], [a.x - 64 + i * 3, up + tip], [a.x - 42, up + 6 + tip * 0.3], [a.x - 14, up + 9]]);
+      }
+      drawPersonBody(ctx, figure({ x: a.x, y: a.y, look: a.look, startledAt }), dark, plane, worldTime);
+      arm(a.look, [a.x - 27, a.y - 47], [a.x - 40, a.y + 48], -14);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(-aim);
       ctx.fillStyle = p.solid;
-      box(ctx, 2, 0, 15, 40, 7);
+      box(ctx, -42, -8, 42, 16, 7);
       ctx.fill();
       ctx.fillStyle = p.accent;
       circle(ctx, 0, 0, 19);
@@ -1219,7 +1234,7 @@ function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane:
       box(ctx, -16, -31, 32, 8, 4);
       ctx.fill();
       ctx.restore();
-      arm(a.look, [a.x - 27, a.y - 47], grip, -16);
+      arm(a.look, [a.x + 27, a.y - 47], [x - Math.cos(aim) * 31, y + Math.sin(aim) * 31], 22);
       break;
     }
     case 'bookcat': {
@@ -2435,31 +2450,6 @@ function drawPlant(ctx: Ctx, plant: Plant, p: Palette, dark: boolean, time: numb
 
 const CHEER_SECONDS = 1.6;
 
-/** A pennant where the longest flight ended. It's only a mark on the wall, to be flown past. */
-function drawRecord(ctx: Ctx, scene: Scene, x: number, p: Palette): void {
-  const wave = Math.sin(scene.time * 4) * 5;
-  const beaten = scene.run.plane.x > x;
-  ctx.save();
-  ctx.fillStyle = '#ffffff';
-  ctx.globalAlpha = 0.6;
-  for (let y = CEILING + 14; y < FLOOR - 10; y += 30) ctx.fillRect(x - 2, y, 4, 16);
-  ctx.globalAlpha = 1;
-  // Below the score.
-  const y = CEILING + 165;
-  const flag = (grow: number): Point[] => [[x - grow, y - 26 - grow], [x + 92 + grow * 2.4, y + wave], [x - grow, y + 26 + grow]];
-  ctx.fillStyle = '#ffffff';
-  polygon(ctx, flag(5));
-  ctx.fillStyle = beaten ? '#ffb703' : p.accent;
-  polygon(ctx, flag(0));
-  // The frog's own face on it.
-  ctx.fillStyle = '#ffffff';
-  oval(ctx, x + 26, y + 3 + wave * 0.2, 15, 10);
-  for (const dx of [18, 34]) circle(ctx, x + dx, y - 7 + wave * 0.2, 6.5);
-  ctx.fillStyle = beaten ? '#ffb703' : p.accent;
-  for (const dx of [18, 34]) circle(ctx, x + dx, y - 7 + wave * 0.2, 2.8);
-  ctx.restore();
-}
-
 function drawConfetti(ctx: Ctx, x: number, since: number): void {
   if (since > CHEER_SECONDS) return;
   ctx.save();
@@ -3497,7 +3487,7 @@ const SEATED = { angle: 0, squash: 1 };
 function drawPlane(ctx: Ctx, scene: Scene, bob: number, rider: { angle: number; squash: number } | null = SEATED): void {
   const { time } = scene;
   const { plane } = scene.run;
-  const cheering = scene.cheer !== null && scene.cheer < CHEER_SECONDS;
+  const cheering = scene.cheer !== null && scene.cheer.since < CHEER_SECONDS;
   const sinceCatch = time - (scene.popups.filter((p) => p.kind !== null).at(-1)?.t ?? -9);
   ctx.save();
   ctx.translate(plane.x, plane.y + bob);
@@ -3983,11 +3973,13 @@ function drawScore({ ctx, width, safe }: Display, scene: Scene, p: Palette): voi
   // Outlined, so it stays readable over any room.
   ctx.lineJoin = 'round';
   ctx.strokeStyle = p.solid;
-  ctx.fillStyle = '#ffffff';
+  // It turns gold, with a hop, on beating the best score.
+  ctx.fillStyle = scene.cheer ? '#ffd43b' : '#ffffff';
+  const hop = scene.cheer ? Math.round(18 * Math.max(0, 1 - scene.cheer.since * 2.5)) : 0;
   const ended = scene.crashTime !== null;
   const waiting = scene.intro !== null;
   if (!waiting) {
-    ctx.font = `800 ${ended ? 60 : 40}px ${FONT}`;
+    ctx.font = `800 ${ended ? 60 : 40 + hop}px ${FONT}`;
     ctx.lineWidth = 8;
     ctx.strokeText(String(scene.score), x, y);
     ctx.fillText(String(scene.score), x, y);

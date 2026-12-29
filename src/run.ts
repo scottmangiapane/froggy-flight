@@ -1,5 +1,5 @@
 import { bouncePlane, createPlane, stepPlane, type Plane } from './plane.ts';
-import { BALL_RADIUS, ballPose, CHILD, PILLOW_RADIUS, PILLOW_SPAN, pillowPose } from './world.ts';
+import { BALL_RADIUS, ballPose, CHILD, dryerPose, PILLOW_RADIUS, PILLOW_SPAN, pillowPose } from './world.ts';
 import { performerPose, BAG, BED_KINDS, bedTop, birdPose, DISH_RADIUS, dishPose, bugPose, type BugKind, CEILING, catPose, createWorld, difficulty, extendWorld } from './world.ts';
 import { flameHeight, flipLights, FLOOR, personPose, PLATE_RADIUS, pupY, roomAt, sockPup, TUCKED, toastPoses } from './world.ts';
 import { startle, stepWorld, swingPose, VACUUM_HEIGHT, VACUUM_WIDTH, vacuumX, windAt } from './world.ts';
@@ -285,8 +285,15 @@ function hitsPerformer(a: Performer, time: number, x: number, y: number, radius:
     case 'painter':
       // The pole is pale: only the roller and the painter are solid.
       return hitsGrownUp(across, y, a.y, radius) || (side < 52 + radius && Math.abs(y - pose.y) < 14 + radius);
-    case 'dryer':
-      return hitsGrownUp(across, y, a.y, radius);
+    case 'dryer': {
+      const dryer = dryerPose(a, time);
+      return (
+        hitsGrownUp(across, y, a.y, radius) ||
+        Math.hypot(x - dryer.x, y - dryer.y) < 19 + radius ||
+        // Their hair, streaming out behind them.
+        Math.hypot(across + 46, y - a.y + 106) < 13 + radius
+      );
+    }
     case 'tosser': {
       const ball = ballPose(a, time);
       return hitsGrownUp(across, y, a.y, radius) || (ball.f > 0 && ball.f < 1 && Math.hypot(x - ball.x, y - ball.y) < BALL_RADIUS + radius);

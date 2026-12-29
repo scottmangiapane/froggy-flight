@@ -10,9 +10,8 @@ const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Missing #game canvas');
 
 const best = Number(await platform.load('best')) || 0;
-const farthest = Number(await platform.load('farthest')) || 0;
 const sound = new Sound((await platform.load('sound')) !== 'off', (await platform.load('music')) !== 'off');
-const game = new Game(new Display(canvas), new Input(canvas), sound, best, farthest, new Counter(await platform.load('tally')));
+const game = new Game(new Display(canvas), new Input(canvas), sound, best, new Counter(await platform.load('tally')));
 
 window.addEventListener('blur', () => game.pause());
 platform.onBack(() => game.back());

@@ -20,8 +20,8 @@ const TRAIL_SECONDS = 0.7;
 const BEGINNER = 100;
 /** How far their plane flies level by itself. */
 const COAST = 800;
-/** A flight has to get this far for its end to be marked. */
-const WORTH_MARKING = 1500;
+/** A best score has to be this good for beating it to be a treat. */
+const WORTH_CHEERING = 30;
 
 export class Game {
   run: Run;
@@ -38,9 +38,8 @@ export class Game {
   private popups: (Catch & { t: number })[] = [];
   /** The button picked out with the arrow keys, or null for the usual: fly. */
   private chosen: Choice = null;
-  /** The longest flight's length when this one began, and when it was passed. */
-  private record: number;
-  private passedAt: number | null = null;
+  /** Where and when the best score was beaten. */
+  private passed: { x: number; at: number } | null = null;
   /** Seconds in the air, not counting pauses. */
   private flown = 0;
   /** Whether the button's been used since taking off. */
@@ -51,12 +50,10 @@ export class Game {
     private readonly input: Input,
     private readonly sound: Sound,
     private best: number,
-    private farthest: number,
     private readonly counter: Counter,
   ) {
     this.run = newRun(this.beginner);
     this.opening = openingOf(this.run);
-    this.record = farthest;
     // Nobody can turn a phone and fly at the same time.
     display.onTurn = () => this.pause();
     input.canWait = () => this.paused || this.state === 'waiting' || this.state === 'crashed';
@@ -197,8 +194,7 @@ export class Game {
       crashTime: this.state === 'crashed' ? this.crashTime : null,
       crashPose: this.crash,
       wipe: this.wipe,
-      record: this.record > WORTH_MARKING ? this.record : null,
-      cheer: this.passedAt === null ? null : this.time - this.passedAt,
+      cheer: this.passed && { x: this.passed.x, since: this.time - this.passed.at },
       beginner: this.beginner,
     });
   }
@@ -218,8 +214,8 @@ export class Game {
     this.trail.push({ x: plane.x, y: plane.y, t: this.time });
     this.trail = this.trail.filter((p) => this.time - p.t < TRAIL_SECONDS);
     this.counter.passed(world, from, plane.x);
-    if (this.record > WORTH_MARKING && from < this.record && plane.x >= this.record) {
-      this.passedAt = this.time;
+    if (!this.passed && this.best > WORTH_CHEERING && score(run) > this.best) {
+      this.passed = { x: plane.x, at: this.time };
       sound.play('fanfare', { volume: 0.7 });
       sound.play('ribbit');
       platform.haptic();
@@ -258,10 +254,6 @@ export class Game {
     this.sound.play('crumple');
     const final = score(this.run);
     void platform.save('tally', this.counter.ended(this.run, this.flown));
-    if (plane.x > this.farthest) {
-      this.farthest = plane.x;
-      void platform.save('farthest', String(Math.round(plane.x)));
-    }
     if (final > this.best) {
       this.sound.play('fanfare', { delay: 0.55 });
       this.best = final;
@@ -300,8 +292,7 @@ export class Game {
   private restart(): void {
     this.chosen = null;
     this.run = newRun(this.beginner, this.opening);
-    this.record = this.farthest;
-    this.passedAt = null;
+    this.passed = null;
     this.flown = 0;
     this.steered = false;
     this.opening = openingOf(this.run);
