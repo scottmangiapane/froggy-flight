@@ -1,38 +1,13 @@
-import { type Decor, DROP } from './backdrop.ts';
+import type { Decor } from './backdrop.ts';
 import { FROG } from './draw-frog.ts';
+import { drawFrame, hang, drawWallArt } from './draw-wall-art.ts';
 import { drawReflection } from './draw-windows.ts';
 import { blend, type Palette } from './palettes.ts';
-import { crookedness, type Scene } from './scene.ts';
+import type { Scene } from './scene.ts';
 import { box, circle, type Ctx, curve, drawGlow, FONT, line, oval, polygon } from './shapes.ts';
 import { FLOOR } from './world.ts';
 
 /** The pale things on walls, which can never be hit. */
-
-/** An empty picture frame, hung from a nail so that it can't be taken for a window. Leaves the paint set to p.decor. */
-function drawFrame(ctx: Ctx, x: number, y: number, w: number, h: number, p: Palette): void {
-  ctx.strokeStyle = p.decor;
-  ctx.lineCap = 'butt';
-  ctx.lineWidth = 4;
-  line(ctx, [[x + w * 0.25, y + 2], [x + w / 2, y - 26], [x + w * 0.75, y + 2]]);
-  ctx.fillStyle = p.decor;
-  circle(ctx, x + w / 2, y - 26, 5);
-  box(ctx, x, y, w, h, 6);
-  ctx.fill();
-  ctx.fillStyle = p.decor2;
-  box(ctx, x + 9, y + 9, w - 18, h - 18, 3);
-  ctx.fill();
-  ctx.fillStyle = p.decor;
-}
-
-/** Draws something hanging from (x, nail), as crooked as the plane has left it. Middle is how far down its middle is. */
-function hang(ctx: Ctx, scene: Scene, x: number, nail: number, middle: number, draw: () => void): void {
-  ctx.save();
-  ctx.translate(x, nail);
-  ctx.rotate(crookedness(scene, x, middle + DROP));
-  ctx.translate(-x, -nail);
-  draw();
-  ctx.restore();
-}
 
 export function drawDecor(ctx: Ctx, x: number, kind: Decor, p: Palette, dark: boolean, scene: Scene): void {
   const { time } = scene;
@@ -677,5 +652,7 @@ export function drawRoomDecor(ctx: Ctx, x: number, kind: Decor, p: Palette, dark
       box(ctx, -20, -150, 46, 34, [4, 4, 14, 14]);
       ctx.fill();
       ctx.restore();
+    default:
+      drawWallArt(ctx, x, kind, p, dark, scene);
   }
 }

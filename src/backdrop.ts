@@ -39,6 +39,20 @@ const AREAS = {
   portrait: [10, 110, 180, 300],
   rockingHorse: [-27, 267, 436, 674],
   lostFrog: [0, 150, 136, 338],
+  medals: [0, 165, 240, 284],
+  yogaPoster: [0, 150, 140, 340],
+  pegboard: [0, 160, 280, 330],
+  blueprint: [0, 170, 220, 320],
+  toothbrushes: [0, 188, 190, 318],
+  seashells: [-10, 149, 230, 312],
+  ironingBoard: [10, 133, 80, 406],
+  oddSocks: [-5, 160, 265, 262],
+  treasureMap: [0, 160, 260, 330],
+  butterflies: [-10, 134, 220, 307],
+  seedPackets: [-5, 158, 255, 254],
+  ivy: [0, 300, 150, 672],
+  frogFamily: [-12, 124, 242, 317],
+  catPainting: [-12, 114, 172, 347],
 } satisfies Record<string, Area>;
 
 export type Decor = keyof typeof AREAS;
@@ -46,18 +60,18 @@ export type Decor = keyof typeof AREAS;
 /** Which of them each kind of room has. */
 const KINDS: Record<Theme, readonly Decor[]> = {
   outside: [],
-  living: ['sunPainting', 'pictures', 'arch', 'clock'],
-  bedroom: ['moonPainting', 'pictures', 'sunPainting', 'clock'],
-  workshop: ['paintTins', 'clock', 'gears'],
+  living: ['sunPainting', 'pictures', 'arch', 'clock', 'frogFamily', 'catPainting'],
+  bedroom: ['moonPainting', 'pictures', 'sunPainting', 'clock', 'catPainting'],
+  workshop: ['paintTins', 'clock', 'gears', 'pegboard', 'blueprint'],
   kitchen: ['plates', 'pans', 'sunPainting', 'utensils', 'clock'],
-  gym: ['dumbbells', 'clock', 'gymMirror'],
-  bathroom: ['towels', 'porthole', 'pictures'],
-  office: ['whiteboard', 'clock', 'sunPainting', 'paintTins'],
-  library: ['bookshelves', 'fireplace', 'bookshelves', 'sunPainting'],
+  gym: ['dumbbells', 'clock', 'gymMirror', 'medals', 'yogaPoster'],
+  bathroom: ['towels', 'porthole', 'pictures', 'toothbrushes', 'seashells'],
+  office: ['whiteboard', 'clock', 'sunPainting', 'paintTins', 'frogFamily'],
+  library: ['bookshelves', 'fireplace', 'bookshelves', 'sunPainting', 'treasureMap', 'butterflies'],
   playroom: ['rainbow', 'balloon', 'giraffe', 'sunPainting'],
   music: ['guitars', 'goldRecords', 'ribbonOfMusic', 'pictures'],
-  laundry: ['soap', 'shirts', 'towels'],
-  greenhouse: ['hangingBaskets', 'sunflowers', 'tools'],
+  laundry: ['soap', 'shirts', 'towels', 'ironingBoard', 'oddSocks'],
+  greenhouse: ['hangingBaskets', 'sunflowers', 'tools', 'seedPackets', 'ivy'],
   attic: ['roundWindow', 'dustSheet', 'portrait', 'roundWindow', 'rockingHorse'],
 };
 
@@ -66,7 +80,7 @@ const POSTERED: readonly Theme[] = ['living', 'bedroom', 'workshop', 'kitchen', 
 const POSTER_EVERY = 150;
 
 /** Background shapes that stand on the floor. */
-const ON_FLOOR: readonly Decor[] = ['arch', 'bookshelves', 'fireplace', 'giraffe', 'sunflowers', 'dustSheet', 'rockingHorse'];
+const ON_FLOOR: readonly Decor[] = ['arch', 'bookshelves', 'fireplace', 'giraffe', 'sunflowers', 'dustSheet', 'rockingHorse', 'ivy'];
 
 /** Whatever hangs on the wall was drawn for a taller one, so it's moved down by this. */
 export const DROP = 66;
@@ -102,9 +116,13 @@ export interface Placed {
   area: Area;
 }
 
+/** What's on each stretch of wall seen so far in a world, and the latest shapes, newest last. */
+const decided = new WeakMap<World, { walls: Map<string, Placed | null>; recent: Decor[] }>();
+
 /**
  * The background shapes on part of a room's wall. Each has a stretch of wall to
  * itself, and moves along it, or gives way to another, to keep clear of fixtures.
+ * It's settled the first time it's seen, so that nothing's repeated too soon.
  */
 export function backdrop(w: World, room: Room, from: number, to: number): Placed[] {
   const attic = room.theme === 'attic';
@@ -112,9 +130,16 @@ export function backdrop(w: World, room: Room, from: number, to: number): Placed
   const [stretch, margin] = attic ? [520, 24] : [430, 5];
   const kinds = KINDS[room.theme];
   const placed: Placed[] = [];
+  let memory = decided.get(w);
+  if (!memory) decided.set(w, (memory = { walls: new Map(), recent: [] }));
+  const { walls, recent } = memory;
   const start = Math.max(from, room.x0);
   const end = Math.min(to, room.x1);
   for (let i = Math.floor(start / stretch); i * stretch < end; i++) {
+    const key = `${room.x0} ${i}`;
+    const known = walls.get(key);
+    if (known) placed.push(known);
+    if (known !== undefined) continue;
     const left = Math.max(i * stretch + margin, room.x0 + 34);
     const right = Math.min((i + 1) * stretch - margin, room.x1 - 34);
     const fixed = fixtures(w, left, right);
@@ -136,19 +161,17 @@ export function backdrop(w: World, room: Room, from: number, to: number): Placed
       return null;
     };
     // Somebody misses their pet.
-    if (POSTERED.includes(room.theme) && Math.abs(Math.floor(room.x0) + i) % POSTER_EVERY === 0) {
-      const poster = spot('lostFrog');
-      if (poster) {
-        placed.push(poster);
-        continue;
-      }
-    }
-    for (let k = 0; k < kinds.length; k++) {
-      const found = spot(kinds[(((i + k) % kinds.length) + kinds.length) % kinds.length]!);
-      if (!found) continue;
-      placed.push(found);
-      break;
-    }
+    const postered = POSTERED.includes(room.theme) && Math.abs(Math.floor(room.x0) + i) % POSTER_EVERY === 0;
+    // Each in turn, leaving any seen lately until last. A bare wall beats the same thing twice running.
+    const turn = kinds.map((_, k) => kinds[(((i + k) % kinds.length) + kinds.length) % kinds.length]!);
+    const lately = (kind: Decor) => recent.slice(-3).lastIndexOf(kind);
+    const order = turn.filter((kind) => kind !== recent.at(-1)).sort((a, b) => lately(a) - lately(b));
+    let found: Placed | null = null;
+    for (const kind of postered ? ['lostFrog' as const, ...order] : order) if ((found = spot(kind))) break;
+    walls.set(key, found);
+    if (!found) continue;
+    recent.push(found.kind);
+    placed.push(found);
   }
   return placed;
 }

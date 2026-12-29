@@ -37,7 +37,7 @@ Hold (touch, mouse, Space, Up or W) to climb; release to dive. Escape, P or the 
 - `src/listen.ts`, `src/sound.ts`: what can be heard near the plane, and playing it
 - `src/draw-frog.ts`, `src/draw-animals.ts`, `src/draw-people.ts`, `src/draw-performers.ts`: the frog and its plane, bugs and animals, people, and people with something to do
 - `src/draw-furniture.ts`, `src/draw-beds.ts`, `src/draw-machines.ts`, `src/draw-gadgets.ts`, `src/draw-rooms.ts`: what's in the rooms
-- `src/draw-decor.ts`, `src/draw-windows.ts`: what's on the walls
+- `src/draw-decor.ts`, `src/draw-wall-art.ts`, `src/draw-windows.ts`: what's on the walls
 - `src/draw-title.ts`, `src/draw-interface.ts`: the title screen, score and buttons
 - `src/display.ts`: canvas sizing, pixel density, safe areas, and drawing sideways on a phone held upright
 - `src/input.ts`: the single hold control
