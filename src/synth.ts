@@ -242,8 +242,14 @@ export const SOUNDS = recipe({
   /** A wet paint roller, up or down the wall. */
   roll: (v) => v.noise(0.5, 0.5, { attack: 0.12, hold: 0.3, filter: ['bandpass', [700, 1100], 1.2], tremble: 16 }),
   thunder: (v) => {
-    v.noise(1.7, 0.75, { attack: 0.03, hold: 0.15, filter: ['lowpass', [1800, 350]], tremble: 7 });
-    v.tone('triangle', [95, 55], 1.1, 0.3, { tremble: 9 });
+    // A moment after the flash, a dull crack, then rumbles that roll into each other, never evenly.
+    const after = 0.35;
+    v.noise(0.4, 0.7, { at: after, attack: 0.015, filter: ['lowpass', [2400, 500], 0.7] });
+    let at = after + 0.05;
+    for (const [seconds, volume, tone] of [[0.9, 1, 950], [1.1, 0.85, 700], [0.9, 0.95, 800], [1.3, 0.75, 560], [1.5, 0.55, 450]] as const) {
+      v.noise(seconds, volume, { at, attack: seconds * 0.22, hold: 0.3, filter: ['lowpass', [tone, tone * 0.5], 0.9] });
+      at += 0.22 + Math.random() * 0.38;
+    }
   },
   gasp: (v) => {
     v.noise(0.24, 0.2, { attack: 0.09, filter: ['bandpass', [900, 2300], 3] });

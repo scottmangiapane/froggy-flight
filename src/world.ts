@@ -756,8 +756,10 @@ export function pillowPose(a: Performer): { x: number; y: number; angle: number;
   const from = turn % 2 ? -1 : 1;
   const f = clamp01((t - turn * (PILLOW.hold + flight) - PILLOW.hold) / flight);
   const [thrower, catcher] = [pillowChild(a, from), pillowChild(a, from < 0 ? 1 : -1)];
-  const y = mix(thrower.feet, catcher.feet, f) - 118 - PILLOW_RISE * f * (1 - f);
-  return { x: mix(thrower.x - from * 34, catcher.x + from * 34, f), y, angle: -from * f * Math.PI * 2, from, f };
+  // Hugged to the chest, then dipped before it's thrown.
+  const dip = f > 0 || (a.t ?? -1) < 0 ? 0 : clamp01((t - turn * (PILLOW.hold + flight) - PILLOW.hold) / PILLOW.ready + 1);
+  const y = mix(thrower.feet, catcher.feet, f) - 118 + 16 * Math.sin(dip * Math.PI) - PILLOW_RISE * f * (1 - f);
+  return { x: mix(thrower.x, catcher.x, f), y, angle: -from * f * Math.PI * 2, from, f };
 }
 
 /** How far the wastebasket is from whoever's throwing at it. */

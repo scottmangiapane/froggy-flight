@@ -4,7 +4,7 @@ import {
   blinking, crashFace, drawArm, drawHead, drawPersonBody, drawSurprise, features, figure, GASP_SECONDS, hairIn, skinIn, TROUSERS,
   type Watched,
 } from './draw-people.ts';
-import { scatter } from './maths.ts';
+import { clamp01, scatter } from './maths.ts';
 import { blend, type Palette } from './palettes.ts';
 import { STILL } from './scene.ts';
 import { box, circle, type Ctx, drawGlow, line, outline, type Point, polygon } from './shapes.ts';
@@ -69,14 +69,12 @@ export function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean,
       const pillow = pillowPose(a);
       for (const side of [-1, 1] as const) {
         const { x, feet } = pillowChild(a, side);
-        const near = Math.max(0, 1 - Math.abs(pillow.x - x) / 110);
-        // Hands go to the pillow as it comes and goes, and otherwise wait for it.
-        const hand = (dy: number): Point => [
-          x - side * 34 + (pillow.x - x + side * 34) * near,
-          feet - 105 + dy + (pillow.y - feet + 105) * near,
-        ];
-        const hands: [Point, Point] = [hand(side * 9), hand(-side * 9)];
-        child(x, feet, (a.look + (side + 1) * 56) % LOOKS, hands);
+        // Hugs the pillow, flings both arms up to throw it, and keeps them up, waving, until it comes back.
+        const up = pillow.from === side ? clamp01(pillow.f / 0.16) : 1 - clamp01((pillow.f - 0.84) / 0.16);
+        const wave = Math.sin(worldTime * 9 + side) * 5 * up;
+        const held = pillow.f > 0 ? feet - 112 : pillow.y + 6;
+        const handY = held + (feet - 214 - held) * up;
+        child(x, feet, (a.look + (side + 1) * 56) % LOOKS, [[x - 27 - 19 * up + wave, handY], [x + 27 + 19 * up + wave, handY]]);
       }
       if (dark) drawGlow(ctx, pillow.x, pillow.y, 44, '#ffffff');
       ctx.translate(pillow.x, pillow.y);

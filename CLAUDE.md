@@ -90,6 +90,8 @@ The type checker doesn't notice: the game just shows a blank screen.
 Every few rooms, `addOutside` in `src/level.ts` puts a garden between two front doors: a room with the theme 'outside'.
 It has no vents. An updraft across the whole garden every 4 seconds keeps the plane up instead.
 It must fade near the next house (`SHELTER`), or it throws planes at the wall above the door.
+Someone it leaves low down can't always get over what's next (about 1 in 5 tries from mid-height or lower for the dog, umbrella and tube man). That's accepted: staying high is up to the player.
+When changing what's out there, check that there's always a way past from high up, at many wind timings, and that starting low is no worse than those. Don't fix it with rising air that has no visible cause.
 What's out there is dealt from two shuffled decks, `garden.obstacles` and `garden.treats`, so everything comes up before anything repeats.
 Each garden has exactly one treat (something friendly to bounce on). It's drawn by `src/draw-garden.ts`.
 It's always a stormy night out there, so anything that looks like a window must show that too (`drawView`, `drawGlasshouse`).

@@ -10,12 +10,20 @@ import { BAG, CEILING, FLOOR, type Plant, type Shower, SHOWER_HEAD, type Solid, 
 
 /** Furniture, ornaments and plants. */
 
+/** The edge of a lamp or its stem with the lights off: thin, and otherwise near-black, they were easy to forget. */
+const MOONLIT = '#7f89c4';
+
 export function drawSwing(ctx: Ctx, s: Swing, p: Palette, worldTime: number, dark: boolean): void {
   const pose = swingPose(s, worldTime);
   ctx.lineCap = 'butt';
   ctx.strokeStyle = p.solid;
   ctx.lineWidth = 6;
   line(ctx, [[s.x, CEILING], [pose.x, pose.y]]);
+  if (dark) {
+    ctx.strokeStyle = MOONLIT;
+    ctx.lineWidth = 2;
+    line(ctx, [[s.x - 4, CEILING], [pose.x - 4, pose.y]]);
+  }
   ctx.save();
   ctx.translate(pose.x, pose.y);
   ctx.rotate(-pose.angle);
@@ -45,6 +53,13 @@ export function drawSwing(ctx: Ctx, s: Swing, p: Palette, worldTime: number, dar
   ctx.beginPath();
   ctx.arc(0, r - 20, r + 3, Math.PI, 0);
   ctx.fill();
+  if (dark) {
+    ctx.strokeStyle = MOONLIT;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, r - 20, r + 3, Math.PI, Math.PI * 1.42);
+    ctx.stroke();
+  }
   ctx.fillStyle = p.solid;
   box(ctx, -r - 7, r - 24, r * 2 + 14, 10, 5);
   ctx.fill();
@@ -424,6 +439,13 @@ function drawTable(ctx: Ctx, s: Solid, p: Palette, dark: boolean): void {
 export function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: boolean, wake: Wake): void {
   ctx.fillStyle = p.solid;
   switch (s.kind) {
+    case 'cord':
+      ctx.fillRect(s.x, s.y, s.w, s.h);
+      if (dark) {
+        ctx.fillStyle = MOONLIT;
+        ctx.fillRect(s.x - 2, s.y, 2, s.h);
+      }
+      break;
     case 'table':
       drawTable(ctx, s, p, dark);
       break;
@@ -435,6 +457,12 @@ export function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: bo
       }
       ctx.fillStyle = p.accent;
       polygon(ctx, [[s.x + 26, s.y], [s.x + s.w - 26, s.y], [s.x + s.w, s.y + s.h - 8], [s.x, s.y + s.h - 8]]);
+      if (dark) {
+        ctx.strokeStyle = MOONLIT;
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'butt';
+        line(ctx, [[s.x + s.w / 2 + 6, s.y + 1], [s.x + 26, s.y + 1], [s.x + 1, s.y + s.h - 9]]);
+      }
       ctx.fillStyle = p.solid;
       box(ctx, s.x, s.y + s.h - 10, s.w, 10, 5);
       ctx.fill();

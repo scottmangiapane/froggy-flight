@@ -1,5 +1,5 @@
 import type { Light } from './draw-gadgets.ts';
-import { billow, binPose, type Gadget, hoseCurve, LINE, mowerPose, owlPose, SHEET, SPRAY, TUBE_WAIST, tubeMan, waving } from './gadgets.ts';
+import { billow, binPose, type Gadget, hoseCurve, LINE, MOLEHILL, mowerPose, owlPose, SHEET, SPRAY, TUBE_WAIST, tubeMan, waving } from './gadgets.ts';
 import { blend } from './palettes.ts';
 import { box, circle, type Ctx, curve, line, oval, type Point, polygon } from './shapes.ts';
 import { softAir, softSpray } from './soft.ts';
@@ -13,8 +13,23 @@ const BRIGHTS = ['#e63946', '#ffb703', '#2ec4b6', '#f783ac'];
 const bright = (i: number) => BRIGHTS[i % BRIGHTS.length]!;
 
 const drawMower: Artist = (ctx, g, { p, now }) => {
-  const { x, lean } = mowerPose(g, now);
+  const { x, lean, lift, tilt } = mowerPose(g, now);
   const y = FLOOR - 26 + Math.sin(now * 43) * 1.2;
+  // The molehill it leaps off.
+  ctx.fillStyle = p.solid;
+  ctx.beginPath();
+  ctx.ellipse(g.x, FLOOR, 46, MOLEHILL, 0, Math.PI, 0);
+  ctx.fill();
+  ctx.fillStyle = '#9c6b4a';
+  ctx.beginPath();
+  ctx.ellipse(g.x, FLOOR, 41, MOLEHILL - 5, 0, Math.PI, 0);
+  ctx.fill();
+  ctx.fillStyle = '#7d5238';
+  for (const [dx, dy] of [[-20, 6], [4, 13], [22, 5]] as const) circle(ctx, g.x + dx, FLOOR - dy, 3.5);
+  ctx.save();
+  ctx.translate(x, FLOOR - lift);
+  ctx.rotate(tilt);
+  ctx.translate(-x, -FLOOR);
   softAir(ctx, [x - 62, FLOOR - 330, 124, 300], 0.26, { left: 0.4, right: 0.4, top: 0.7, bottom: 0.05 });
   // Clippings fly up, then flutter.
   for (let i = 0; i < 14; i++) {
@@ -61,6 +76,7 @@ const drawMower: Artist = (ctx, g, { p, now }) => {
     ctx.fillStyle = '#c9d2e8';
     circle(ctx, x + wx, FLOOR - 13, 5);
   }
+  ctx.restore();
 };
 
 const POND = { left: -215, right: 215 };

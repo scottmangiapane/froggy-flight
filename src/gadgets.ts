@@ -171,10 +171,21 @@ export function umbrellaPose(g: Gadget, time: number): { x: number; y: number; a
   return { x: x + u * 310, y: mix(y, FLOOR - 42, u) - u * (1 - u) * 880, angle: -0.05 + u * (Math.PI - 0.19) + rocking, held: false };
 }
 
-/** A lawnmower with a mind of its own. lean is which way it's going, -1 to 1. */
-export function mowerPose(g: Gadget, time: number): { x: number; lean: number } {
-  const a = beat(g, time) * Math.PI * 2;
-  return { x: g.x + Math.cos(a) * g.size, lean: Math.max(-1, Math.min(1, -Math.sin(a) * 3)) };
+/** How high the molehill in the mower's way is. */
+export const MOLEHILL = 26;
+/** How long before the middle of the molehill the mower takes off. */
+const TAKEOFF = 0.3;
+
+/** A lawnmower with a mind of its own. lean is which way it's going, -1 to 1. It leaps off a molehill in the middle of its lawn, higher the bigger that is. */
+export function mowerPose(g: Gadget, time: number): { x: number; lean: number; lift: number; tilt: number } {
+  const b = beat(g, time);
+  const a = b * Math.PI * 2;
+  const lean = Math.max(-1, Math.min(1, -Math.sin(a) * 3));
+  const rise = (g.size - 50) * 4;
+  // It crosses the molehill a quarter and three quarters of the way round.
+  const u = (((b + 0.25 + TAKEOFF / g.period) % 0.5) * g.period) / airTime(rise);
+  const up = u < 1;
+  return { x: g.x + Math.cos(a) * g.size, lean, lift: up ? rise * u * (1 - u) : 0, tilt: up ? -0.3 * lean * Math.sin(u * Math.PI * 2) : 0 };
 }
 
 /** Where its middle is now, for things that travel along the ground. */
@@ -226,7 +237,8 @@ export function owlPose(g: Gadget): { x: number; y: number; flying: boolean; sti
 export function hoseCurve(g: Gadget, time: number): Curve {
   const t = time + g.phase * 9;
   const x = g.x + Math.sin(t * 2.1) * 88;
-  const y = FLOOR - g.size * (0.72 + 0.28 * Math.sin(t * 3.3));
+  // Rears up, then flops nearly flat.
+  const y = FLOOR - g.size * (0.52 + 0.48 * Math.sin(t * 3.3));
   const whip = Math.sin(t * 2.1 - 0.9) * 100;
   return [[g.x + 40, FLOOR - 8], [g.x - 40 - whip * 0.5, FLOOR - 14], [g.x + whip * 0.75, FLOOR - (FLOOR - y) * 0.62], [x, y]];
 }
@@ -646,8 +658,14 @@ export function shapesOf(g: Gadget, time: number): Shape[] {
       return [[g.x, CEILING, ...at(0, 0), 3], [...at(-18, 0), ...at(18, 0), 24], [...at(-60, -43), ...at(-46, -40), 15], [...at(-29, 34), ...at(31, 34), 10]];
     }
     case 'mower': {
-      const { x, lean } = mowerPose(g, time);
-      return [[x - 34, FLOOR - 28, x + 34, FLOOR - 28, 17], circle(x, FLOOR - 48, 20), [x - lean * 20, FLOOR - 32, x - lean * 84, FLOOR - 102, 6]];
+      const { x, lean, lift, tilt } = mowerPose(g, time);
+      const [c, s] = [Math.cos(tilt), Math.sin(tilt)];
+      /** A point on the mower, from the ground beneath it. */
+      const at = (dx: number, dy: number): [number, number] => [x + dx * c - dy * s, FLOOR - lift + dx * s + dy * c];
+      return [
+        [...at(-34, -28), ...at(34, -28), 17], [...at(0, -48), ...at(0, -48), 20], [...at(-lean * 20, -32), ...at(-lean * 84, -102), 6],
+        [g.x - 22, FLOOR - 6, g.x + 22, FLOOR - 6, MOLEHILL - 8],
+      ];
     }
     case 'pinwheel':
       return [[g.x, FLOOR, g.x, FLOOR - g.size, 4], circle(g.x, FLOOR - g.size, 28)];
@@ -820,7 +838,8 @@ export function gadgetWind(g: Gadget, time: number, x: number, y: number, wind: 
     const bell = tubaBell(g);
     if (Math.abs(x - bell.x) < 75 && y < bell.y + 10) wind.up += 560 * tubaPower(g, time) * rush(bell.y, y, bell.y - CEILING) * room;
   } else if (g.kind === 'mower') {
-    if (Math.abs(x - mowerPose(g, time).x) < 60) wind.up += 420 * rush(FLOOR - 50, y) * room;
+    const mower = mowerPose(g, time);
+    if (Math.abs(x - mower.x) < 72) wind.up += 450 * rush(FLOOR - 50 - mower.lift, y) * room;
   } else if (g.kind === 'hose') {
     const [, , c, d] = hoseCurve(g, time);
     const aim = Math.atan2(d[0] - c[0], c[1] - d[1]);

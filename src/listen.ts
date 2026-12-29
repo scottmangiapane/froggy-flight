@@ -198,6 +198,12 @@ export class Listener {
       case 'line':
         for (const i of [0, 1]) on(`flap${i}`, billow(g, now, i).drop < g.size * 0.8, 'flick', 0.6);
         break;
+      case 'mower': {
+        const { x, lift } = mowerPose(g, now);
+        on('leap', lift > 0, 'puff', 0.6, x);
+        on('land', lift === 0, 'clatter', 0.5, x);
+        break;
+      }
       case 'bin': {
         const { x, lid } = binPose(g, now);
         on('clap', lid < 0.2, 'thud', 0.6, x);

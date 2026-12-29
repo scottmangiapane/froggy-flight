@@ -86,7 +86,7 @@ export const LOUNGE = {
     build({ w, d, range, bug, vent, gadget, finish }) {
       const x = vent(undefined, true) + 40;
       const width = addBed(w, 'bed', x, 400);
-      gadget('sheep', x + 200, FLOOR - 150, range(115, mix(135, 185, d)), mix(4.6, 3.6, d));
+      gadget('sheep', x + 200, FLOOR - 150, range(115, mix(135, 180, d)), mix(4.8, 3.9, d));
       bug(x + width + 80, range(350, 420));
       finish(x + width + 80, 160);
     },

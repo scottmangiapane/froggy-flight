@@ -438,11 +438,11 @@ function addOutside(w: World): void {
     let [ahead, top] = [220, 380];
     if (kind === 'dog') size = mix(84, 108, d);
     else if (kind === 'umbrella') [y, ahead] = [FLOOR - 167, 170];
-    else if (kind === 'mower') [size, period, ahead] = [150, mix(5.5, 4.4, d), 330];
+    else if (kind === 'mower') [size, period, ahead] = [mix(165, 205, d), mix(5.6, 4.8, d), 350];
     else if (kind === 'line') [y, size, period, ahead] = [FLOOR - mix(240, 268, d), mix(110, 130, d), mix(3.4, 2.7, d), 330];
     else if (kind === 'bin') [ahead, top] = [330, 340];
     else if (kind === 'owl') [y, size] = [mix(262, 280, rng()), mix(130, 215, rng())];
-    else if (kind === 'hose') [size, ahead] = [mix(165, 215, d), 300];
+    else if (kind === 'hose') [size, ahead] = [mix(190, 245, d), 300];
     else if (kind === 'tubeman') [size, ahead] = [mix(205, 245, d), 240];
     gadget(kind, x, y, size, period);
     if (rng() < 0.4 && kind !== 'owl') bug(x + 30, mix(200, 240, rng()));
