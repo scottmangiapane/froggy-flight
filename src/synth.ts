@@ -242,13 +242,25 @@ export const SOUNDS = recipe({
   /** A wet paint roller, up or down the wall. */
   roll: (v) => v.noise(0.5, 0.5, { attack: 0.12, hold: 0.3, filter: ['bandpass', [700, 1100], 1.2], tremble: 16 }),
   thunder: (v) => {
-    // A moment after the flash, a dull crack, then rumbles that roll into each other, never evenly.
+    // A moment after the flash, it tears across the sky, never evenly, and a boom swells up out of that.
+    // Anything sudden with a falling note, or on its own, sounds like a drum.
     const after = 0.35;
-    v.noise(0.4, 0.7, { at: after, attack: 0.015, filter: ['lowpass', [2400, 500], 0.7] });
-    let at = after + 0.05;
-    for (const [seconds, volume, tone] of [[0.9, 1, 950], [1.1, 0.85, 700], [0.9, 0.95, 800], [1.3, 0.75, 560], [1.5, 0.55, 450]] as const) {
-      v.noise(seconds, volume, { at, attack: seconds * 0.22, hold: 0.3, filter: ['lowpass', [tone, tone * 0.5], 0.9] });
-      at += 0.22 + Math.random() * 0.38;
+    let tear = after;
+    for (let i = 0; i < 11; i++) {
+      v.noise(0.06 + Math.random() * 0.12, (0.2 + Math.random() * 0.4) * (1 - i / 16), {
+        at: tear, attack: 0.004 + Math.random() * 0.02, filter: ['bandpass', [2400 - i * 110, 800 - i * 30], 0.6],
+      });
+      tear += 0.015 + Math.random() * 0.075;
+    }
+    v.noise(1.6, 0.75, { at: after + 0.05, attack: 0.3, hold: 0.3, filter: ['lowpass', [900, 200], 0.7] });
+    // One long rumble, darker all the time. Swelling up and down would sound like waves on a beach.
+    v.noise(4.4, 1.3, { at: after + 0.05, attack: 0.35, hold: 0.25, filter: ['lowpass', [480, 260, 150], 0.8] });
+    // Knocks within it as it rolls away, never evenly.
+    let at = after + 0.5;
+    for (let i = 0; i < 7; i++) {
+      const far = i / 7;
+      v.noise(0.5 + Math.random() * 0.5, (1.9 - far * 1.1) * (0.6 + Math.random() * 0.4), { at, attack: 0.03 + far * 0.06, filter: ['lowpass', [620 - far * 300, 160], 0.9] });
+      at += 0.16 + Math.random() * 0.42;
     }
   },
   gasp: (v) => {

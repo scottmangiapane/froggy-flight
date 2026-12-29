@@ -73,9 +73,10 @@ export class Listener {
       this.on(s, 'fire', flameHeight(s, now) > 0, 'whoosh', s.x);
       this.on(s, 'sizzle', sizzle(s, now) > 0, 'sizzle', s.x);
     }
-    for (const s of near(world.storms, 400)) this.on(s, 'flash', lightningSeen(s, now, view.left, view.right) > 0.1, 'thunder', s.x + s.w / 2, 0.8);
+    // Thunder's all around, not off to one side where its window is.
+    for (const s of near(world.storms, 400)) this.on(s, 'flash', lightningSeen(s, now, view.left, view.right) > 0.1, 'thunder', plane.x, 0.6);
     for (const r of world.rooms) {
-      if (r.theme === 'outside' && r.x0 < plane.x + 400 && r.x1 > plane.x) this.on(r, 'flash', skyFlash(now) > 0, 'thunder', plane.x + 200, 0.8);
+      if (r.theme === 'outside' && r.x0 < plane.x + 400 && r.x1 > plane.x) this.on(r, 'flash', skyFlash(now) > 0, 'thunder', plane.x, 0.6);
     }
     for (const s of near(world.swings)) this.each(s, 'way', Math.sign(swingPose(s, now).angle), 'creak', s.x, 0.4);
     for (const o of near(world.dominoes, 900)) {
