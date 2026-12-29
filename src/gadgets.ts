@@ -1,3 +1,4 @@
+import { airTime, FALL } from './fall.ts';
 import { type Plane, rattlePlane } from './plane.ts';
 import { CEILING, CHILD, FLOOR, rush, type Wind } from './world.ts';
 
@@ -49,8 +50,10 @@ export interface Gadget {
   poppedAt: number;
   /** Which way a dog is barking, or a cat is swiping. */
   aim?: number;
-  /** How fast a miscued pool ball goes along, and how high it gets. */
-  shot?: { speed: number; top: number };
+  /** Which side of its tree a cat is swiping at: -1 before it, 1 after. */
+  side?: -1 | 1;
+  /** How fast a miscued pool ball goes along, and up. */
+  shot?: { speed: number; lift: number };
 }
 
 /** Only these wait for the plane, from this far away. */
@@ -323,7 +326,7 @@ export const SPIDER_RADIUS = 23;
 /** Lowers itself, waits, then hauls itself back up, until its strand is cut and it drops to the floor. */
 export function spiderY(g: Gadget, time: number): number {
   if (g.poppedAt >= 0 && time > g.poppedAt) {
-    return Math.min(FLOOR - SPIDER_RADIUS - 3, spiderY(g, g.poppedAt) + 1100 * (time - g.poppedAt) ** 2);
+    return Math.min(FLOOR - SPIDER_RADIUS - 3, spiderY(g, g.poppedAt) + (FALL / 2) * (time - g.poppedAt) ** 2);
   }
   const b = beat(g, time);
   const down = b < 0.35 ? ease(b / 0.35) : b < 0.55 ? 1 : b < 0.85 ? 1 - ease((b - 0.55) / 0.3) : 0;
@@ -351,8 +354,9 @@ export function fishPose(g: Gadget, time: number): { x: number; y: number; angle
   const b = beat(g, time) * 2;
   const from = b < 1 ? -1 : 1;
   const u = b % 1;
-  // As long in the bowl as out of it, which is time to slip by.
-  const f = clamp01((u - 0.52) / 0.48);
+  // About as long in the bowl as out of it, which is time to slip by.
+  const dip = 1 - airTime(g.size * 4) / (g.period / 2);
+  const f = clamp01((u - dip) / (1 - dip));
   const start = g.y - 40;
   const slope = -g.size * 4 * (1 - 2 * f);
   return {
@@ -361,15 +365,16 @@ export function fishPose(g: Gadget, time: number): { x: number; y: number; angle
     angle: Math.atan2(slope, BOWL.apart * 2),
     f,
     from,
-    swim: u < 0.52 ? u / 0.52 : 0,
+    swim: u < dip ? u / dip : 0,
   };
 }
 
 /** The pancake, going round over the pan. */
 export function pancakePose(g: Gadget, time: number): { x: number; y: number; f: number; flick: number } {
   const b = beat(g, time);
-  const f = clamp01((b - 0.42) / 0.58);
-  return { x: g.x - 98, y: FLOOR - 146 - g.size * 4 * f * (1 - f), f, flick: b < 0.42 ? clamp01((b - 0.28) / 0.14) : 0 };
+  const toss = 1 - airTime(g.size * 4) / g.period;
+  const f = clamp01((b - toss) / (1 - toss));
+  return { x: g.x - 98, y: FLOOR - 146 - g.size * 4 * f * (1 - f), f, flick: b < toss ? clamp01((b - toss) / 0.14 + 1) : 0 };
 }
 
 /** How far the basket is from the player. */
@@ -379,56 +384,70 @@ export const rimY = () => FLOOR - 150;
 /** The basketball: bounced on the spot, then thrown. f is 0 until it leaves their hands, and past 1 as it drops out of the net. */
 export function hoopsPose(g: Gadget, time: number): { x: number; y: number; f: number } {
   const c = beat(g, time) * g.period;
-  const hold = g.period - 1.95;
+  const flight = airTime(1020);
+  const hold = g.period - flight - 0.6;
   if (c < hold) {
     // Dribbles, then brings it up to throw.
     const up = clamp01((c - hold + 0.35) / 0.35);
     const bounce = Math.abs(Math.sin((c / 0.36) * Math.PI));
     return { x: g.x - 50, y: mix(FLOOR - 20 - bounce * 120, g.y - 112, ease(up)), f: 0 };
   }
-  const f = (c - hold) / 1.35;
+  const f = (c - hold) / flight;
   if (f <= 1) return { x: g.x - 50 - (HOOP - 50) * f, y: mix(g.y - 112, rimY() - 12, f) - 1020 * f * (1 - f), f };
-  return { x: g.x - HOOP, y: Math.min(FLOOR - 20, rimY() - 12 + 700 * ((f - 1) * 1.35) ** 2 + 120 * (f - 1)), f };
+  return { x: g.x - HOOP, y: Math.min(FLOOR - 20, rimY() - 12 + (FALL / 2) * ((f - 1) * flight) ** 2 + 120 * (f - 1)), f };
 }
 
 export const CANNON = { reach: 470, ball: 17 };
-/** The ball, in the air or bouncing off across the floor, or null while it's loading. */
-export function cannonBall(g: Gadget, time: number): { x: number; y: number; f: number } | null {
-  const c = beat(g, time) * g.period - (g.period - 1.75);
+/** The ball, in the air or bouncing off across the floor, or null while it's loading. there fades as it goes. */
+export function cannonBall(g: Gadget, time: number): { x: number; y: number; f: number; there: number } | null {
+  const flight = airTime(g.size * 4);
+  const c = beat(g, time) * g.period - (g.period - flight - 0.5);
   if (c < 0) return null;
-  const f = c / 1.25;
-  if (f <= 1) return { x: g.x - 52 - (CANNON.reach - 52) * f, y: mix(FLOOR - 82, FLOOR - CANNON.ball, f) - g.size * 4 * f * (1 - f), f };
-  const u = c - 1.25;
-  return { x: g.x - CANNON.reach - u * 250, y: FLOOR - CANNON.ball - Math.max(0, 300 * u - 640 * u * u), f };
+  const f = c / flight;
+  if (f <= 1) return { x: g.x - 52 - (CANNON.reach - 52) * f, y: mix(FLOOR - 82, FLOOR - CANNON.ball, f) - g.size * 4 * f * (1 - f), f, there: 1 };
+  const u = c - flight;
+  return { x: g.x - CANNON.reach - u * 250, y: FLOOR - CANNON.ball - Math.max(0, 300 * u - (FALL / 2) * u * u), f, there: clamp01((0.5 - u) / 0.15) };
 }
 /** 0 to 1 as the fuse burns down. */
-export const cannonFuse = (g: Gadget, time: number) => clamp01((beat(g, time) * g.period) / (g.period - 1.75));
+export const cannonFuse = (g: Gadget, time: number) => clamp01((beat(g, time) * g.period) / (g.period - airTime(g.size * 4) - 0.5));
 
-/** A cat in a box on a post. It lets you go by, then takes a swipe from behind. */
-export const TREE = { half: 58, box: 92, reach: 138 };
-const SWIPE = { wait: 0.42, out: 0.1, hold: 0.1, back: 0.35 };
+/** A cat in a box on a post. It takes a swipe as you arrive, then turns round and takes another from behind. */
+export const TREE = { half: 58, box: 92, reach: 126 };
+const SWIPE = { notice: 270, wait: 0.42, again: 0.24, out: 0.1, hold: 0.1, back: 0.25 };
+/** How long it wriggles first. It's quicker the second time. */
+const wriggle = (g: Gadget) => (g.side === 1 ? SWIPE.again : SWIPE.wait);
 /** How far its paw is out, from 0 to 1, and where the paw is. */
 export function treePose(g: Gadget): { out: number; wiggle: number; x: number; y: number; holeY: number } {
   const holeY = FLOOR - g.size + TREE.box / 2;
-  const t = g.t - SWIPE.wait;
+  const t = g.t - wriggle(g);
   const out = g.t < 0 || t < 0 ? 0 : t < SWIPE.out ? ease(t / SWIPE.out) : ease(clamp01(1 - (t - SWIPE.out - SWIPE.hold) / SWIPE.back));
   const aim = g.aim ?? -0.8;
-  return { out, wiggle: g.t >= 0 && t < 0 ? g.t / SWIPE.wait : 0, x: g.x + Math.cos(aim) * TREE.reach * out, y: holeY + Math.sin(aim) * TREE.reach * out, holeY };
+  return { out, wiggle: g.t >= 0 && t < 0 ? g.t / wriggle(g) : 0, x: g.x + Math.cos(aim) * TREE.reach * out, y: holeY + Math.sin(aim) * TREE.reach * out, holeY };
 }
-/** Waits for the plane to go by, then goes for where it's heading. */
+/** Goes for where the plane's heading, first in front of the tree and then behind it. */
 function stepTree(g: Gadget, plane: Plane, dt: number): void {
-  if (g.t < 0 && plane.x > g.x - 25) g.t = 0;
-  if (g.t < SWIPE.wait || g.t - dt >= SWIPE.wait) return;
+  if (g.t < 0 && plane.x > g.x - SWIPE.notice) {
+    g.t = 0;
+    g.side = -1;
+  }
+  if (g.side === -1 && g.t > SWIPE.wait + SWIPE.out + SWIPE.hold + SWIPE.back && plane.x > g.x - 25) {
+    g.t = 0;
+    g.side = 1;
+  }
+  const wait = wriggle(g);
+  if (g.t < wait || g.t - dt >= wait) return;
   const { holeY } = treePose(g);
   const x = plane.x + Math.cos(plane.angle) * plane.speed * SWIPE.out * 0.5;
   const y = plane.y - Math.sin(plane.angle) * plane.speed * SWIPE.out * 0.5;
-  // Up and forwards only, as the box is in the way of the rest.
-  g.aim = Math.max(-1.5, Math.min(0.2, Math.atan2(y - holeY, Math.max(1, x - g.x))));
+  // Up and to this side only, as the box is in the way of the rest.
+  const side = g.side ?? 1;
+  const up = Math.max(-1.5, Math.min(0.2, Math.atan2(y - holeY, Math.max(1, (x - g.x) * side))));
+  g.aim = side === 1 ? up : Math.PI - up;
 }
 
 /** A pool table, measured back from whoever's playing: its ends, and where the cue ball sits. */
 export const POOL = { from: 345, to: 55, spot: 165, height: 112, ball: 13 };
-/** Seconds spent pulling the cue right back, then from the miscue to the top of the ball's arc, which is where it meets the plane. */
+/** Seconds spent pulling the cue right back, then from the miscue to where the ball meets the plane. */
 // This leaves about 0.3 s to react to a miscue. At a rise of 0.62 it was under 0.2, which is quicker than people are.
 const MISCUE = { ready: 0.5, rise: 0.72 };
 /** Draw is how far back the cue is. F is 0 until the ball's hit, 1 as it lands, and more as it bounces off. */
@@ -442,23 +461,23 @@ export function poolPose(g: Gadget, time: number): { x: number; y: number; f: nu
     const u = clamp01(g.t / MISCUE.ready);
     return { x: spot, y: rest, f: 0, draw: u < 0.9 ? mix(9, 46, ease(u / 0.9)) : mix(46, -8, (u - 0.9) / 0.1) };
   }
-  const { speed, top } = g.shot;
+  const { speed, lift } = g.shot;
   const floor = FLOOR - POOL.ball;
-  const pull = (rest - top) / MISCUE.rise ** 2;
-  const lands = MISCUE.rise + Math.sqrt((floor - top) / pull);
+  const lands = (lift + Math.sqrt(lift ** 2 + 2 * FALL * (floor - rest))) / FALL;
   const f = t / lands;
   const x = spot + speed * t;
-  if (f <= 1) return { x, y: top + pull * (t - MISCUE.rise) ** 2, f, draw: -8 };
+  if (f <= 1) return { x, y: rest - lift * t + (FALL / 2) * t * t, f, draw: -8 };
   const u = t - lands;
-  return { x, y: floor - Math.max(0, 260 * u - 700 * u * u), f, draw: -8 };
+  return { x, y: floor - Math.max(0, 260 * u - (FALL / 2) * u * u), f, draw: -8 };
 }
 /** Hits the ball to wherever the plane is heading, so carrying on the same way is the one thing that won't do. */
 function stepPool(g: Gadget, plane: Plane, dt: number): void {
   if (g.t < MISCUE.ready || g.t - dt >= MISCUE.ready) return;
   const x = plane.x + Math.cos(plane.angle) * plane.speed * MISCUE.rise;
+  const y = Math.max(CEILING + 60, Math.min(FLOOR - 230, plane.y - Math.sin(plane.angle) * plane.speed * 0.3));
   g.shot = {
     speed: Math.max(-900, Math.min(-170, (x - g.x + POOL.spot) / MISCUE.rise)),
-    top: Math.max(CEILING + 60, Math.min(FLOOR - 230, plane.y - Math.sin(plane.angle) * plane.speed * 0.3)),
+    lift: (FLOOR - POOL.height - POOL.ball - y) / MISCUE.rise + (FALL / 2) * MISCUE.rise,
   };
 }
 
@@ -756,7 +775,7 @@ export function shapesOf(g: Gadget, time: number): Shape[] {
     }
     case 'cannon': {
       const ball = cannonBall(g, time);
-      return [[g.x - 40, FLOOR - 74, g.x + 22, FLOOR - 34, 23], ...(ball && ball.f < 1.34 ? [circle(ball.x, ball.y, CANNON.ball)] : [])];
+      return [[g.x - 40, FLOOR - 74, g.x + 22, FLOOR - 34, 23], ...(ball && ball.there > 0.5 ? [circle(ball.x, ball.y, CANNON.ball)] : [])];
     }
     case 'sheep':
       return sheepPoses(g, time).flatMap((s): Shape[] => (s.there > 0.7 ? [[s.x - 14, s.y, s.x + 14, s.y, 21]] : []));

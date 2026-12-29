@@ -1,5 +1,5 @@
 import { bouncePlane, createPlane, stepPlane, type Plane } from './plane.ts';
-import { BALL_RADIUS, ballPose, CHILD, dryerPose, PILLOW_RADIUS, PILLOW_SPAN, pillowPose } from './world.ts';
+import { BALL_RADIUS, ballPose, CHILD, dryerPose, pillowChild, PILLOW_RADIUS, pillowPose } from './world.ts';
 import { performerPose, BAG, BED_KINDS, bedTop, birdPose, DISH_RADIUS, dishPose, bugPose, type BugKind, CEILING, catPose, createWorld, difficulty, extendWorld } from './world.ts';
 import { flameHeight, flipLights, FLOOR, personPose, PLATE_RADIUS, pupY, roomAt, sockPup, TUCKED, toastPoses } from './world.ts';
 import { startle, stepWorld, swingPose, VACUUM_HEIGHT, VACUUM_WIDTH, vacuumX, windAt } from './world.ts';
@@ -213,7 +213,7 @@ function skims(a: Performer, time: number, y: number): boolean {
   if (a.kind === 'bench') return pose.y - PLATE_RADIUS - y < 75;
   if (a.kind === 'chinups') return y - (pose.y + TUCKED) < 85;
   if (a.kind === 'jumper') return y > pose.y ? y - pose.y < 90 : pose.y - 288 * CHILD - y < 75;
-  if (a.kind === 'pillows') return Math.abs(y - pillowPose(a, time).y) < 130;
+  if (a.kind === 'pillows') return Math.abs(y - pillowPose(a).y) < 130;
   if (a.kind === 'painter') return Math.abs(y - pose.y) < 90 || a.y - 128 - y < 75;
   if (a.kind === 'bookcat') return y - a.y < 90;
   if (a.kind === 'cuckoo') return a.y - y < 110 || cuckooPose(a, time).y - y < 75;
@@ -276,10 +276,13 @@ function hitsPerformer(a: Performer, time: number, x: number, y: number, radius:
     case 'jumper':
       return hitsChild(across, y, pose.y, radius);
     case 'pillows': {
-      const pillow = pillowPose(a, time);
+      const pillow = pillowPose(a);
       return (
         Math.hypot(x - pillow.x, y - pillow.y) < PILLOW_RADIUS + radius ||
-        hitsChild(side - PILLOW_SPAN, y, a.y, radius)
+        ([-1, 1] as const).some((which) => {
+          const child = pillowChild(a, which);
+          return hitsChild(x - child.x, y, child.feet, radius);
+        })
       );
     }
     case 'painter':

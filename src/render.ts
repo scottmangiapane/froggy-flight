@@ -18,7 +18,7 @@ import { gustPower, gustWarning, lightning, stoveHeat } from './world.ts';
 import type { PullCord, Storm, Stove, Toaster } from './world.ts';
 import { birdPose, type BugKind, bugPose, CEILING, catPose, fanPower, FLOOR, VACUUM_DRAFT, VACUUM_HEIGHT } from './world.ts';
 import { SWING_RADIUS, swingPose, VACUUM_WIDTH, vacuumX, WORLD_HEIGHT, WORLD_TOP } from './world.ts';
-import { BALL_RADIUS, ballPose, CHILD, DRYER_REACH, dryerPose, LOOKS, PILLOW_RADIUS, PILLOW_SPAN, pillowPose, TOSS } from './world.ts';
+import { BALL_RADIUS, ballPose, CHILD, DRYER_REACH, dryerPose, LOOKS, pillowChild, PILLOW_RADIUS, pillowPose, TOSS } from './world.ts';
 import { DISH_RADIUS, dishPose, SHOWER_HEAD } from './world.ts';
 import type { Dishwasher, Mirror, Mouse, Shower } from './world.ts';
 import { performerPose, BAG, bedTop, PLATE_RADIUS, TUCKED } from './world.ts';
@@ -172,7 +172,7 @@ export function render(display: Display, scene: Scene): void {
     if (visible(o.x - 60, dominoEnd(o))) drawDominoes(ctx, o, paletteAt(o.x), darkAt(o.x), plane, world.time);
   }
   for (const a of world.performers) {
-    if (visible(a.x - 430, a.x + 260)) drawPerformer(ctx, a, paletteAt(a.x), darkAt(a.x), plane, world.time);
+    if (visible(a.x - 430, a.x + 400)) drawPerformer(ctx, a, paletteAt(a.x), darkAt(a.x), plane, world.time);
   }
   for (const t of world.toasters) {
     if (visible(t.x, t.x)) drawToast(ctx, t, world.time, darkAt(t.x));
@@ -1147,17 +1147,17 @@ function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane:
       break;
     }
     case 'pillows': {
-      const pillow = pillowPose(a, worldTime);
+      const pillow = pillowPose(a);
       for (const side of [-1, 1] as const) {
-        const x = a.x + side * PILLOW_SPAN;
+        const { x, feet } = pillowChild(a, side);
         const near = Math.max(0, 1 - Math.abs(pillow.x - x) / 110);
         // Hands go to the pillow as it comes and goes, and otherwise wait for it.
         const hand = (dy: number): Point => [
           x - side * 34 + (pillow.x - x + side * 34) * near,
-          a.y - 105 + dy + (pillow.y - a.y + 105) * near,
+          feet - 105 + dy + (pillow.y - feet + 105) * near,
         ];
         const hands: [Point, Point] = [hand(side * 9), hand(-side * 9)];
-        child(x, a.y, (a.look + (side + 1) * 56) % LOOKS, hands);
+        child(x, feet, (a.look + (side + 1) * 56) % LOOKS, hands);
       }
       if (dark) drawGlow(ctx, pillow.x, pillow.y, 44, '#ffffff');
       ctx.translate(pillow.x, pillow.y);

@@ -1,3 +1,4 @@
+import { FALL } from './fall.ts';
 import type { Display } from './display.ts';
 import type { Input } from './input.ts';
 import { LANDED, LAUNCH_SECONDS } from './intro.ts';
@@ -282,7 +283,7 @@ export class Game {
       }
       return;
     }
-    c.vy += 1100 * dt;
+    c.vy += FALL * dt;
     c.x += c.vx * dt;
     c.y = Math.min(ground, c.y + c.vy * dt);
     // Tips forward, nose first.

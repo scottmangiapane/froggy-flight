@@ -1,3 +1,4 @@
+import { airTime, FALL, fallTime } from './fall.ts';
 import { CANNON, HOOP, KID, POOL, type Gadget, gadgetWind, type GadgetKind, shapesOf, stepGadget } from './gadgets.ts';
 import { OUTSIDE_PALETTE, PALETTE_COUNT } from './palettes.ts';
 import type { Plane } from './plane.ts';
@@ -248,6 +249,8 @@ export interface Performer {
   look: number;
   /** World time they last got a fright, or -9. */
   startledAt: number;
+  /** Seconds since a pillow fight noticed the plane, once it has. */
+  t?: number;
 }
 
 /** Someone on a stepladder who loses their balance and knocks over a row of bookcases. */
@@ -493,7 +496,7 @@ export function trimWorld(w: World, x: number): void {
   w.dominoes = w.dominoes.filter((o) => dominoEnd(o) > x);
   w.showers = w.showers.filter((s) => s.x + s.w > x);
   w.mirrors = w.mirrors.filter((m) => m.x + m.w > x);
-  w.performers = w.performers.filter((a) => a.x + 260 > x);
+  w.performers = w.performers.filter((a) => a.x + 400 > x);
   w.people = w.people.filter((p) => p.x + 300 > x);
   w.cords = w.cords.filter((c) => c.x > x);
   w.storms = w.storms.filter((s) => s.x + s.w > x);
@@ -686,7 +689,6 @@ export function stoveHeat(s: Stove, time: number): number {
 }
 
 const TOAST_WARNING = 0.7;
-const TOAST_FLIGHT = 1.35;
 const TOAST_HEIGHT = 335;
 
 /** Rises from 0 to 1 while the toaster rattles before popping. */
@@ -699,12 +701,13 @@ export function toasterHeat(t: Toaster, time: number): number {
 export function toastPoses(t: Toaster, time: number): { x: number; y: number; angle: number }[] {
   const poses = [];
   for (const i of [0, 1]) {
-    const u = (cycle(t, time) - TOAST_WARNING - i * 0.16) / TOAST_FLIGHT;
+    const height = TOAST_HEIGHT - i * 90;
+    const u = (cycle(t, time) - TOAST_WARNING - i * 0.16) / airTime(height * 4);
     if (u <= 0 || u >= 1) continue;
     const side = i * 2 - 1;
     poses.push({
       x: t.x + side * (13 + 26 * Math.sin(u * Math.PI)),
-      y: t.y + 14 - (TOAST_HEIGHT - i * 90) * 4 * u * (1 - u),
+      y: t.y + 14 - height * 4 * u * (1 - u),
       angle: side * u * Math.PI * 2,
     });
   }
@@ -715,7 +718,7 @@ export function toastPoses(t: Toaster, time: number): { x: number; y: number; an
 export function sockPup(t: Toaster, time: number): number {
   if (t.kind !== 'sock') return 0;
   const c = cycle(t, time) - TOAST_WARNING;
-  return clamp01((c - 0.22) / 0.16) * clamp01((1.26 - c) / 0.12);
+  return clamp01((c - 0.22) / 0.16) * clamp01((1.34 - c) / 0.12);
 }
 /** The middle of its head. */
 export const pupY = (t: Toaster, pup: number) => t.y + 44 - pup * 78;
@@ -817,19 +820,25 @@ export const CHILD = 0.7;
 /** How high a child bounces on a bed. */
 const JUMP = 85;
 
-/** How far each child stands from the middle of the sofa. */
-export const PILLOW_SPAN = 122;
+/** One child's on the sofa, and the other's on the floor well past its end, so there's room to fly under the throw. */
+export const pillowChild = (a: Performer, side: -1 | 1): { x: number; feet: number } =>
+  side < 0 ? { x: a.x - 105, feet: a.y } : { x: a.x + 330, feet: FLOOR };
+const PILLOW_RISE = 1380;
+/** Seconds of winding up once the plane's near, then of holding it between throws. */
+const PILLOW = { ready: 0.35, hold: 0.7 };
 export const PILLOW_RADIUS = 25;
 
 /** The pillow, and which child threw it last: -1 left, 1 right. */
-export function pillowPose(a: Performer, time: number): { x: number; y: number; angle: number; from: -1 | 1; f: number } {
-  const beat = (((time / a.period + a.phase) % 1) + 1) % 1 * 2;
-  const from = beat < 1 ? -1 : 1;
-  // Held for a moment, then thrown.
-  const f = clamp01(((beat % 1) - 0.64) / 0.36);
-  const reach = PILLOW_SPAN - 34;
-  const y = a.y - 118 - 245 * 4 * f * (1 - f);
-  return { x: a.x + from * reach * (1 - 2 * f), y, angle: -from * f * Math.PI * 2, from, f };
+export function pillowPose(a: Performer): { x: number; y: number; angle: number; from: -1 | 1; f: number } {
+  // The far child has it until the plane turns up, then it goes back and forth.
+  const flight = airTime(PILLOW_RISE);
+  const t = (a.t ?? -1) < 0 ? 0 : a.t! + PILLOW.hold - PILLOW.ready;
+  const turn = Math.floor(t / (PILLOW.hold + flight));
+  const from = turn % 2 ? -1 : 1;
+  const f = clamp01((t - turn * (PILLOW.hold + flight) - PILLOW.hold) / flight);
+  const [thrower, catcher] = [pillowChild(a, from), pillowChild(a, from < 0 ? 1 : -1)];
+  const y = mix(thrower.feet, catcher.feet, f) - 118 - PILLOW_RISE * f * (1 - f);
+  return { x: mix(thrower.x - from * 34, catcher.x + from * 34, f), y, angle: -from * f * Math.PI * 2, from, f };
 }
 
 /** How far the wastebasket is from whoever's throwing at it. */
@@ -839,9 +848,10 @@ export const BALL_RADIUS = 14;
 /** A paper ball on its way to the basket. f is 0 while it's still in hand. */
 export function ballPose(a: Performer, time: number): { x: number; y: number; f: number; windup: number } {
   const c = cycle(a, time);
-  const hold = a.period - 1.4;
+  const flight = airTime(1250);
+  const hold = a.period - flight - 0.05;
   // High enough to fly under, and slow enough to see coming.
-  const f = clamp01((c - hold) / 1.35);
+  const f = clamp01((c - hold) / flight);
   return { x: a.x - 52 - (TOSS - 52) * f, y: mix(a.y - 104, FLOOR - 58, f) - 1250 * f * (1 - f), f, windup: clamp01(c / hold) };
 }
 
@@ -865,9 +875,9 @@ export function dishPose(p: Dishwasher): { x: number; y: number; angle: number; 
     return { x, y, angle: wobble, phase: 'held', since: 0 };
   }
   const t = p.t - FUMBLE_SECONDS;
-  const at = y - DISH_THROW * t + 650 * t * t;
+  const at = y - DISH_THROW * t + (FALL / 2) * t * t;
   // Solves the same arc for when it reaches the floor.
-  const landing = (DISH_THROW + Math.sqrt(DISH_THROW ** 2 + 2600 * (FLOOR - 8 - y))) / 1300;
+  const landing = (DISH_THROW + Math.sqrt(DISH_THROW ** 2 + 2 * FALL * (FLOOR - 8 - y))) / FALL;
   if (t > landing) return { x: x - 105 * landing, y: FLOOR - 8, angle: 0, phase: 'smashed', since: t - landing };
   return { x: x - 105 * t, y: at, angle: -t * 7, phase: 'air', since: t };
 }
@@ -921,7 +931,6 @@ function leaningOn(next: number, height: number): number {
 export const dominoEnd = (o: Domino) => o.x + 75 + (o.count - 1) * CASE_STEP + CASE_WIDTH + o.height;
 
 export const BOOK_RADIUS = 15;
-const BOOK_GRAVITY = 900;
 
 /** Books flung from the tops of the bookcases as they go. Landed ones are left out. */
 export function flungBooks(o: Domino): { x: number; y: number; angle: number; look: number }[] {
@@ -929,21 +938,20 @@ export function flungBooks(o: Domino): { x: number; y: number; angle: number; lo
   for (let i = 0; i < o.count; i++) {
     const t = o.t - DOMINO_WOBBLE - i * CASE_KNOCK - 0.12;
     if (t < 0) continue;
-    const y = FLOOR - o.height - 12 - (430 + (i % 2) * 90) * t + (BOOK_GRAVITY / 2) * t * t;
+    const y = FLOOR - o.height - 12 - (500 + (i % 2) * 100) * t + (FALL / 2) * t * t;
     if (y > FLOOR - 8) continue;
-    books.push({ x: o.x + 100 + i * CASE_STEP + (120 + (i % 3) * 45) * t, y, angle: t * (5 + i), look: i });
+    books.push({ x: o.x + 100 + i * CASE_STEP + (140 + (i % 3) * 52) * t, y, angle: t * (5 + i), look: i });
   }
   return books;
 }
 
-const BOOK_DROP = 1.05;
-
 /** The book a cat is pushing off its shelf. f goes from 0 to 1 as it falls. */
 export function catBookPose(a: Performer, time: number): { x: number; y: number; angle: number; f: number; push: number } {
   const c = cycle(a, time);
-  const hold = a.period - BOOK_DROP;
+  const drop = fallTime(FLOOR - a.y);
+  const hold = a.period - drop;
   const push = clamp01(c / hold);
-  const f = clamp01((c - hold) / BOOK_DROP);
+  const f = clamp01((c - hold) / drop);
   const x = a.x - 66 - 50 * push * push - 26 * f;
   return { x, y: a.y - 9 + (FLOOR - a.y) * f * f, angle: -f * 5.5, f, push };
 }
@@ -1057,6 +1065,12 @@ export function stepWorld(w: World, plane: Plane, dt: number): void {
     else if (p.x - planeX < DISH_NOTICE && p.x > planeX) p.t = 0;
   }
   for (const g of w.gadgets) stepGadget(g, plane, dt, w.time);
+  for (const a of w.performers) {
+    if (a.kind !== 'pillows') continue;
+    // Not always at the same moment.
+    if (a.t === undefined) a.t = a.x - planeX < 320 + a.phase * 100 ? 0 : undefined;
+    else a.t += dt;
+  }
   for (const m of w.mice) {
     if (m.ranAt < 0 && m.x - planeX < 260) m.ranAt = w.time;
   }
@@ -1656,10 +1670,11 @@ function addChunk(w: World): void {
       // Close behind the vent, while there's still plenty of height.
       const x = vent(40);
       const width = addBed(w, 'sofa', x, 340);
-      busy('pillows', x + width / 2, FLOOR - BED_KINDS.sofa.height, mix(5.6, 4.8, d));
-      // Any lower and there is no getting out again.
-      bug(x + width / 2, range(410, 425));
-      finish(x + width);
+      const middle = x + width / 2;
+      busy('pillows', middle, FLOOR - BED_KINDS.sofa.height, mix(5.4, 4.8, d));
+      // Between them, under the pillow.
+      bug(middle + 120, range(360, 400));
+      finish(middle + 365);
       break;
     }
     case 'painter': {
@@ -1681,7 +1696,7 @@ function addChunk(w: World): void {
       const px = x + 28 + TOSS;
       w.solids.push({ kind: 'bin', x, y: FLOOR - 74, w: 56, h: 74 });
       w.solids.push({ kind: 'seat', x: px - 42, y: SEAT, w: 84, h: FLOOR - SEAT, look: 1 });
-      busy('tosser', px, 512, mix(2.5, 2, d));
+      busy('tosser', px, 512, mix(2.6, 2.1, d));
       // Under the arc, but high enough to be on the way over the thrower's head.
       bug(x + 190, range(365, 410));
       finish(px + 60);
@@ -2053,7 +2068,7 @@ function addChunk(w: World): void {
     case 'fish': {
       const x = vent(undefined, true) + 180;
       const y = range(520, 548);
-      gadget('fish', x, y, range(225, mix(245, 270, d)), mix(4.8, 4.1, d));
+      gadget('fish', x, y, range(225, mix(245, 270, d)), mix(5, 4.5, d));
       // Between the bowls, under the leap, and no lower than their rims.
       bug(x, y - range(90, 120));
       finish(x + 185);

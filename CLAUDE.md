@@ -71,7 +71,13 @@ Its `last` list has each recent flight's ending, distance, height, seconds and s
 To read it from a phone running a debug build, call `Capacitor.Plugins.Preferences.get({ key: 'tally' })` through the WebView debugger.
 Prefer it to a test player's crash rates when deciding what's too hard. In the first 41 real flights, moving things did nearly
 all the damage and furniture none. Things thrown in an arc need to go high enough to fly under, with a long pause between throws.
+Timing a throw so there's always a gap under it (tried with the pillow fight) is too easy. Starting it as the plane gets near, without aiming, is better.
 If a test player keeps crashing somewhere, print its speed: below about 150 it has run out of height, and needs a vent nearer.
+
+## Falling
+
+Everything thrown or dropped falls at `FALL` (`src/fall.ts`). Choose how high it goes, and let `airTime` say how long that takes.
+Leaping cats, bed-jumpers, dream sheep and the umbrella go their own way.
 
 ## Load order
 

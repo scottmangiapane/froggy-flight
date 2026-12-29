@@ -1244,6 +1244,7 @@ const drawHoops: Artist = (ctx, g, light) => {
 const drawCattree: Artist = (ctx, g, light) => {
   const { p, dark, plane, now } = light;
   const { out, wiggle, x, y, holeY } = treePose(g);
+  const side = g.side ?? 1;
   const top = holeY - TREE.box / 2;
   const rope = night('#e0b98a', dark);
   // The post, wound with rope.
@@ -1283,18 +1284,18 @@ const drawCattree: Artist = (ctx, g, light) => {
     // Just two eyes in the dark, following you.
     const look = Math.atan2(plane.y - holeY, plane.x - g.x);
     const shut = (now + g.phase * 9) % 3.7 < 0.13;
-    for (const side of [-1, 1]) {
+    for (const eye of [-1, 1]) {
       ctx.fillStyle = '#ffe066';
-      if (shut) ctx.fillRect(g.x + side * 11 - 7, holeY - 1, 14, 3);
+      if (shut) ctx.fillRect(g.x + eye * 11 - 7, holeY - 1, 14, 3);
       else {
-        circle(ctx, g.x + side * 11, holeY, 7.5);
+        circle(ctx, g.x + eye * 11, holeY, 7.5);
         ctx.fillStyle = INK;
-        oval(ctx, g.x + side * 11 + Math.cos(look) * 3, holeY + Math.sin(look) * 3, 2.6, 6);
+        oval(ctx, g.x + eye * 11 + Math.cos(look) * 3, holeY + Math.sin(look) * 3, 2.6, 6);
       }
     }
   } else {
     if (out > 0) {
-      const from: Point = [g.x + 17, holeY + 12];
+      const from: Point = [g.x + 17 * side, holeY + 12];
       ctx.lineCap = 'round';
       for (const [color, w] of [[whiteIn(dark), 27], [p.cat, 21]] as const) {
         ctx.strokeStyle = color;
@@ -1309,10 +1310,10 @@ const drawCattree: Artist = (ctx, g, light) => {
         polygon(ctx, [[x + cx * 9 - cy * 3.5, y + cy * 9 + cx * 3.5], [x + cx * 20, y + cy * 20], [x + cx * 9 + cy * 3.5, y + cy * 9 - cx * 3.5]]);
       }
     }
-    // Out it comes, looking the way you went.
+    // Out it comes, looking whichever way you are.
     ctx.save();
-    ctx.translate(g.x - 5, holeY + 1);
-    ctx.scale(-1, 1);
+    ctx.translate(g.x - 5 * side, holeY + 1);
+    ctx.scale(-side, 1);
     drawCatHead(ctx, p, [-0.8, (plane.y - holeY) / 160]);
     ctx.restore();
   }
@@ -1408,7 +1409,7 @@ const drawCannon: Artist = (ctx, g, { p, dark, now }) => {
       ctx.globalAlpha = 1;
     }
     ctx.save();
-    ctx.globalAlpha = clamp01((1.4 - ball.f) / 0.12);
+    ctx.globalAlpha = ball.there;
     ctx.translate(ball.x, ball.y);
     ctx.rotate(-ball.f * 9);
     // As bright as anything else that's thrown, even with the lights off.

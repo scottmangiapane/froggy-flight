@@ -6,7 +6,7 @@ import type { Plane } from './plane.ts';
 import type { HumName, SoundName } from './synth.ts';
 import { FLOOR,
   ballPose, birdPose, catBookPose, catPose, cuckooPose, difficulty, dishPose, DOMINO_WOBBLE, dominoPoses, fanPower,
-  flameHeight, gustPower, lightning, performerPose, personPose, pillowPose, sizzle, skyFlash, swingPose, sockPup, toastPoses, updraft, vacuumX, windAt,
+  flameHeight, gustPower, lightning, performerPose, personPose, pillowChild, pillowPose, sizzle, skyFlash, swingPose, sockPup, toastPoses, updraft, vacuumX, windAt,
   type World,
 } from './world.ts';
 
@@ -100,9 +100,10 @@ export class Listener {
       if (a.kind === 'jumper') this.each(a, 'hop', turn, 'puff', a.x, 0.55);
       else if (a.kind === 'bench') this.on(a, 'top', performerPose(a, now).u > 0.98, 'clink', a.x, 0.7);
       else if (a.kind === 'pillows') {
-        const { f, from } = pillowPose(a, now);
-        this.on(a, 'throw', f > 0, 'flick', a.x + from * 120, 0.7);
-        this.each(a, 'catch', from, 'puff', a.x + from * 120, 0.5);
+        const { f, from } = pillowPose(a);
+        const { x } = pillowChild(a, from);
+        this.on(a, 'throw', f > 0, 'flick', x, 0.7);
+        this.each(a, 'catch', from, 'puff', x, 0.5);
       } else if (a.kind === 'tosser') this.on(a, 'throw', ballPose(a, now).f > 0, 'flick', a.x, 0.7);
       else if (a.kind === 'cuckoo') this.on(a, 'out', cuckooPose(a, now).out > 0.3, 'cuckoo', a.x);
       else if (a.kind === 'bookcat') this.on(a, 'down', catBookPose(a, now).f > 0.94, 'thud', a.x - 90, 0.8);

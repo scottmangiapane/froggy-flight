@@ -1,3 +1,4 @@
+import { FALL } from './fall.ts';
 import { blend, type Palette } from './palettes.ts';
 import type { Plane } from './plane.ts';
 import { box, circle, type Ctx, drawGlow, line, type Point } from './shapes.ts';
@@ -253,7 +254,7 @@ export function drawPersonArm(ctx: Ctx, person: Person, p: Palette, dark: boolea
     const dropped = person.startledAt >= 0;
     // Once dropped, it tumbles to the floor and stays there.
     const landing = FLOOR - 9 - (pose.handY - 18);
-    const fall = dropped ? Math.min(landing, 620 * since * since) : 0;
+    const fall = dropped ? Math.min(landing, (FALL / 2) * since * since) : 0;
     ctx.translate(pose.handX - 3, pose.handY - 18 + fall);
     ctx.rotate((fall / landing) * Math.PI * 2.5);
     ctx.fillStyle = p.solid;
