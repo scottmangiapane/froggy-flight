@@ -1,15 +1,18 @@
 import { drawOwlTree, drawPond, GARDEN } from './draw-garden.ts';
 import { OVERHEAD } from './draw-overhead.ts';
-import { DOG, drawCatHead } from './draw-pets.ts';
-import { drawArm, crashFace, drawHead, drawPersonBody, features, figure, GASP_SECONDS, hairIn, skinIn, type Face, type Watched } from './draw-people.ts';
 import {
-  CANNON, cannonBall, POOL, poolPose, TREE, treePose, KID, kidSpeed, cannonFuse, HOOP, hoopsPose, rimY,
-  AXE, axeAngle, axeGrip, balloonPose, BARK, barkPower, barkWaves, batPose, beePoses, BOWL, dronePose, fishPose, type Gadget, ghostPose, jackPose,
-  metronomeAngle, mobilePoses, pancakePose, sheepPoses, skipPose, skipRope, slideEnd, spiderY, SPRAY, sprinklerAim, trapPose, trapStem, TRAIN,
-  trainX, tubaBell, tubaPower, umbrellaPose,
+  crashFace, drawArm, drawHead, drawPersonBody, type Face, features, figure, GASP_SECONDS, hairIn, skinIn, type Watched,
+} from './draw-people.ts';
+import { DOG, drawCatHead } from './draw-pets.ts';
+import {
+  AXE, axeAngle, axeGrip, balloonPose, BARK, barkPower, barkWaves, batPose, beePoses, BOWL, CANNON, cannonBall, cannonFuse, dronePose,
+  fishPose, type Gadget, ghostPose, HOOP, hoopsPose, jackPose, KID, kidSpeed, metronomeAngle, mobilePoses, pancakePose, POOL, poolPose,
+  rimY, sheepPoses, skipPose, skipRope, slideEnd, spiderY, SPRAY, sprinklerAim, TRAIN, trainX, trapPose, trapStem, TREE, treePose, tubaBell,
+  tubaPower, umbrellaPose,
 } from './gadgets.ts';
+import { clamp01 } from './maths.ts';
 import { blend, type Palette } from './palettes.ts';
-import { box, circle, type Ctx, curve, drawGlow, line, outline, oval, type Point, polygon } from './shapes.ts';
+import { box, circle, type Ctx, curve, drawGlow, FONT, line, outline, oval, type Point, polygon } from './shapes.ts';
 import { DARK_AIR, softSpray } from './soft.ts';
 import { CEILING, CHILD, FLOOR } from './world.ts';
 
@@ -23,10 +26,8 @@ export interface Light {
 }
 
 const INK = '#1b1b2f';
-const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 /** With the lights off, moving air is only just visible. */
 const airIn = (dark: boolean) => (dark ? DARK_AIR : 1);
-const FONT = 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
 
 const night = (color: string, dark: boolean) => (dark ? blend(color, '#0a0d22', 0.8) : color);
 const whiteIn = (dark: boolean) => (dark ? '#aab4dd' : '#ffffff');

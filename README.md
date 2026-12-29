@@ -14,13 +14,17 @@ Hold (touch, mouse, Space, Up or W) to climb; release to dive. Escape, P or the 
 ## Layout
 
 - `src/plane.ts`: flight physics; tune the feel here
-- `src/world.ts`: themed rooms, difficulty, wind, and everything that moves
+- `src/world.ts`: what's in the house, wind, and how everything moves
+- `src/level.ts`: endless generation: which rooms come next, what they can have in them, and the garden
+- `src/obstacle-kit.ts`, `src/obstacles-*.ts`: every obstacle, grouped by the rooms it's found in, and what they're built with
 - `src/run.ts`: one attempt: collisions, catching bugs and score
 - `src/intro.ts`: the frog's escape from its terrarium
 - `src/recovery.ts`: the frog getting over a crash
 - `src/game.ts`: launching, pausing, crashing, restarting and saving the best score
 - `src/gadgets.ts`: toys, instruments, plants, ghosts and other things with their own routine: how they move and what they hit
-- `src/render.ts`, `src/palettes.ts`: drawing and colours
+- `src/render.ts`: draws each frame, from the back to the front, using the `src/draw-*.ts` files
+- `src/scene.ts`: what the screen shows, and how much of the world fits
+- `src/palettes.ts`, `src/shapes.ts`, `src/maths.ts`: colours, basic shapes and small sums
 - `src/strokes.ts`: a quicker way of drawing lines, for TVs
 - `src/draw-outside.ts`: the stormy garden between houses, and their front doors
 - `src/tally.ts`: counts what ends each flight, kept only on the device
@@ -31,7 +35,10 @@ Hold (touch, mouse, Space, Up or W) to climb; release to dive. Escape, P or the 
 - `src/synth.ts`: every sound, made in code, so there are no audio files or credits to keep track of
 - `src/music.ts`: the background tune, also made in code
 - `src/listen.ts`, `src/sound.ts`: what can be heard near the plane, and playing it
-- `src/draw-gadgets.ts`, `src/draw-rooms.ts`, `src/draw-people.ts`, `src/shapes.ts`: artwork that `render.ts` uses
+- `src/draw-frog.ts`, `src/draw-animals.ts`, `src/draw-people.ts`, `src/draw-performers.ts`: the frog and its plane, bugs and animals, people, and people with something to do
+- `src/draw-furniture.ts`, `src/draw-beds.ts`, `src/draw-machines.ts`, `src/draw-gadgets.ts`, `src/draw-rooms.ts`: what's in the rooms
+- `src/draw-decor.ts`, `src/draw-windows.ts`: what's on the walls
+- `src/draw-title.ts`, `src/draw-interface.ts`: the title screen, score and buttons
 - `src/display.ts`: canvas sizing, pixel density, safe areas, and drawing sideways on a phone held upright
 - `src/input.ts`: the single hold control
 - `src/loop.ts`: frame timing

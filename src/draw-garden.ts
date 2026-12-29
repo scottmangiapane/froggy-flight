@@ -1,7 +1,5 @@
-import {
-  billow, binPose, type Gadget, hoseCurve, LINE, mowerPose, owlPose, SHEET, SPRAY, TUBE_WAIST, tubeMan, waving,
-} from './gadgets.ts';
 import type { Light } from './draw-gadgets.ts';
+import { billow, binPose, type Gadget, hoseCurve, LINE, mowerPose, owlPose, SHEET, SPRAY, TUBE_WAIST, tubeMan, waving } from './gadgets.ts';
 import { blend } from './palettes.ts';
 import { box, circle, type Ctx, curve, line, oval, type Point, polygon } from './shapes.ts';
 import { softAir, softSpray } from './soft.ts';

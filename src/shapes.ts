@@ -7,6 +7,8 @@ export function tracePath(ctx: Ctx, points: Point[]): void {
   points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
 }
 
+export const FONT = 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
+
 export function polygon(ctx: Ctx, points: Point[]): void {
   tracePath(ctx, points);
   ctx.fill();

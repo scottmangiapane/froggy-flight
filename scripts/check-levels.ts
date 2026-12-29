@@ -5,7 +5,8 @@
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker } from 'node:worker_threads';
 import { createRun, stepRun, type Run } from '../src/run.ts';
-import { dominoEnd, extendWorld, trimWorld } from '../src/world.ts';
+import { extendWorld } from '../src/level.ts';
+import { dominoEnd, trimWorld } from '../src/world.ts';
 
 const RUNS = Number(process.argv[2] ?? 60);
 const DISTANCE = Number(process.argv[3] ?? 40000);

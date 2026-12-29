@@ -1,15 +1,18 @@
-import { FALL } from './fall.ts';
 import type { Display } from './display.ts';
+import { onMusicButton, onPauseButton, onSoundButton } from './draw-interface.ts';
+import { FALL } from './fall.ts';
 import type { Input } from './input.ts';
 import { LANDED, LAUNCH_SECONDS } from './intro.ts';
+import { extendWorld } from './level.ts';
 import { platform } from './platform.ts';
 import { HOP_OUT, HOP_REACH } from './recovery.ts';
-import { type Choice, onMusicButton, onPauseButton, onSoundButton, render, viewOf } from './render.ts';
-import { type Catch, createRun, FLIGHT_Y, hitsAt, score, stepRun, type Run } from './run.ts';
+import { render } from './render.ts';
+import { type Catch, createRun, FLIGHT_Y, hitsAt, type Run, score, stepRun } from './run.ts';
+import { type Choice, viewOf } from './scene.ts';
 import type { Sound } from './sound.ts';
 import type { SoundName } from './synth.ts';
-import type { Counter } from './tally.ts';
-import { extendWorld, FLOOR, stepWorld, type BedKind, type Theme, trimWorld } from './world.ts';
+import { Counter } from './tally.ts';
+import { type BedKind, FLOOR, stepWorld, type Theme, trimWorld } from './world.ts';
 
 /** Physics runs in steps no longer than this, so it feels the same at any refresh rate. */
 const MAX_PHYSICS_STEP = 1 / 120;

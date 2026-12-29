@@ -31,7 +31,7 @@ Android TV remotes send key events with an empty `code`, so `src/input.ts` falls
 
 ## Placing bugs
 
-Each obstacle in `addChunk` (`src/world.ts`) puts its bugs at chosen spots. The frog's tongue always reaches 104 units.
+Each obstacle (`src/obstacles-*.ts`) puts its bugs at chosen spots. The frog's tongue always reaches 104 units.
 Catching one must leave room to survive: spots low down in front of something tall look tempting but are often impossible,
 as the plane can't climb out in time. Just past an obstacle works well.
 Don't put one in front of something that strikes as you approach, like the knight: a test player can time it, but people can't.
@@ -40,9 +40,9 @@ Don't put one in front of something that strikes as you approach, like the knigh
 ## Staying high
 
 Most furniture can be passed by hugging the ceiling: 72% of obstacles once could, 2 or 3 in a row. So `choosePattern` allows at
-most `HIGH_RUN` of those running before picking one from `LOW`, which must block the way over the top.
+most `HIGH_RUN` of those running before picking one marked `low`, which must block the way over the top.
 Each room has something of its own that hangs down (`HANGINGS`), sometimes over furniture (`pairUp`).
-Add new patterns to `LOW` or `PAIRS` if they belong there. Every doorway stands on the floor, and about 1 in 4 between rooms is a cat flap instead.
+Mark new obstacles `low`, `pairs` or `gentle` if they are (`Obstacle` in `src/obstacle-kit.ts`), and list them under their rooms in `PATTERNS` (`src/level.ts`). Every doorway stands on the floor, and about 1 in 4 between rooms is a cat flap instead.
 A low way out is always followed by a vent: without one, anything solid and wide just after it can't be passed.
 
 ## Solid things
@@ -62,7 +62,7 @@ Anything thrown keeps its full colour in the dark, with a glow.
 
 ## Beginners
 
-Until someone has scored 100, their first room is gentle (`GENTLE` in `src/world.ts`): a row of bugs, then only things that keep still.
+Until someone has scored 100, their first room is gentle (obstacles marked `gentle`): a row of bugs, then only things that keep still.
 The plane also flies level until the first press, as otherwise it's on the floor within two seconds.
 
 ## What people really crash into
@@ -87,13 +87,18 @@ The type checker doesn't notice: the game just shows a blank screen.
 
 ## Outside
 
-Every few rooms, `addOutside` in `src/world.ts` puts a garden between two front doors: a room with the theme 'outside'.
+Every few rooms, `addOutside` in `src/level.ts` puts a garden between two front doors: a room with the theme 'outside'.
 It has no vents. An updraft across the whole garden every 4 seconds keeps the plane up instead.
 It must fade near the next house (`SHELTER`), or it throws planes at the wall above the door.
 What's out there is dealt from two shuffled decks, `garden.obstacles` and `garden.treats`, so everything comes up before anything repeats.
 Each garden has exactly one treat (something friendly to bounce on). It's drawn by `src/draw-garden.ts`.
 It's always a stormy night out there, so anything that looks like a window must show that too (`drawView`, `drawGlasshouse`).
 Paintings hang from a nail (`drawFrame`) so they aren't taken for windows.
+
+## Moving code around
+
+To prove a tidy-up changes nothing, give `render` a fake canvas that records every command, and compare hashes of many frames, and of the levels, before and after.
+Freeze `Date` first, as the grandfather clock shows the real time.
 
 ## Randomness
 

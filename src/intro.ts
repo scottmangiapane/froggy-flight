@@ -1,3 +1,4 @@
+import { clamp01 } from './maths.ts';
 import { FLIGHT_Y } from './run.ts';
 import { FLOOR } from './world.ts';
 
@@ -21,8 +22,6 @@ export const LAUNCH_SPEED = 320;
 const SLIDE = (-2 * PARKED) / (SWEPT + LAUNCH_SPEED);
 export const LANDED = CROUCH + JUMP;
 export const LAUNCH_SECONDS = LANDED + SLIDE;
-
-const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
 export interface IntroPose {
   planeX: number;

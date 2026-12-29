@@ -1,4 +1,5 @@
 import { airTime, FALL } from './fall.ts';
+import { clamp01, mix } from './maths.ts';
 import { type Plane, rattlePlane } from './plane.ts';
 import { CEILING, CHILD, FLOOR, rush, type Wind } from './world.ts';
 
@@ -89,8 +90,6 @@ function along([a, b, c, d]: Curve, from: number, to: number, r: number): Shape[
   });
 }
 
-const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (u: number) => u * u * (3 - 2 * u);
 /** 0 to 1 through its routine. */
 export const beat = (g: Gadget, time: number) => (((time / g.period + g.phase) % 1) + 1) % 1;

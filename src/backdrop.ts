@@ -1,39 +1,70 @@
 import { CEILING, FLOOR, type Room, type Theme, type World } from './world.ts';
 
-/** Which background shapes each kind of room has, and where they fit on its walls. */
-
-const KINDS: Record<Theme, readonly number[]> = {
-    outside: [],
-    living: [0, 1, 4, 3], bedroom: [6, 1, 0, 3], workshop: [5, 3, 7], kitchen: [11, 8, 0, 12, 3],
-    gym: [9, 3, 10],
-    bathroom: [13, 14, 1],
-    office: [15, 3, 0, 5],
-    library: [16, 17, 16, 0],
-    playroom: [18, 19, 20, 0],
-    music: [21, 22, 23, 1],
-    laundry: [24, 25, 13],
-    greenhouse: [26, 27, 28],
-    attic: [29, 30, 31, 29, 32],
-  };
-
-/** Background shapes that stand on the floor. */
-const ON_FLOOR = [4, 16, 17, 20, 27, 30, 32];
-const FIREPLACE = 17;
-
-/** Whatever hangs on the wall was drawn for a taller one, so it's moved down by this. */
-const DROP = 66;
+/** The pale shapes on each room's walls, and where they fit. */
 
 type Area = readonly [left: number, top: number, right: number, bottom: number];
 
-/** The space each shape takes up, by kind. */
-const AREAS: readonly Area[] = [
-  [0, 150, 190, 380], [0, 170, 220, 310], [0, 340, 200, 672], [18, 168, 142, 292], [0, 340, 200, 672], [0, 204, 260, 314],
-  [5, 140, 205, 340], [11, 181, 219, 363], [0, 150, 270, 296], [0, 188, 260, 322], [0, 130, 300, 460], [0, 199, 280, 324],
-  [0, 180, 230, 316], [0, 206, 240, 356], [4, 144, 196, 336], [0, 150, 290, 340], [0, 196, 410, 672], [60, 168, 340, 672],
-  [-2, 155, 282, 314], [26, 126, 174, 351], [12, 136, 185, 672], [10, 96, 234, 368], [0, 120, 278, 318], [-3, 152, 315, 293],
-  [0, 174, 260, 284], [0, 130, 270, 296], [-6, 58, 247, 256], [-15, 252, 254, 677], [0, 170, 285, 314], [18, 128, 202, 312],
-  [6, 248, 455, 672], [20, 110, 170, 300], [-27, 267, 436, 674],
-];
+/** The space each shape takes up. */
+const AREAS = {
+  sunPainting: [0, 150, 190, 380],
+  pictures: [0, 170, 220, 310],
+  clock: [18, 168, 142, 292],
+  arch: [0, 340, 200, 672],
+  paintTins: [0, 204, 260, 314],
+  moonPainting: [5, 140, 205, 340],
+  gears: [11, 181, 219, 363],
+  pans: [0, 150, 270, 296],
+  dumbbells: [0, 188, 260, 322],
+  gymMirror: [0, 130, 300, 460],
+  plates: [0, 199, 280, 324],
+  utensils: [0, 180, 230, 316],
+  towels: [0, 206, 240, 356],
+  porthole: [4, 144, 196, 336],
+  whiteboard: [0, 150, 290, 340],
+  bookshelves: [0, 196, 410, 672],
+  fireplace: [60, 168, 340, 672],
+  rainbow: [-2, 155, 282, 314],
+  balloon: [26, 126, 174, 351],
+  giraffe: [12, 136, 185, 672],
+  guitars: [10, 96, 234, 368],
+  goldRecords: [0, 120, 278, 318],
+  ribbonOfMusic: [-3, 152, 315, 293],
+  soap: [0, 174, 260, 284],
+  shirts: [0, 130, 270, 296],
+  hangingBaskets: [-6, 58, 247, 256],
+  sunflowers: [-15, 252, 254, 677],
+  tools: [0, 170, 285, 314],
+  roundWindow: [18, 128, 202, 312],
+  dustSheet: [6, 248, 455, 672],
+  portrait: [20, 110, 170, 300],
+  rockingHorse: [-27, 267, 436, 674],
+} satisfies Record<string, Area>;
+
+export type Decor = keyof typeof AREAS;
+
+/** Which of them each kind of room has. */
+const KINDS: Record<Theme, readonly Decor[]> = {
+  outside: [],
+  living: ['sunPainting', 'pictures', 'arch', 'clock'],
+  bedroom: ['moonPainting', 'pictures', 'sunPainting', 'clock'],
+  workshop: ['paintTins', 'clock', 'gears'],
+  kitchen: ['plates', 'pans', 'sunPainting', 'utensils', 'clock'],
+  gym: ['dumbbells', 'clock', 'gymMirror'],
+  bathroom: ['towels', 'porthole', 'pictures'],
+  office: ['whiteboard', 'clock', 'sunPainting', 'paintTins'],
+  library: ['bookshelves', 'fireplace', 'bookshelves', 'sunPainting'],
+  playroom: ['rainbow', 'balloon', 'giraffe', 'sunPainting'],
+  music: ['guitars', 'goldRecords', 'ribbonOfMusic', 'pictures'],
+  laundry: ['soap', 'shirts', 'towels'],
+  greenhouse: ['hangingBaskets', 'sunflowers', 'tools'],
+  attic: ['roundWindow', 'dustSheet', 'portrait', 'roundWindow', 'rockingHorse'],
+};
+
+/** Background shapes that stand on the floor. */
+const ON_FLOOR: readonly Decor[] = ['arch', 'bookshelves', 'fireplace', 'giraffe', 'sunflowers', 'dustSheet', 'rockingHorse'];
+
+/** Whatever hangs on the wall was drawn for a taller one, so it's moved down by this. */
+const DROP = 66;
 
 /** Everything else that's fixed to a wall, or hangs right in front of one, between two places. */
 export function fixtures(w: World, from: number, to: number): Area[] {
@@ -59,7 +90,7 @@ const overlap = (a: Area, b: Area) =>
   a[0] < b[2] + GAP && a[2] > b[0] - GAP && a[1] < b[3] + GAP && a[3] > b[1] - GAP;
 
 export interface Placed {
-  kind: number;
+  kind: Decor;
   /** Where to draw it: across, and how far down to move it. */
   x: number;
   drop: number;
@@ -84,8 +115,8 @@ export function backdrop(w: World, room: Room, from: number, to: number): Placed
     const fixed = fixtures(w, left, right);
     const fires = w.plants.filter((p) => p.kind !== 'hanging' && p.x > left - 60 && p.x < right + 60)
       .map((p): Area => [p.x - 55 * p.size, FLOOR - 230, p.x + 55 * p.size, FLOOR]);
-    const spot = (kind: number): Placed | null => {
-      const [x0, y0, x1, y1] = AREAS[kind]!;
+    const spot = (kind: Decor): Placed | null => {
+      const [x0, y0, x1, y1] = AREAS[kind];
       const drop = ON_FLOOR.includes(kind) ? 0 : DROP;
       const slack = right - left - (x1 - x0);
       // From the middle of its stretch outwards.
@@ -93,7 +124,7 @@ export function backdrop(w: World, room: Room, from: number, to: number): Placed
         for (const side of step === 0 ? [1] : [1, -1]) {
           const x = left + slack / 2 + side * step * 12 - x0;
           const area: Area = [x + x0, y0 + drop, x + x1, y1 + drop];
-          const inWay = kind === FIREPLACE ? [...fixed, ...fires] : fixed;
+          const inWay = kind === 'fireplace' ? [...fixed, ...fires] : fixed;
           if (!inWay.some((f) => overlap(area, f))) return { kind, x, drop, area };
         }
       }

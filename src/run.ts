@@ -1,11 +1,13 @@
-import { bouncePlane, createPlane, stepPlane, type Plane } from './plane.ts';
-import { BALL_RADIUS, ballPose, CHILD, dryerPose, pillowChild, PILLOW_RADIUS, pillowPose } from './world.ts';
-import { performerPose, BAG, BED_KINDS, bedTop, birdPose, DISH_RADIUS, dishPose, bugPose, type BugKind, CEILING, catPose, createWorld, difficulty, extendWorld } from './world.ts';
-import { flameHeight, flipLights, FLOOR, personPose, PLATE_RADIUS, pupY, roomAt, sockPup, TUCKED, toastPoses } from './world.ts';
-import { startle, stepWorld, swingPose, VACUUM_HEIGHT, VACUUM_WIDTH, vacuumX, windAt } from './world.ts';
-import { BOOK_RADIUS, CASE_WIDTH, catBookPose, CUCKOO_RADIUS, cuckooPose, type Domino, dominoPoses, dominoSway, flungBooks } from './world.ts';
-import { distanceTo, type Shape, toShape, isScary, middleOf, POP_LIFT, POP_POINTS, pops, SPIDER_RADIUS, spiderY } from './gadgets.ts';
-import type { Performer, Bed, PullCord, World } from './world.ts';
+import { distanceTo, isScary, middleOf, POP_LIFT, POP_POINTS, pops, type Shape, SPIDER_RADIUS, spiderY, toShape } from './gadgets.ts';
+import { createWorld, extendWorld } from './level.ts';
+import { bouncePlane, createPlane, type Plane, stepPlane } from './plane.ts';
+import {
+  BAG, BALL_RADIUS, ballPose, type Bed, BED_KINDS, bedTop, birdPose, BOOK_RADIUS, type BugKind, bugPose, CASE_WIDTH, catBookPose, catPose,
+  CEILING, CHILD, CUCKOO_RADIUS, cuckooPose, difficulty, DISH_RADIUS, dishPose, type Domino, dominoPoses, dominoSway, dryerPose,
+  flameHeight, flipLights, FLOOR, flungBooks, type Performer, performerPose, personPose, PILLOW_RADIUS, pillowChild, pillowPose,
+  PLATE_RADIUS, type PullCord, pupY, roomAt, sockPup, startle, stepWorld, swingPose, toastPoses, TUCKED, VACUUM_HEIGHT, VACUUM_WIDTH,
+  vacuumX, windAt, type World,
+} from './world.ts';
 
 /** Height each flight starts from. */
 export const FLIGHT_Y = 345;
