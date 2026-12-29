@@ -255,8 +255,10 @@ export const PLAY = {
     },
   },
   cannon: {
-    build({ d, range, bug, vent, gadget, finish }) {
+    build({ w, d, range, bug, vent, gadget, finish }) {
       const x = vent() + CANNON.reach - 60;
+      // That's too far back by the end for whatever comes next to go without.
+      w.hadVent = false;
       gadget('cannon', x, FLOOR, range(225, mix(260, 300, d)), mix(3.1, 2.5, d));
       // Behind it, for diving to once the shot's gone over.
       bug(x + 160, range(350, 420));
