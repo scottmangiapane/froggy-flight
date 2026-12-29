@@ -53,21 +53,40 @@ export function drawDecor(ctx: Ctx, x: number, kind: Decor, p: Palette, dark: bo
         box(ctx, x, 170, 110, 140, 8);
         ctx.fill();
         ctx.fillStyle = p.decor2;
-        circle(ctx, x + 55, 240, 30);
+        // A leaf, veins and all.
+        ctx.beginPath();
+        ctx.moveTo(x + 55, 192);
+        ctx.quadraticCurveTo(x + 98, 236, x + 55, 276);
+        ctx.quadraticCurveTo(x + 12, 236, x + 55, 192);
+        ctx.fill();
+        ctx.strokeStyle = p.decor2;
+        ctx.lineWidth = 5;
+        line(ctx, [[x + 55, 270], [x + 55, 292]]);
+        ctx.strokeStyle = p.decor;
+        ctx.lineWidth = 4;
+        line(ctx, [[x + 55, 212], [x + 55, 276]]);
+        for (const y of [234, 254]) line(ctx, [[x + 40, y - 12], [x + 55, y], [x + 70, y - 12]]);
       });
       hang(ctx, scene, x + 180, 210, 250, () => {
         box(ctx, x + 140, 210, 80, 80, 8);
         ctx.fill();
         ctx.fillStyle = p.decor2;
-        polygon(ctx, [[x + 155, 275], [x + 180, 228], [x + 205, 275]]);
+        // A fish.
+        oval(ctx, x + 175, 250, 21, 14);
+        polygon(ctx, [[x + 190, 250], [x + 208, 236], [x + 208, 264]]);
+        ctx.fillStyle = p.decor;
+        circle(ctx, x + 164, 247, 3);
       });
       break;
     case 'clock': // Clock.
       circle(ctx, x + 80, 230, 62);
       ctx.strokeStyle = p.decor2;
+      ctx.lineCap = 'butt';
+      ctx.lineWidth = 5;
+      for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]] as const) line(ctx, [[x + 80 + dx * 45, 230 + dy * 45], [x + 80 + dx * 54, 230 + dy * 54]]);
       ctx.lineWidth = 9;
       ctx.lineCap = 'round';
-      line(ctx, [[x + 80, 192], [x + 80, 230], [x + 106, 246]]);
+      line(ctx, [[x + 80, 198], [x + 80, 230], [x + 102, 244]]);
       break;
     case 'paintTins': // Shelf of paint tins.
       box(ctx, x, 300, 260, 14, 7);
@@ -326,6 +345,24 @@ export function drawDecor(ctx: Ctx, x: number, kind: Decor, p: Palette, dark: bo
       ctx.arc(x + 100, 440, 100, Math.PI, 0);
       ctx.lineTo(x + 200, FLOOR);
       ctx.lineTo(x, FLOOR);
+      ctx.fill();
+      // Through it, an armchair and a lamp to read by.
+      ctx.fillStyle = blend(p.decor2, p.decor, 0.25);
+      ctx.beginPath();
+      ctx.arc(x + 100, 440, 86, Math.PI, 0);
+      ctx.lineTo(x + 186, FLOOR);
+      ctx.lineTo(x + 14, FLOOR);
+      ctx.fill();
+      ctx.fillStyle = p.decor;
+      ctx.fillRect(x + 14, FLOOR - 26, 172, 26);
+      polygon(ctx, [[x + 40, 474], [x + 68, 474], [x + 80, 510], [x + 28, 510]]);
+      ctx.fillRect(x + 51, 510, 6, FLOOR - 510);
+      box(ctx, x + 98, 552, 66, 84, [22, 22, 0, 0]);
+      ctx.fill();
+      box(ctx, x + 86, 594, 90, 56, 12);
+      ctx.fill();
+      ctx.fillStyle = blend(p.decor2, p.decor, 0.25);
+      box(ctx, x + 104, 606, 54, 14, 6);
       ctx.fill();
       break;
     case 'lostFrog': { // LOST: one frog. Somebody has torn off a phone number or two.

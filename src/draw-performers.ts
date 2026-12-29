@@ -98,15 +98,15 @@ export function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean,
     }
     case 'painter': {
       const { u, y } = performerPose(a, worldTime);
-      const gripX = a.x - 48;
+      const gripX = a.x - 46;
       const gripY = a.y - 40 - u * 34;
       // Pale, like anything else you can fly through.
-      ctx.strokeStyle = p.decor2;
-      ctx.lineWidth = 8;
-      line(ctx, [[gripX, gripY + 74], [gripX, y + 34], [a.x, y + 22], [a.x, y]]);
+      ctx.strokeStyle = blend(p.decor, dark ? '#0a0d22' : '#a0703c', dark ? 0.2 : 0.4);
+      ctx.lineWidth = 9;
+      line(ctx, [[gripX, gripY + 92], [gripX, y + 34], [a.x, y + 22], [a.x, y]]);
       drawPersonBody(ctx, figure({ x: a.x, y: a.y, look: a.look, startledAt }), dark, plane, worldTime);
-      arm(a.look, [a.x + 27, a.y - 47], [gripX + 4, gripY + 40], 6);
-      arm(a.look, [a.x - 27, a.y - 47], [gripX, gripY], -14);
+      arm(a.look, [a.x + 27, a.y - 47], [gripX + 4, gripY + 62], 8);
+      arm(a.look, [a.x - 27, a.y - 47], [gripX, gripY - 22], -14);
       ctx.fillStyle = p.solid;
       box(ctx, a.x - 55, y - 15, 110, 30, 11);
       ctx.fill();

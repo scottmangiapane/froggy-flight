@@ -5,7 +5,7 @@ import { drawRoomSolid } from './draw-rooms.ts';
 import { scatter } from './maths.ts';
 import { blend, type Palette } from './palettes.ts';
 import type { Wake } from './scene.ts';
-import { box, circle, type Ctx, drawGlow, line, type Point, polygon } from './shapes.ts';
+import { box, circle, type Ctx, curve, drawGlow, line, type Point, polygon } from './shapes.ts';
 import { BAG, CEILING, FLOOR, type Plant, type Shower, SHOWER_HEAD, type Solid, type Swing, SWING_RADIUS, swingPose } from './world.ts';
 
 /** Furniture, ornaments and plants. */
@@ -436,6 +436,54 @@ function drawTable(ctx: Ctx, s: Solid, p: Palette, dark: boolean): void {
   ctx.fill();
 }
 
+/** Somebody's drawing of a frog, stuck to the fridge. */
+function drawMagnets(ctx: Ctx, s: Solid, dark: boolean): void {
+  const lit = (color: string) => (dark ? blend(color, '#0a0d22', 0.6) : color);
+  ctx.fillStyle = lit('#ff6b9d');
+  circle(ctx, s.x + 96, s.y + 32, 7);
+  ctx.fillStyle = lit('#4cc9f0');
+  box(ctx, s.x + 70, s.y + 42, 13, 13, 3);
+  ctx.fill();
+  ctx.save();
+  ctx.translate(s.x + 84, s.y + s.h * 0.3 + 34);
+  ctx.rotate(0.06);
+  ctx.fillStyle = lit('#ffffff');
+  ctx.fillRect(-27, 0, 54, 60);
+  ctx.fillStyle = lit(FROG);
+  box(ctx, -17, 24, 34, 24, 11);
+  ctx.fill();
+  for (const dx of [-9, 9]) circle(ctx, dx, 23, 7.5);
+  ctx.fillStyle = lit('#1b1b2f');
+  for (const dx of [-9, 9]) circle(ctx, dx, 22, 2.6);
+  ctx.strokeStyle = ctx.fillStyle;
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  curve(ctx, [-9, 35], [0, 45], [9, 35]);
+  ctx.fillStyle = lit('#ffd43b');
+  circle(ctx, 0, 3, 6);
+  ctx.restore();
+}
+
+/** Some crates say which way up they go, and some say there's glass inside. */
+function drawStamp(ctx: Ctx, s: Solid, p: Palette): void {
+  const which = Math.floor(scatter(Math.round(s.x + s.y * 3)) * 4);
+  if (which > 1) return;
+  const [x, y] = [s.x + s.w / 2, s.y + s.h / 2];
+  ctx.fillStyle = p.accent;
+  ctx.fillRect(x - 17, y - 20, 34, 40);
+  ctx.fillStyle = p.solid;
+  if (which === 0) {
+    for (const dx of [-8, 8]) {
+      polygon(ctx, [[x + dx - 7, y - 2], [x + dx, y - 13], [x + dx + 7, y - 2]]);
+      ctx.fillRect(x + dx - 2, y - 3, 4, 15);
+    }
+    return;
+  }
+  polygon(ctx, [[x - 10, y - 14], [x + 10, y - 14], [x + 7, y - 1], [x + 2, y + 3], [x - 2, y + 3], [x - 7, y - 1]]);
+  ctx.fillRect(x - 2, y, 4, 12);
+  ctx.fillRect(x - 8, y + 11, 16, 3);
+}
+
 export function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: boolean, wake: Wake): void {
   ctx.fillStyle = p.solid;
   switch (s.kind) {
@@ -524,12 +572,14 @@ export function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: bo
       ctx.fill();
       box(ctx, s.x + 20, s.y + s.h * 0.3 + 32, 8, 44, 4);
       ctx.fill();
+      drawMagnets(ctx, s, dark);
       break;
     case 'crate':
       box(ctx, s.x + 1, s.y + 1, s.w - 2, s.h - 2, 6);
       ctx.fill();
       ctx.fillStyle = p.accent;
       for (let i = 0; i < 3; i++) ctx.fillRect(s.x + 9, s.y + 10 + i * 19, s.w - 18, 14);
+      drawStamp(ctx, s, p);
       break;
     case 'bin':
       polygon(ctx, [[s.x, s.y], [s.x + s.w, s.y], [s.x + s.w - 8, FLOOR], [s.x + 8, FLOOR]]);
