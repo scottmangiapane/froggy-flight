@@ -31,10 +31,13 @@ export class Sound {
   private listener = new Listener();
   private asleep = false;
   private asleepAt = 0;
-  /** Whether the player has music of their own on, which ours makes way for. */
-  givesWay = false;
+  private musicOn: boolean;
+  /** Whether the music button's been pressed since the game was opened. */
+  private picked = false;
 
-  constructor(private on: boolean, private musicOn = true) {
+  /** WantsMusic is what the player last chose. */
+  constructor(private on: boolean, private wantsMusic = true) {
+    this.musicOn = wantsMusic;
     for (const event of ['pointerdown', 'pointerup', 'keydown'] as const) {
       window.addEventListener(event, () => this.wake(), { capture: true });
     }
@@ -56,17 +59,22 @@ export class Sound {
 
   toggleMusic(): void {
     this.musicOn = !this.musicOn;
+    this.wantsMusic = this.musicOn;
+    this.picked = true;
     if (this.musicOn) this.play('musicBox', { step: 1, volume: 1.6 });
     else this.fadeMusic();
+  }
+
+  /** Switches our music off if the player has their own on, and back if not. Once they've pressed the button, that's what goes. */
+  makeWay(othersPlaying: boolean): void {
+    if (this.picked) return;
+    this.musicOn = this.wantsMusic && !othersPlaying;
+    if (!this.musicOn) this.fadeMusic();
   }
 
   /** Call every frame of a flight. */
   playMusic(world: World, plane: Plane, at = this.ctx?.currentTime ?? 0): void {
     if (!this.music || !this.on || !this.musicOn) return;
-    if (this.givesWay) {
-      this.fadeMusic(at);
-      return;
-    }
     const { tune, tone, gain } = this.music;
     const dark = roomAt(world, plane.x)?.dark ?? false;
     // Makes way for anyone playing their own, and sounds far off in the dark.
@@ -91,8 +99,7 @@ export class Sound {
 
   /** Certain to be making no sound at all, and to have stopped a while ago. */
   get silent(): boolean {
-    if (!(this.ctx instanceof AudioContext)) return true;
-    return this.asleep && this.ctx.state === 'suspended' && performance.now() - this.asleepAt > 700;
+    return !this.ctx || (this.asleep && performance.now() - this.asleepAt > 700);
   }
 
   private wake(): void {

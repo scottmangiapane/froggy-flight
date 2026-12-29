@@ -192,7 +192,6 @@ export class Game {
       paused: this.paused,
       sound: this.sound.enabled,
       music: this.sound.musicEnabled,
-      audible: this.sound.enabled && !this.sound.givesWay,
       chosen: this.chosen,
       buttons: this.showsSound,
       crashTime: this.state === 'crashed' ? this.crashTime : null,

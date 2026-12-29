@@ -22,25 +22,29 @@ const loop = new Loop((dt) => {
   game.render();
 });
 
-platform.onActiveChange((active) => {
+/** Our music starts switched off if the player has their own on. That can only be told apart from ours while the game's silent. */
+const checkMusic = async () => {
+  if (!sound.silent) return;
+  const slow = new Promise<null>((resolve) => setTimeout(() => resolve(null), 300));
+  const playing = await Promise.race([platform.musicPlaying(), slow]);
+  if (playing !== null) sound.makeWay(playing);
+};
+
+let active = true;
+platform.onActiveChange(async (nowActive) => {
+  active = nowActive;
   if (active) {
-    loop.start();
+    // Before anything makes a sound.
+    await checkMusic();
+    if (active) loop.start();
   } else {
     game.pause();
     loop.stop();
     sound.sleep(true);
   }
 });
-loop.start();
-
-// Our music makes way for the player's own. This can only be told apart from ours while the game's silent.
-const checkMusic = async () => {
-  if (!sound.silent) return;
-  const playing = await platform.musicPlaying();
-  if (sound.silent) sound.givesWay = playing;
-};
 void checkMusic();
-setInterval(() => void checkMusic(), 500);
+loop.start();
 
 // Lets you inspect the running game from the browser console during development.
 if (import.meta.env.DEV) Object.assign(window, { game, sound });

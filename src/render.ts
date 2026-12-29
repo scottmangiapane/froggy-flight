@@ -55,8 +55,6 @@ export interface Scene {
   music: boolean;
   chosen: Choice;
   /** Seconds since the crash, or null while flying. */
-  /** Whether music would be heard if it were on. */
-  audible: boolean;
   /** Whether the sound and music buttons are showing. */
   buttons: boolean;
   crashTime: number | null;
@@ -277,8 +275,7 @@ export function render(display: Display, scene: Scene): void {
   else if (scene.crashTime === null && scene.intro === null) drawPauseButton(display, palette);
   if (scene.buttons) {
     drawSoundButton(display, palette, scene.sound);
-    // It makes no difference while everything is muted, or the player has their own on.
-    drawMusicButton(display, palette, scene.music, scene.audible);
+    drawMusicButton(display, palette, scene.music);
     if (scene.chosen) drawChosen(ctx, scene.chosen === 'music' ? musicButton(display) : soundButton(display));
   }
 }
@@ -3908,14 +3905,14 @@ export function onMusicButton(display: Display, x: number, y: number): boolean {
 }
 
 /** A pair of notes, crossed out when the music is off. */
-function drawMusicButton(display: Display, p: Palette, on: boolean, audible: boolean): void {
+function drawMusicButton(display: Display, p: Palette, on: boolean): void {
   const { ctx } = display;
   const { x, y, r } = musicButton(display);
   ctx.save();
-  ctx.globalAlpha = audible ? 0.55 : 0.25;
+  ctx.globalAlpha = 0.55;
   ctx.fillStyle = p.solid;
   circle(ctx, x, y, r);
-  ctx.globalAlpha = audible ? 0.95 : 0.5;
+  ctx.globalAlpha = 0.95;
   ctx.fillStyle = ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 2.6;
   ctx.lineCap = ctx.lineJoin = 'round';
