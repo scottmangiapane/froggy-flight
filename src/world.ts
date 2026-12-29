@@ -17,11 +17,11 @@ export const FLOOR = 672;
 export type SolidKind = 'table' | 'lamp' | 'cord' | 'bookcase' | 'wall' | 'blades' | 'fan' | 'cabinet' | 'crate' | 'counter' | 'stove' | 'toaster' | 'kettle' | 'fridge' | 'seat' | 'rack'
   | 'pipes' | 'beam' | 'duct' | 'hood' | 'pan' | 'plates' | 'media' | 'tv' | 'wardrobe' | 'shelf' | 'trinket' | 'toilet' | 'cistern'
   | 'monitor' | 'printer' | 'filing' | 'cooler' | 'post' | 'perch' | 'basin' | 'bin'
-  | 'clock' | 'globe' | 'books' | 'piano' | 'speaker' | 'basket' | 'planter' | 'trunk';
+  | 'clock' | 'globe' | 'books' | 'piano' | 'speaker' | 'basket' | 'planter' | 'trunk' | 'carton';
 
 /** 'outside' is the way from one house to the next, rather than a room. */
 export type Theme = 'outside' | 'living' | 'bedroom' | 'workshop' | 'kitchen' | 'gym' | 'bathroom' | 'office' | 'library'
-  | 'playroom' | 'music' | 'laundry' | 'greenhouse' | 'attic';
+  | 'playroom' | 'music' | 'laundry' | 'greenhouse' | 'attic' | 'garage';
 
 export interface Solid {
   kind: SolidKind;
@@ -52,7 +52,7 @@ export interface Fan {
   period: number;
 }
 
-export type BedKind = 'bed' | 'sofa' | 'armchair' | 'beanbag' | 'pouf' | 'ball' | 'tub' | 'chair' | 'drum' | 'toadstool' | 'lilypad' | 'trampoline';
+export type BedKind = 'bed' | 'sofa' | 'armchair' | 'beanbag' | 'pouf' | 'ball' | 'tub' | 'chair' | 'drum' | 'toadstool' | 'lilypad' | 'trampoline' | 'mattress';
 
 interface BedShape {
   height: number;
@@ -76,6 +76,8 @@ export const BED_KINDS: Record<BedKind, BedShape> = {
   toadstool: { height: 118, power: 1.25, round: 'dome', depth: 44 },
   lilypad: { height: 40, power: 1.3, round: 14, depth: 34 },
   trampoline: { height: 88, power: 1.45, round: 8, depth: 36 },
+  // On top of a car, with nothing under its ends. It's as thick as it is deep.
+  mattress: { height: 206, power: 1.2, round: 12, depth: 34 },
   ball: { height: 150, power: 1.2, round: 'ball', depth: 62 },
 };
 
@@ -295,9 +297,10 @@ export interface Storm {
   phase: number;
 }
 
-export type PlantKind = 'fern' | 'snake' | 'rubber' | 'hanging';
+export type ClutterKind = 'broom' | 'tins' | 'cones' | 'can' | 'scooter' | 'skateboard';
+export type PlantKind = 'fern' | 'snake' | 'rubber' | 'hanging' | ClutterKind;
 
-/** A house plant against the back wall. Only for show. */
+/** A house plant against the back wall, or whatever's been left there in a garage. Only for show. */
 export interface Plant {
   kind: PlantKind;
   x: number;
@@ -332,6 +335,10 @@ export interface World {
   cursor: number;
   chunksLeft: number;
   lastPattern: string;
+  /** Whether each house to come ends with a garage. */
+  garages: boolean[];
+  /** An obstacle that has to come next, or '' for any. */
+  mustHave: string;
   /** Whether the last obstacle had a vent before it. */
   hadVent: boolean;
   /** Patterns met so far, so each new thing is first seen on its own. */

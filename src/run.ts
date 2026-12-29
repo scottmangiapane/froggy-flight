@@ -208,6 +208,10 @@ export function stepRun(run: Run, hold: boolean, dt: number, padding = 0): void 
       b.hitAt = world.time;
       b.hitX = plane.x;
       run.bounces++;
+      // Which sets off the alarm.
+      if (b.kind === 'mattress') {
+        for (const g of world.gadgets) if (g.kind === 'car' && Math.abs(g.x - plane.x) < 300) g.startledAt = world.time;
+      }
     }
     plane.y -= sunk(plane, b);
   }
@@ -399,7 +403,10 @@ export function hitsAt(run: Run, x: number, y: number, radius: number): boolean 
   for (const b of world.beds) {
     // Flying into the side is still a crash.
     if (x + radius < b.x || x - radius > b.x + b.w || y < b.y + BED_KINDS[b.kind].depth) continue;
-    if (b.kind === 'ball') {
+    if (b.kind === 'mattress') {
+      // The car under it takes care of itself.
+      if (y - radius < b.y + BED_KINDS.mattress.depth) return true;
+    } else if (b.kind === 'ball') {
       if (Math.hypot(x - b.x - b.w / 2, y - b.y - b.w / 2) < b.w / 2 + radius) return true;
     } else if ((b.kind === 'chair' && y - radius > b.y + 50) || (b.kind === 'toadstool' && y - radius > FLOOR - 44)) {
       // Only the stalk, or the legs, under there.

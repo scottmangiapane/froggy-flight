@@ -51,6 +51,11 @@ Anything that can be hit must look solid down to whatever holds it up. Tables on
 but they looked like floating shelves. Moving air shows in dark rooms as faint streaks (`DARK_AIR`), with no pale block behind.
 The other way round too: whatever looks solid can be hit, apart from the background, which is paler. So the ghost is see-through exactly when it can't be.
 
+Wall art, mirrors and hanging plants keep clear of every obstacle (`obstacles` in `src/backdrop.ts` asks `hitsAt`), so new ones need nothing extra. Only things that roam or get thrown may cross it.
+Things on a wall that a plane can fly past, like windows and mirrors, are listed in `fixtures` there instead.
+
+Art on walls is one thing you'd know at a glance, with two or three small details: usually 10 to 25 shapes. Detail creeps up with each new piece, so compare it with older ones side by side.
+
 ## Fading
 
 Something solid only fades if it comes or goes with nothing in the way to hide it, like the sheep, or the cat behind its flap.
@@ -58,7 +63,7 @@ If something does hide it, it slides behind that instead, like the train in its 
 Anything on a loop needs this at both ends: a new basketball fades in as the last one fades out. It can only be hit while it's more than half there. Light, air and smoke always fade, and are never cut off at an edge.
 Light switches are instant.
 Lightning never changes a room's own colours, as that looks like faulty lights. It glows from a window that's well in view, and only thunders if it's seen (`lightningSeen`).
-Anything thrown keeps its full colour in the dark, with a glow.
+Anything thrown keeps its full colour in the dark, with a glow, unless something would really be lighting it: the tyre has a child's head torch on it instead.
 
 ## Beginners
 
@@ -98,6 +103,14 @@ Each garden has exactly one treat (something friendly to bounce on). It's drawn 
 Arriving gently on the pond's lily pad (`isGentle`) lands there instead of bouncing: the only place the plane ever stops. It must stay safe to sit there for as long as anyone likes, and a fresh press must always give a good start.
 It's always a stormy night out there, so anything that looks like a window must show that too (`drawView`, `drawGlasshouse`).
 Paintings hang from a nail (`drawFrame`) so they aren't taken for windows.
+
+## The garage
+
+One house in every three ends with one (dealt from `garages`, like dark rooms), and it's never found anywhere else, as its big door leads outside.
+It always has a car first (`mustHave`). Only the `mattress` on its roof bounces, and touching the car is a crash, because anything that bounces has to look soft or springy.
+Tyres are never bouncy, as the one that's being pumped up is deadly.
+The door starts down as you get near and always stops with room to get under, so being late is only tighter, never impossible.
+Whoever lives there used to be a racing driver. Keep the car, number and colours our own.
 
 ## Moving code around
 

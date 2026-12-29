@@ -1,5 +1,5 @@
 import {
-  axeAngle, CANNON, cannonBall, POOL, poolPose, treePose, kidSpeed, HOOP, hoopsPose, barksSoFar, beat, billow, binPose, mowerPose, owlPose, fishPose, type Gadget, ghostPose, jackPose, metronomeAngle, pancakePose, sheepPoses, spiderY, trainX, TRAIN,
+  ALARM_SECONDS, bikePose, engineAngle, shutterY, skatePose, tyrePose, TYRE, axeAngle, CANNON, cannonBall, POOL, poolPose, treePose, kidSpeed, HOOP, hoopsPose, barksSoFar, beat, billow, binPose, mowerPose, owlPose, fishPose, type Gadget, ghostPose, jackPose, metronomeAngle, pancakePose, sheepPoses, spiderY, trainX, TRAIN,
   trapPose, tubaPower,
 } from './gadgets.ts';
 import type { Plane } from './plane.ts';
@@ -247,6 +247,38 @@ export class Listener {
         on('in', f > 0.98, 'puff', 0.6, g.x - HOOP);
         break;
       }
+      case 'car':
+        if (now - g.startledAt < ALARM_SECONDS) each('honk', Math.floor((now - g.startledAt) * 2.4), 'honk', 0.8);
+        break;
+      case 'motorbike': {
+        const { revving, up } = bikePose(g, now);
+        on('rev', revving, 'rev');
+        on('land', up === 0, 'thud', 0.6, g.x + 150);
+        break;
+      }
+      case 'tyre': {
+        const { x, full, hop } = tyrePose(g, now);
+        if (full < 1) each('pump', Math.floor(full * 5), 'puff', 0.35);
+        on('away', hop > 0, 'pop', 1.1, x);
+        for (let i = 2; i <= TYRE.hops + 1; i++) on(`hop${i}`, hop >= i, 'boing', 0.5, x);
+        break;
+      }
+      case 'engine':
+        each('way', Math.sign(engineAngle(g, now)), 'creak', 0.5);
+        break;
+      case 'skater': {
+        const { x, air } = skatePose(g, now);
+        on('leap', air > 0, 'flick', 0.6, x);
+        on('land', air === 0, 'clatter', 0.45, x);
+        break;
+      }
+      case 'repair':
+        each('tap', Math.floor(now * 1.3 + g.phase), 'clink', 0.35);
+        break;
+      case 'rollerdoor':
+        if (g.t >= 0) each('slat', Math.floor((shutterY(g) - g.y) / 13), 'slat', 0.7);
+        on('shut', g.t > g.period + 0.35, 'thud', 0.7);
+        break;
       case 'cattree':
         on('ready', g.t >= 0, 'meow', 0.7);
         on('swipe', treePose(g).out > 0, 'flick');

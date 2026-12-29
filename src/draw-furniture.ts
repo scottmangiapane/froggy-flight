@@ -1,3 +1,4 @@
+import { drawCarton } from './draw-garage.ts';
 import { FROG } from './draw-frog.ts';
 import { drawBricks } from './draw-outside.ts';
 import { drawOverheadSolid } from './draw-overhead.ts';
@@ -573,6 +574,9 @@ export function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: bo
       box(ctx, s.x + 20, s.y + s.h * 0.3 + 32, 8, 44, 4);
       ctx.fill();
       drawMagnets(ctx, s, dark);
+      break;
+    case 'carton':
+      drawCarton(ctx, s, p, dark, time);
       break;
     case 'crate':
       box(ctx, s.x + 1, s.y + 1, s.w - 2, s.h - 2, 6);

@@ -361,6 +361,18 @@ export const SOUNDS = recipe({
     for (const [f, vol] of [[523, 0.24], [811, 0.18], [1290, 0.12], [2110, 0.07]] as const) v.tone('triangle', [f, f * 0.99], 0.7, vol);
     v.noise(0.06, 0.4, { filter: ['bandpass', 2300, 1] });
   },
+  honk: (v) => {
+    for (const f of [415, 523]) v.tone('sawtooth', f, 0.22, 0.17, { attack: 0.012, hold: 0.8, filter: ['bandpass', 1100, 0.9] });
+  },
+  rev: (v) => {
+    v.tone('sawtooth', [120, 330, 210, 420], 0.75, 0.4, { attack: 0.03, hold: 0.7, filter: ['bandpass', [600, 1500, 900, 1700], 1.2], tremble: 31 });
+    v.noise(0.6, 0.12, { attack: 0.05, hold: 0.5, filter: ['bandpass', 1100, 1], tremble: 31 });
+  },
+  /** One slat of a metal door going round its roller. */
+  slat: (v) => {
+    v.noise(0.07, 0.42, { filter: ['bandpass', [1900, 1100], 1.8] });
+    v.tone('triangle', [310, 240], 0.06, 0.2);
+  },
   slap: (v) => v.noise(0.06, 0.65, { filter: ['bandpass', 1250, 1.4] }),
 });
 

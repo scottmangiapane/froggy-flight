@@ -182,35 +182,49 @@ export function drawDoor(ctx: Ctx, o: Door, world: World): void {
   box(ctx, Math.min(at(-WALL_WIDTH), at(142)), FLOOR - 4, WALL_WIDTH + 142, 14, 3);
   ctx.fill();
 
-  // The door itself, swung right back.
-  const slab = (from: number, to: number, top: number, bottom: number): Point[] => {
-    const slope = (away: number) => (away / 128) * 12;
-    return [[at(from), top + slope(from)], [at(to), top + slope(to)], [at(to), bottom - slope(to)], [at(from), bottom - slope(from)]];
-  };
-  ctx.fillStyle = blend(house.accent, p.wall, 0.5);
-  polygon(ctx, slab(0, 128, o.y + 2, FLOOR));
-  ctx.fillStyle = blend(house.accent, p.wall, 0.72);
-  polygon(ctx, slab(20, 108, o.y + 178, FLOOR - 28));
-  ctx.fillStyle = blend('#ffe6a3', p.wall, 0.35);
-  for (const from of [22, 68]) polygon(ctx, slab(from, from + 38, o.y + 26, o.y + 108));
-  ctx.fillStyle = blend('#ffd43b', p.wall, 0.4);
-  box(ctx, Math.min(at(44), at(84)), o.y + 138, 40, 10, 4);
-  ctx.fill();
-  circle(ctx, at(116), o.y + 172, 7);
-
-  // Its frame, and the hinges that hold it there.
-  ctx.fillStyle = blend('#fff8e6', p.wall, 0.3);
-  ctx.fillRect(Math.min(at(-7), at(5)), o.y, 12, FLOOR - o.y);
-  ctx.fillStyle = p.solid;
-  for (const y of [o.y + 34, o.y + 165, FLOOR - 50]) {
-    box(ctx, Math.min(at(-5), at(19)), y, 24, 11, 4);
+  /** The door itself, swung right back. */
+  const drawSwungDoor = () => {
+    const slab = (from: number, to: number, top: number, bottom: number): Point[] => {
+      const slope = (away: number) => (away / 128) * 12;
+      return [[at(from), top + slope(from)], [at(to), top + slope(to)], [at(to), bottom - slope(to)], [at(from), bottom - slope(from)]];
+    };
+    ctx.fillStyle = blend(house.accent, p.wall, 0.5);
+    polygon(ctx, slab(0, 128, o.y + 2, FLOOR));
+    ctx.fillStyle = blend(house.accent, p.wall, 0.72);
+    polygon(ctx, slab(20, 108, o.y + 178, FLOOR - 28));
+    ctx.fillStyle = blend('#ffe6a3', p.wall, 0.35);
+    for (const from of [22, 68]) polygon(ctx, slab(from, from + 38, o.y + 26, o.y + 108));
+    ctx.fillStyle = blend('#ffd43b', p.wall, 0.4);
+    box(ctx, Math.min(at(44), at(84)), o.y + 138, 40, 10, 4);
     ctx.fill();
-  }
+    circle(ctx, at(116), o.y + 172, 7);
 
-  // Doormat.
-  ctx.fillStyle = blend(house.floor, p.wall, 0.3);
-  box(ctx, Math.min(at(14), at(120)), FLOOR - 5, 106, 8, 3);
-  ctx.fill();
+    // Its frame, and the hinges that hold it there.
+    ctx.fillStyle = blend('#fff8e6', p.wall, 0.3);
+    ctx.fillRect(Math.min(at(-7), at(5)), o.y, 12, FLOOR - o.y);
+    ctx.fillStyle = p.solid;
+    for (const y of [o.y + 34, o.y + 165, FLOOR - 50]) {
+      box(ctx, Math.min(at(-5), at(19)), y, 24, 11, 4);
+      ctx.fill();
+    }
+
+    // Doormat.
+    ctx.fillStyle = blend(house.floor, p.wall, 0.3);
+    box(ctx, Math.min(at(14), at(120)), FLOOR - 5, 106, 8, 3);
+    ctx.fill();
+  };
+  /** A garage's door rolls up instead, and has a drive. */
+  const drawDrive = () => {
+    ctx.fillStyle = blend(p.decor2, '#ffffff', 0.12);
+    polygon(ctx, [[edge, FLOOR - 4], [at(330), FLOOR - 4], [at(372), FLOOR + 8], [edge, FLOOR + 8]]);
+    ctx.fillStyle = p.decor;
+    for (const away of [110, 220]) ctx.fillRect(at(away), FLOOR - 4, 4, 12);
+    // The rail it runs in, as pale as any other doorframe.
+    ctx.fillStyle = blend('#fff8e6', p.wall, 0.3);
+    ctx.fillRect(Math.min(at(-7), at(5)), o.y, 12, FLOOR - o.y);
+  };
+  if (roomAt(world, o.x + WALL_WIDTH / 2 - out * 60).theme === 'garage') drawDrive();
+  else drawSwungDoor();
 
   // Roof, and a lamp over the door.
   ctx.fillStyle = house.floor;

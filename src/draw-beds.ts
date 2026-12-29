@@ -1,3 +1,4 @@
+import { drawMattress } from './draw-garage.ts';
 import { blend, type Palette } from './palettes.ts';
 import { box, circle, type Ctx, line, type Point, polygon } from './shapes.ts';
 import { type Bed, bedGive, bedTop, FLOOR } from './world.ts';
@@ -27,6 +28,7 @@ export function drawBed(ctx: Ctx, b: Bed, p: Palette, worldTime: number, dark: b
   const squash = bedGive(since);
   const y = b.y + squash;
   const middle = b.x + b.w / 2;
+  if (b.kind === 'mattress') return drawMattress(ctx, b, p, dark, squash);
   if (b.kind === 'ball') {
     const r = b.w / 2;
     ctx.save();

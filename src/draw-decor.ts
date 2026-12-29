@@ -4,7 +4,7 @@ import { drawFrame, hang, drawWallArt } from './draw-wall-art.ts';
 import { drawReflection } from './draw-windows.ts';
 import { blend, type Palette } from './palettes.ts';
 import type { Scene } from './scene.ts';
-import { box, circle, type Ctx, curve, drawGlow, FONT, line, oval, polygon } from './shapes.ts';
+import { box, circle, type Ctx, curve, drawGlow, FONT, line, oval, type Point, polygon } from './shapes.ts';
 import { FLOOR } from './world.ts';
 
 /** The pale things on walls, which can never be hit. */
@@ -13,14 +13,22 @@ export function drawDecor(ctx: Ctx, x: number, kind: Decor, p: Palette, dark: bo
   const { time } = scene;
   ctx.fillStyle = p.decor;
   switch (kind) {
-    case 'sunPainting': // Painting of a sun and a hill.
+    case 'sunPainting': // A little house in the hills.
       hang(ctx, scene, x + 95, 139, 270, () => {
         drawFrame(ctx, x, 165, 190, 215, p);
-        ctx.beginPath();
-        ctx.rect(x + 15, 180, 160, 185);
-        ctx.clip();
-        circle(ctx, x + 125, 235, 32);
-        circle(ctx, x + 50, 420, 105);
+        circle(ctx, x + 132, 222, 23);
+        const hill = (color: string, height: (u: number) => number) => {
+          ctx.fillStyle = color;
+          const top = Array.from({ length: 17 }, (_, i): Point => [x + 15 + i * 10, height(i / 16)]);
+          polygon(ctx, [[x + 15, 365], ...top, [x + 175, 365]]);
+        };
+        hill(blend(p.decor2, p.decor, 0.45), (u) => 318 - Math.sin(u * 2.6 + 0.9) * 26 + u * 4);
+        hill(p.decor, (u) => 346 - Math.sin(u * 2.9 - 0.1) * 27);
+        ctx.fillRect(x + 66, 288, 40, 34);
+        ctx.fillRect(x + 92, 262, 8, 20);
+        polygon(ctx, [[x + 58, 290], [x + 86, 264], [x + 114, 290]]);
+        ctx.fillStyle = p.decor2;
+        ctx.fillRect(x + 80, 299, 12, 19);
       });
       break;
     case 'pictures': // Pictures.

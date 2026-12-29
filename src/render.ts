@@ -1,4 +1,5 @@
-import { backdrop } from './backdrop.ts';
+import { drawClutter, isClutter } from './draw-garage.ts';
+import { backdrop, isHung } from './backdrop.ts';
 import type { Display } from './display.ts';
 import { bugNear, drawBird, drawBug, drawCat, drawMouse } from './draw-animals.ts';
 import { drawBed } from './draw-beds.ts';
@@ -20,7 +21,7 @@ import { drawGust, drawMirror, drawWindow } from './draw-windows.ts';
 import { LAUNCH_SECONDS, LAUNCH_SPEED, SHELF } from './intro.ts';
 import { blend, type Palette, paletteFor } from './palettes.ts';
 import { scaleOf, type Scene, viewOf, type Wake } from './scene.ts';
-import { circle, type Ctx, drawGlow, type Point, polygon } from './shapes.ts';
+import { circle, type Ctx, drawGlow, type Point, oval, polygon } from './shapes.ts';
 import { birdPose, bugPose, CEILING, dominoEnd, fanPower, FLOOR, gustPower, type Room, roomAt, WORLD_HEIGHT, WORLD_TOP } from './world.ts';
 
 /** Draws everything, from the back to the front. */
@@ -82,10 +83,12 @@ export function render(display: Display, scene: Scene): void {
     if (a.kind === 'painter' && visible(a.x - 60, a.x + 260)) drawFreshPaint(ctx, a, paletteAt(a.x));
   }
   for (const m of world.mirrors) {
-    if (visible(m.x, m.x + m.w)) drawMirror(ctx, m, paletteAt(m.x), scene);
+    if (visible(m.x, m.x + m.w) && isHung(world, m)) drawMirror(ctx, m, paletteAt(m.x), scene);
   }
   for (const p of world.plants) {
-    if (visible(p.x, p.x)) drawPlant(ctx, p, paletteAt(p.x), darkAt(p.x), time, wake);
+    if (!visible(p.x, p.x) || (p.kind === 'hanging' && !isHung(world, p))) continue;
+    if (isClutter(p)) drawClutter(ctx, p, paletteAt(p.x), darkAt(p.x));
+    else drawPlant(ctx, p, paletteAt(p.x), darkAt(p.x), time, wake);
   }
   for (const v of world.vents) {
     if (visible(v.x, v.x + v.w)) drawVent(ctx, v, paletteAt(v.x), time, darkAt(v.x));
@@ -300,6 +303,16 @@ function drawRoom(ctx: Ctx, scene: Scene, room: Room, left: number, right: numbe
     ctx.fillRect(x0, FLOOR - 28, x1 - x0 + 1, 5);
   }
 
+  if (room.theme === 'garage') {
+    // The bottom of the wall is painted, with a chequered stripe along the top.
+    ctx.fillStyle = blend(p.wall, p.decor2, 0.6);
+    ctx.fillRect(x0, FLOOR - 152, x1 - x0 + 1, 124);
+    ctx.fillStyle = p.decor2;
+    ctx.fillRect(x0, FLOOR - 172, x1 - x0 + 1, 24);
+    ctx.fillStyle = p.decor;
+    for (let i = Math.floor(x0 / 12); i * 12 < x1; i++) ctx.fillRect(i * 12, FLOOR - 172 + (((i % 2) + 2) % 2) * 12, 12, 12);
+  }
+
   // Against the night, a room's own colours would look solid enough to hit.
   const sky = glassSky(p, dark);
   const faded = room.theme === 'greenhouse' && !dark ? { ...p, decor: blend(p.decor, sky, 0.5), decor2: blend(p.decor2, sky, 0.5) } : p;
@@ -370,6 +383,17 @@ function drawFloor(ctx: Ctx, room: Room, p: Palette, x0: number, x1: number, y1:
     across(15, (x) => circle(ctx, x, FLOOR + 2, 8.5));
     ctx.fillStyle = light;
     for (let y = FLOOR + 11; y < y1; y += 14) across(30, (x) => ctx.fillRect(x, y, 9, 4), (y % 28) - 11);
+  } else if (theme === 'garage') {
+    // Slabs of concrete, with stains that never came out.
+    ctx.fillStyle = light;
+    ctx.fillRect(x0, FLOOR, w, 6);
+    ctx.fillStyle = blend(p.floor, '#1b1b2f', 0.1);
+    across(410, (x, i) => {
+      oval(ctx, x + 130 + ((i * 53) % 90), FLOOR + 34, 58, 9);
+      oval(ctx, x + 196 + ((i * 53) % 90), FLOOR + 48, 20, 4);
+    });
+    ctx.fillStyle = deep;
+    across(300, (x) => ctx.fillRect(x, FLOOR, 6, y1 - FLOOR));
   } else if (theme === 'gym' || theme === 'office' || theme === 'workshop') {
     // Mats, butted together.
     ctx.fillStyle = light;

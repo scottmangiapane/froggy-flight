@@ -333,6 +333,7 @@ const BOUNCES: Record<BedKind, SoundName[]> = {
   tub: ['splash', 'quack'],
   lilypad: ['boing', 'plop'],
   trampoline: ['boing', 'splash'],
+  mattress: ['boing', 'puff'],
 };
 
 /** A random course that opens in a different kind of room from the last one. */

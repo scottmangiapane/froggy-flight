@@ -1,6 +1,7 @@
 import { type GadgetKind, shapesOf } from './gadgets.ts';
 import { mix } from './maths.ts';
 import { addBed, addHanging, addVent, kitFor, type Obstacle, TONGUE } from './obstacle-kit.ts';
+import { GARAGE } from './obstacles-garage.ts';
 import { KITCHEN } from './obstacles-kitchen.ts';
 import { LOUNGE } from './obstacles-lounge.ts';
 import { PLAY } from './obstacles-play.ts';
@@ -22,7 +23,7 @@ function random(seed: number): () => number {
   };
 }
 
-/** Each batch of rooms holds all of these, so speciality rooms come up half as often. */
+/** Each batch of rooms holds all of these, so speciality rooms come up half as often. Garages come at the end of a house instead. */
 const THEMES: readonly Theme[] = [
   'living', 'living', 'bedroom', 'bedroom', 'workshop', 'office', 'kitchen', 'gym', 'bathroom', 'library',
   'playroom', 'music', 'laundry', 'greenhouse', 'attic',
@@ -64,6 +65,8 @@ export function createWorld(seed: number, gentle = false): World {
     sinceLow: 0,
     gentle,
     lastPattern: '',
+    garages: [],
+    mustHave: '',
     hadVent: false,
     seen: new Set(),
     rooms: [{ x0: -2000, x1: Infinity, index: 0, palette, theme, dark: false }],
@@ -107,7 +110,7 @@ export function extendWorld(w: World, x: number): void {
   }
 }
 
-const ALL = { ...SHARED, ...LOUNGE, ...KITCHEN, ...WORK, ...PLAY };
+const ALL = { ...SHARED, ...LOUNGE, ...KITCHEN, ...WORK, ...PLAY, ...GARAGE };
 type ObstacleName = keyof typeof ALL;
 const OBSTACLES: Readonly<Record<ObstacleName, Obstacle>> = ALL;
 
@@ -315,6 +318,20 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     globe: { weight: 1, from: 0 },
     storm: { weight: 17, from: 0.1 },
   },
+  garage: {
+    car: { weight: 1, from: 0 },
+    motorbike: { weight: 5, from: 0 },
+    tyre: { weight: 5, from: 0 },
+    engine: { weight: 3, from: 0 },
+    hanging: { weight: 4, from: 0 },
+    boxes: { weight: 3, from: 0 },
+    bikes: { weight: 4, from: 0 },
+    repair: { weight: 4, from: 0 },
+    skater: { weight: 5, from: 0 },
+    headwind: { weight: 1, from: 0 },
+    lamp: { weight: 1, from: 0 },
+    cat: { weight: 1, from: 0.35 },
+  },
   library: {
     storm: { weight: 17, from: 0.1 },
     hanging: { weight: 3, from: 0 },
@@ -364,6 +381,9 @@ function choosePattern(w: World, d: number): ObstacleName {
   let choices = (Object.entries(PATTERNS[theme]) as [ObstacleName, Pattern][]).filter(
     ([name, p]) => name !== w.lastPattern && d >= p.from && (p.after ?? []).every((n) => w.seen.has(n)),
   );
+  const must = choices.find(([name]) => name === w.mustHave);
+  w.mustHave = '';
+  if (must) return must[0];
   if (w.gentle && w.rooms.length === 1) {
     if (w.seen.size === 0) return 'swarm';
     const still = choices.filter(([name]) => OBSTACLES[name].gentle);
@@ -397,10 +417,8 @@ function addChunk(w: World): void {
 }
 
 /** The wall of a house, with its front door open. */
-function addDoor(w: World, out: Door['out']): number {
-  const d = difficulty(w.cursor);
+function addDoor(w: World, out: Door['out'], y = FLOOR - mix(365, 320, difficulty(w.cursor))): number {
   const x = w.cursor;
-  const y = FLOOR - mix(365, 320, d);
   w.solids.push({ kind: 'wall', x, y: CEILING, w: WALL_WIDTH, h: y - CEILING, look: 1 });
   w.doors.push({ x, y, out });
   w.rooms[w.rooms.length - 1]!.x1 = x + WALL_WIDTH / 2;
@@ -421,9 +439,21 @@ function addOutside(w: World): void {
   const { rng } = w;
   const house = w.rooms[w.rooms.length - 1]!;
   addVent(w, d);
-  // Doors are low, so there has to be room to dive after the vent's lift.
-  w.cursor += mix(430, 370, d);
-  const start = addDoor(w, 1);
+  let start: number;
+  if (house.theme === 'garage') {
+    // The big door starts to come down as you get near, but always stops with room to get under.
+    const [open, gap] = [430, mix(262, 222, d)];
+    w.cursor += mix(640, 580, d);
+    const x = w.cursor;
+    start = addDoor(w, 1, FLOOR - open);
+    w.gadgets.push({
+      kind: 'rollerdoor', x: x + WALL_WIDTH / 2, y: FLOOR - open, size: open - gap, period: mix(2.7, 2.3, d), phase: 0, look: 0, t: -1, startledAt: -9, poppedAt: -9,
+    });
+  } else {
+    // Doors are low, so there has to be room to dive after the vent's lift.
+    w.cursor += mix(430, 370, d);
+    start = addDoor(w, 1);
+  }
   w.rooms.push({ x0: house.x1, x1: Infinity, index: house.index + 1, palette: OUTSIDE_PALETTE, theme: 'outside', dark: false });
   const bug = (x: number, y: number) =>
     w.bugs.push({ kind: rng() < 0.3 ? 'moth' : 'fly', x, y, phase: rng() * 7, reach: TONGUE, state: 'free' });
@@ -478,14 +508,18 @@ function addOutside(w: World): void {
 
 /** Starts the next room, which goes well with the last one. */
 function addRoom(w: World, x: number, last: Room): void {
-  const theme = nextTheme(w, last.theme);
+  // One house in every three ends with its garage.
+  if (w.garages.length === 0) w.garages = shuffle([true, false, false], w.rng);
+  const theme = w.roomsLeft === 0 && w.garages.pop() ? 'garage' : nextTheme(w, last.theme);
+  if (theme === 'garage') w.mustHave = 'car';
   // Any colours but the last room's.
   const palette = (last.palette + 1 + Math.floor(w.rng() * (PALETTE_COUNT - 1))) % PALETTE_COUNT;
   if (w.darkness.length === 0) w.darkness = shuffle([true, false, false], w.rng);
   const dark = w.darkness.pop()!;
   const before = w.rooms[w.rooms.length - 1]!;
   w.rooms.push({ x0: before.x1, x1: Infinity, index: before.index + 1, palette, theme, dark });
-  w.chunksLeft = 4 + Math.floor(w.rng() * 3);
+  // Garages are smaller than other rooms.
+  w.chunksLeft = theme === 'garage' ? 3 + Math.floor(w.rng() * 2) : 4 + Math.floor(w.rng() * 3);
   w.cursor = x + mix(260, 190, difficulty(w.cursor));
 }
 

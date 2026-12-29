@@ -22,9 +22,9 @@ export const TRINKETS = [[52, 40], [28, 52], [42, 50], [34, 44], [40, 46], [30, 
 export const TONGUE = 104;
 
 /** What hangs from each room's ceiling. */
-const HANGINGS: Record<Exclude<Theme, 'outside'>, 'pipes' | 'beam' | 'chandelier' | 'lanterns' | 'flowers' | 'pinata' | 'hoist' | 'exitsign' | 'rings'> = {
+const HANGINGS: Record<Exclude<Theme, 'outside'>, 'pipes' | 'beam' | 'chandelier' | 'lanterns' | 'flowers' | 'pinata' | 'hoist' | 'exitsign' | 'rings' | 'bicycle'> = {
   living: 'chandelier', library: 'chandelier', music: 'chandelier', bedroom: 'lanterns', workshop: 'hoist', office: 'exitsign', gym: 'rings',
-  kitchen: 'pipes', bathroom: 'pipes', laundry: 'pipes', playroom: 'pinata', greenhouse: 'flowers', attic: 'beam',
+  kitchen: 'pipes', bathroom: 'pipes', laundry: 'pipes', playroom: 'pinata', greenhouse: 'flowers', attic: 'beam', garage: 'bicycle',
 };
 
 /** Hangs something as low as bottom. */
@@ -152,8 +152,8 @@ export function kitFor(w: World, pattern: string, isNew: boolean, d: number) {
     const { theme } = w.rooms[w.rooms.length - 1]!;
     if (MIRRORED.includes(theme) && rng() < 0.22) {
       w.mirrors.push({ x: end + Math.max(20, space * 0.45 - 65), y: 200, w: 130, h: 300 });
-    } else if (rng() < 0.6) {
-      const kinds: PlantKind[] = ['fern', 'snake', 'rubber', 'hanging'];
+    } else if (rng() < (theme === 'garage' ? 1 : 0.6)) {
+      const kinds: PlantKind[] = theme === 'garage' ? ['broom', 'tins', 'cones', 'can', 'scooter', 'skateboard'] : ['fern', 'snake', 'rubber', 'hanging'];
       let kind = kinds[Math.floor(rng() * kinds.length)]!;
       // There's something hanging there already.
       if (kind === 'hanging' && pattern === 'hanging') kind = 'fern';
