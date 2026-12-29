@@ -317,9 +317,9 @@ function drawRoom(ctx: Ctx, world: World, room: Room, dark: boolean, left: numbe
 
   if (room.theme === 'greenhouse') {
     // Glass from floor to ceiling, with the same storm beyond it as everywhere else.
-    drawGlasshouse(ctx, p, x0, x1, left, right, dark, time, world.time);
-    ctx.fillStyle = dark ? blend(p.decor2, '#ffffff', 0.08) : p.wall;
-    for (let i = Math.floor(x0 / 215); i * 215 < x1; i++) ctx.fillRect(i * 215, CEILING, 13, FLOOR - CEILING);
+    drawGlasshouse(ctx, p, [x0, x1, y0], left, right, dark, time, world.time);
+    ctx.fillStyle = glassFrame(p, dark);
+    for (let i = Math.floor(x0 / 215); i * 215 < x1; i++) ctx.fillRect(i * 215, y0, 13, FLOOR - y0);
     for (const y of [CEILING + 120, FLOOR - 150]) ctx.fillRect(x0, y, x1 - x0 + 1, 11);
   } else if (room.theme === 'attic') {
     // Boards along the walls, and rafters.
@@ -329,7 +329,7 @@ function drawRoom(ctx: Ctx, world: World, room: Room, dark: boolean, left: numbe
     for (let i = Math.floor(x0 / 520) - 1; i * 520 < x1 + 200; i++) {
       const x = i * 520;
       ctx.fillRect(x - 13, CEILING, 26, FLOOR - CEILING);
-      polygon(ctx, [[x, CEILING + 128], [x, CEILING + 98], [x - 128, CEILING], [x - 92, CEILING]].map(([a, b]): Point => [a!, b!]));
+      polygon(ctx, [[x, CEILING + 128], [x, CEILING + 98], [x - 92, CEILING], [x - 128, CEILING]].map(([a, b]): Point => [a!, b!]));
       polygon(ctx, [[x, CEILING + 128], [x, CEILING + 98], [x + 92, CEILING], [x + 128, CEILING]].map(([a, b]): Point => [a!, b!]));
     }
   }
@@ -352,15 +352,23 @@ function drawRoom(ctx: Ctx, world: World, room: Room, dark: boolean, left: numbe
     ctx.restore();
   }
 
-  drawCeiling(ctx, room, p, x0, x1, y0);
+  drawCeiling(ctx, room, p, dark, x0, x1, y0);
   drawFloor(ctx, room, p, x0, x1, y1);
   ctx.restore();
 }
 
+const glassFrame = (p: Palette, dark: boolean): string => (dark ? blend(p.decor2, '#ffffff', 0.08) : p.wall);
+
 /** Pale, as it does no harm. Matching the floor made the pair look like a phone's own menu bars. */
-function drawCeiling(ctx: Ctx, room: Room, p: Palette, x0: number, x1: number, y0: number): void {
+function drawCeiling(ctx: Ctx, room: Room, p: Palette, dark: boolean, x0: number, x1: number, y0: number): void {
   const w = x1 - x0 + 1;
-  const timber = room.theme === 'attic' || room.theme === 'greenhouse';
+  if (room.theme === 'greenhouse') {
+    // The roof is glass too, so there's only a beam to show how high a plane can go.
+    ctx.fillStyle = glassFrame(p, dark);
+    ctx.fillRect(x0, CEILING - 14, w, 16);
+    return;
+  }
+  const timber = room.theme === 'attic';
   ctx.fillStyle = timber ? p.decor : p.decor2;
   ctx.fillRect(x0, y0, w, CEILING - y0);
   if (timber) return;

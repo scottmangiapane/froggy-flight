@@ -334,11 +334,12 @@ export function drawCatFace(ctx: Ctx, p: Palette, gaze: number): void {
 
 /** A door that's shut, but for the cat's own way through. */
 const drawCatflap: Artist = (ctx, g, { p, dark, plane, now }) => {
-  const { angle, peek } = flapPose(g, now);
+  const { angle, peek, cat } = flapPose(g, now);
   const bottom = g.y + g.size;
-  if (peek > 0) {
+  if (cat > 0) {
     // Its owner looks out to see who's coming, and thinks better of it.
     ctx.save();
+    ctx.globalAlpha = cat;
     ctx.translate(g.x + 26 - peek * 52, bottom - 62);
     drawCatFace(ctx, p, (plane.y - bottom + 62) / 260);
     ctx.restore();

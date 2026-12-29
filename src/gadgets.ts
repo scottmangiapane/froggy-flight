@@ -248,11 +248,13 @@ export const RING = { apart: 52, r: 33 };
 export const ringAngle = (g: Gadget, time: number) => Math.sin(beat(g, time) * Math.PI * 2) * 0.09;
 
 /** A cat flap swings when the plane pushes through. Before that, the cat has a look. */
-export function flapPose(g: Gadget, time: number): { angle: number; peek: number } {
+export function flapPose(g: Gadget, time: number): { angle: number; peek: number; cat: number } {
   const peek = g.t > 0 && g.t < 1 ? Math.min(1, Math.sin(g.t * Math.PI) * 1.6) : 0;
-  if (g.poppedAt < 0) return { angle: -0.42 * peek, peek };
+  // It fades into the dark behind the door, taking a little longer than the door does to shut.
+  const cat = g.t > 0 ? Math.min(clamp01(g.t / 0.2), clamp01((1.2 - g.t) / 0.45)) : 0;
+  if (g.poppedAt < 0) return { angle: -0.42 * peek, peek, cat };
   const u = time - g.poppedAt;
-  return { angle: 1.5 * Math.min(1, u / 0.07) * Math.exp(-u * 1.5) * Math.cos(Math.max(0, u - 0.07) * 6), peek: 0 };
+  return { angle: 1.5 * Math.min(1, u / 0.07) * Math.exp(-u * 1.5) * Math.cos(Math.max(0, u - 0.07) * 6), peek: 0, cat };
 }
 
 export const PUFF = 0.42;
