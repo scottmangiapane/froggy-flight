@@ -1,7 +1,7 @@
 import { drawOwlTree, drawPond, GARDEN } from './draw-garden.ts';
 import { OVERHEAD } from './draw-overhead.ts';
 import { DOG, drawCatHead } from './draw-pets.ts';
-import { drawArm, drawHead, drawPersonBody, features, figure, GASP_SECONDS, hairIn, skinIn, type Face } from './draw-people.ts';
+import { drawArm, drawHead, drawPersonBody, features, figure, GASP_SECONDS, hairIn, skinIn, type Face, type Watched } from './draw-people.ts';
 import {
   CANNON, cannonBall, POOL, poolPose, TREE, treePose, KID, kidSpeed, cannonFuse, HOOP, hoopsPose, rimY,
   AXE, axeAngle, axeGrip, balloonPose, BARK, barkPower, barkWaves, batPose, beePoses, BOWL, dronePose, fishPose, type Gadget, ghostPose, jackPose,
@@ -9,7 +9,6 @@ import {
   trainX, tubaBell, tubaPower, umbrellaPose,
 } from './gadgets.ts';
 import { blend, type Palette } from './palettes.ts';
-import type { Plane } from './plane.ts';
 import { box, circle, type Ctx, curve, drawGlow, line, outline, oval, type Point, polygon } from './shapes.ts';
 import { DARK_AIR, softSpray } from './soft.ts';
 import { CEILING, CHILD, FLOOR } from './world.ts';
@@ -18,7 +17,7 @@ import { CEILING, CHILD, FLOOR } from './world.ts';
 export interface Light {
   p: Palette;
   dark: boolean;
-  plane: Plane;
+  plane: Watched;
   /** The world's clock, which everything dangerous follows. */
   now: number;
 }

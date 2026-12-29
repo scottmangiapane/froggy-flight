@@ -70,7 +70,11 @@ export interface Face {
   /** Direction the eyes look, in radians. */
   gaze: number;
   mouth: 'smile' | 'grin' | 'open' | 'gasp' | 'frown' | 'scared' | 'focus';
+  blink?: boolean;
 }
+
+/** The plane, and how many seconds ago it crashed, once it has. */
+export type Watched = Plane & { down?: number };
 
 /** A head from the front, centred on x = 0. */
 export function drawHead(ctx: Ctx, y: number, skin: string, hair: string, bun: boolean, face: Face): void {
@@ -82,9 +86,14 @@ export function drawHead(ctx: Ctx, y: number, skin: string, hair: string, bun: b
   ctx.quadraticCurveTo(10, y - 22, -33, y - 5);
   ctx.fill();
   if (bun) circle(ctx, 6, y - 40, 14);
-  const { gaze, mouth } = face;
+  const { gaze, mouth, blink = false } = face;
   const wide = mouth === 'gasp' || mouth === 'scared';
   for (const x of [-12, 11]) {
+    if (blink) {
+      ctx.fillStyle = '#1b1b2f';
+      ctx.fillRect(x - 6, y + 2, 12, 3);
+      continue;
+    }
     ctx.fillStyle = '#ffffff';
     circle(ctx, x, y + 2, wide ? 10 : mouth === 'open' ? 8.5 : 7);
     ctx.fillStyle = '#1b1b2f';
@@ -146,12 +155,13 @@ export function drawSurprise(ctx: Ctx, y: number, t: number, dark: boolean): voi
   ctx.restore();
 }
 
-export function drawPersonBody(ctx: Ctx, person: Person, dark: boolean, plane: Plane, worldTime: number, cadence = 7, face?: Face): void {
+export function drawPersonBody(ctx: Ctx, person: Person, dark: boolean, plane: Watched, worldTime: number, cadence = 7, face?: Face): void {
   const shade = (color: string) => (dark ? blend(color, '#0a0d22', 0.84) : color);
   const look = features(person.look);
   const skin = skinIn(look.skin, dark);
   const hair = hairIn(look.hair, dark);
-  const headY = person.y - 95;
+  // Breathing, so nobody's ever a statue.
+  const headY = person.y - 95 + Math.sin(worldTime * 2.1 + person.look) * 1.3;
   const reaction = reactionOf(person, worldTime);
   const phase = personPose(person).phase;
   const alert = phase === 'windup' || phase === 'grab' || reaction === 'gasp';
@@ -201,7 +211,15 @@ export function drawPersonBody(ctx: Ctx, person: Person, dark: boolean, plane: P
   ctx.fill();
   // The eyes follow the plane, or stay on the phone, even after it's been dropped.
   const watching = person.grabs || reaction === 'gasp';
-  drawHead(ctx, headY, skin, hair, look.style === 1, face ?? {
+  // Everyone turns to look at a crash, though not all at once, and blinks now and then.
+  const noticed = (plane.down ?? -1) - 0.35 - (person.look % 5) * 0.12;
+  const seen: Face | undefined = noticed > 0 ? {
+    gaze: Math.atan2(plane.y - headY, plane.x - person.x),
+    mouth: noticed < 1.2 ? 'gasp' : 'smile',
+  } : face;
+  const blink = seen?.mouth !== 'focus' && seen?.mouth !== 'scared' && (worldTime + person.look * 0.73) % 3.9 < 0.13;
+  drawHead(ctx, headY, skin, hair, look.style === 1, seen ? { ...seen, blink } : {
+    blink,
     gaze: watching ? Math.atan2(plane.y - headY, plane.x - person.x) : lostPhone ? 1.9 : 2.3,
     mouth: reaction === 'gasp' ? 'gasp' : alert ? 'open' : reaction === 'fist' || lostPhone ? 'frown' : 'smile',
   });

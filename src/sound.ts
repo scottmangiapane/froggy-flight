@@ -22,6 +22,9 @@ interface Playing {
 }
 
 /** Plays everything. Silent until the first touch or key, as browsers insist. */
+/** Seconds for everything but the frog to fade out after a crash. */
+const QUIETEN = 2;
+
 export class Sound {
   private ctx: BaseAudioContext | null = null;
   private master: GainNode | null = null;
@@ -97,6 +100,9 @@ export class Sound {
     else void this.ctx.resume();
   }
 
+  /** When the plane was last in the air. */
+  private flewAt = -Infinity;
+
   /** Certain to be making no sound at all, and to have stopped a while ago. */
   get silent(): boolean {
     return !this.ctx || (this.asleep && performance.now() - this.asleepAt > 700);
@@ -154,12 +160,15 @@ export class Sound {
   update(world: World, plane: Plane, flying: boolean, clock = world.time, at = this.ctx?.currentTime ?? 0): void {
     // Keeps listening while muted, so nothing goes off late when it's turned back on.
     const cues = this.listener.hear(world, plane, clock);
+    // After a crash, the house goes quiet.
+    if (flying) this.flewAt = clock;
+    const loud = Math.max(0, 1 - (clock - this.flewAt) / QUIETEN);
     if (!this.ctx || !this.on) return;
     for (const { name, x, volume, step } of cues) {
       const dx = x - plane.x;
-      this.play(name, { step, dx, volume: volume * loudness(dx) * HOUSE, at });
+      this.play(name, { step, dx, volume: volume * loudness(dx) * HOUSE * loud, at });
     }
-    this.hum(humsAround(world, plane, flying), plane, at);
+    this.hum(humsAround(world, plane, flying), plane, at, loud);
     if (!flying) this.fadeMusic(at);
   }
 
@@ -169,7 +178,7 @@ export class Sound {
     this.fadeMusic();
   }
 
-  private hum(wanted: Hums, plane: Plane | null, at: number): void {
+  private hum(wanted: Hums, plane: Plane | null, at: number, loud = 1): void {
     for (const name of Object.keys(HUMS) as HumName[]) {
       const want = wanted[name];
       let playing = this.hums.get(name);
@@ -179,7 +188,7 @@ export class Sound {
         this.hums.set(name, playing);
       }
       const { volume } = HUMS[name];
-      playing.gain.gain.setTargetAtTime(want ? want.volume * volume : 0, at, 0.09);
+      playing.gain.gain.setTargetAtTime(want ? want.volume * volume * loud : 0, at, 0.09);
       if (want && plane) playing.pan.pan.setTargetAtTime(panOf(want.x - plane.x), at, 0.09);
     }
   }

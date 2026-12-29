@@ -3,7 +3,7 @@ import { drawBolt, FLASH, drawBricks, drawDoor, drawGlasshouse, drawOutside, gla
 import type { Display } from './display.ts';
 import { blend, paletteFor, type Palette } from './palettes.ts';
 import { introPose, LAUNCH_SECONDS, LAUNCH_SPEED, SHELF, TERRARIUM } from './intro.ts';
-import { drawArm, drawChair, drawHead, drawPersonArm, drawPersonBody, drawSurprise, features, figure, GASP_SECONDS, hairIn, skinIn, TROUSERS } from './draw-people.ts';
+import { drawArm, drawChair, drawHead, drawPersonArm, drawPersonBody, drawSurprise, features, figure, GASP_SECONDS, hairIn, skinIn, TROUSERS, type Watched } from './draw-people.ts';
 import { drawGadget, drawGadgetBehind } from './draw-gadgets.ts';
 import { drawOverheadSolid } from './draw-overhead.ts';
 import { DOG, drawCatHead, drawPupHead, drawSock, furIn } from './draw-pets.ts';
@@ -72,6 +72,7 @@ export function render(display: Display, scene: Scene): void {
   const { ctx, width, height } = display;
   const { run, time } = scene;
   const { world, plane } = run;
+  const watched: Watched = scene.crashTime === null ? plane : { ...plane, x: scene.crashPose.x, y: scene.crashPose.y, down: scene.crashTime };
   const scale = Math.min(height / WORLD_HEIGHT, width / (width > height ? MIN_VIEW_WIDTH : MIN_VIEW_WIDTH_UPRIGHT));
   const viewW = width / scale;
   const viewH = height / scale;
@@ -151,7 +152,7 @@ export function render(display: Display, scene: Scene): void {
   for (const s of world.showers) {
     if (visible(s.x, s.x + s.w)) drawShower(ctx, s, paletteAt(s.x), time);
   }
-  const lightAt = (x: number) => ({ p: paletteAt(x), dark: darkAt(x), plane, now: world.time });
+  const lightAt = (x: number) => ({ p: paletteAt(x), dark: darkAt(x), plane: watched, now: world.time });
   for (const g of world.gadgets) {
     if (visible(g.x - 320, g.x + 320)) drawGadgetBehind(ctx, g, lightAt(g.x));
   }
@@ -159,20 +160,20 @@ export function render(display: Display, scene: Scene): void {
     if (visible(m.x - 150, m.x + 60)) drawMouse(ctx, m, paletteAt(m.x), world.time);
   }
   for (const p of world.dishwashers) {
-    if (visible(p.x - 200, p.x + 200)) drawDishwasherBody(ctx, p, darkAt(p.x), plane, world.time);
+    if (visible(p.x - 200, p.x + 200)) drawDishwasherBody(ctx, p, darkAt(p.x), watched, world.time);
   }
   // Chairs go behind the people sitting on them.
   for (const s of world.solids) {
     if (s.kind === 'seat' && visible(s.x, s.x + s.w)) drawChair(ctx, s, paletteAt(s.x));
   }
   for (const p of world.people) {
-    if (visible(p.x, p.x)) drawPersonBody(ctx, p, darkAt(p.x), plane, world.time);
+    if (visible(p.x, p.x)) drawPersonBody(ctx, p, darkAt(p.x), watched, world.time);
   }
   for (const o of world.dominoes) {
-    if (visible(o.x - 60, dominoEnd(o))) drawDominoes(ctx, o, paletteAt(o.x), darkAt(o.x), plane, world.time);
+    if (visible(o.x - 60, dominoEnd(o))) drawDominoes(ctx, o, paletteAt(o.x), darkAt(o.x), watched, world.time);
   }
   for (const a of world.performers) {
-    if (visible(a.x - 430, a.x + 400)) drawPerformer(ctx, a, paletteAt(a.x), darkAt(a.x), plane, world.time);
+    if (visible(a.x - 430, a.x + 400)) drawPerformer(ctx, a, paletteAt(a.x), darkAt(a.x), watched, world.time);
   }
   for (const t of world.toasters) {
     if (visible(t.x, t.x)) drawToast(ctx, t, world.time, darkAt(t.x));
@@ -203,7 +204,11 @@ export function render(display: Display, scene: Scene): void {
     if (visible(c.x, c.x)) drawPullCord(ctx, c, paletteAt(c.x), world.time, time, darkAt(c.x));
   }
   for (const c of world.cats) {
-    if (visible(c.x, c.x)) drawCat(ctx, c, paletteAt(c.x), world.time, time, bugNear(world.bugs, c, world.time), (plane.y - c.y) / 200);
+    if (visible(c.x, c.x)) {
+      // Bugs lose their charm once there's a crash to look at.
+      const bug = (watched.down ?? 0) < 2 ? bugNear(world.bugs, c, world.time) : null;
+      drawCat(ctx, c, paletteAt(c.x), world.time, time, bug, [(watched.x - c.x) / 150, (watched.y - c.y + 60) / 150], watched.down !== undefined);
+    }
   }
 
   for (const s of world.swings) {
@@ -1108,7 +1113,7 @@ function drawFreshPaint(ctx: Ctx, a: Performer, p: Palette): void {
   }
 }
 
-function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane: Plane, worldTime: number): void {
+function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane: Watched, worldTime: number): void {
   if (a.kind === 'bench' || a.kind === 'chinups' || a.kind === 'runner') {
     drawAthlete(ctx, a, p, dark, plane, worldTime);
     return;
@@ -1282,8 +1287,8 @@ function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane:
         ctx.fill();
         ctx.restore();
       }
-      const annoyed = startledAt >= 0;
-      drawCat(ctx, { x: a.x - 6, y: a.y, jump: 0, t: -1 }, p, worldTime, worldTime, annoyed ? { x: 0, y: 140 } : null);
+      const annoyed = startledAt >= 0 && worldTime - startledAt < 2.2;
+      drawCat(ctx, { x: a.x - 6, y: a.y, jump: 0, t: -1 }, p, worldTime, worldTime, annoyed ? { x: 0, y: 140 } : null, [(plane.x - a.x) / 150, (plane.y - a.y + 60) / 150], plane.down !== undefined);
       // The paw doing the pushing.
       ctx.strokeStyle = p.cat;
       ctx.lineWidth = 12;
@@ -2303,7 +2308,7 @@ function drawShower(ctx: Ctx, s: Shower, p: Palette, time: number): void {
 }
 
 /** Their body goes behind the worktop. */
-function drawDishwasherBody(ctx: Ctx, d: Dishwasher, dark: boolean, plane: Plane, worldTime: number): void {
+function drawDishwasherBody(ctx: Ctx, d: Dishwasher, dark: boolean, plane: Watched, worldTime: number): void {
   const startledAt = d.t >= 0 ? worldTime - d.t : -1;
   drawPersonBody(ctx, figure({ x: d.x, y: d.y, look: d.look, grabs: d.t >= 0, startledAt }), dark, plane, worldTime);
 }
@@ -3051,7 +3056,7 @@ function drawFlyingBook(ctx: Ctx, at: { x: number; y: number; angle: number }, c
 }
 
 /** Someone who should have used a taller ladder. */
-function drawDominoes(ctx: Ctx, o: Domino, p: Palette, dark: boolean, plane: Plane, worldTime: number): void {
+function drawDominoes(ctx: Ctx, o: Domino, p: Palette, dark: boolean, plane: Watched, worldTime: number): void {
   const poses = dominoPoses(o);
   const falling = o.t - DOMINO_WOBBLE;
   // Those behind lean on the ones in front, so they go on top.
@@ -3432,7 +3437,8 @@ function drawCat(
   worldTime: number,
   time: number,
   bug: { x: number; y: number } | null,
-  gaze = 0,
+  gaze: readonly [number, number] = [-0.8, 0],
+  watching = false,
 ): void {
   const pose = catPose(cat, worldTime);
   ctx.save();
@@ -3502,8 +3508,8 @@ function drawCat(
 
   ctx.translate(headX, headY);
   // Half asleep, until it sees a bug or goes for the plane.
-  const awake = pose.phase !== 'sit' || bug !== null;
-  drawCatHead(ctx, p, bug ? [bug.x / 60, (bug.y + 60) / 60] : [-0.8, gaze], awake ? 1 : 0.5);
+  const awake = pose.phase !== 'sit' || bug !== null || watching;
+  drawCatHead(ctx, p, bug ? [bug.x / 60, (bug.y + 60) / 60] : gaze, awake ? 1 : 0.5);
   ctx.restore();
 }
 
