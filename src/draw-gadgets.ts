@@ -1212,6 +1212,7 @@ const drawHoops: Artist = (ctx, g, light) => {
   ctx.save();
   ctx.translate(ball.x, ball.y);
   ctx.rotate(spin);
+  ctx.globalAlpha = ball.there;
   if (dark) drawGlow(ctx, 0, 0, 40, '#ff9f43');
   ctx.fillStyle = p.solid;
   circle(ctx, 0, 0, 20);

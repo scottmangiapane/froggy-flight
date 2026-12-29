@@ -382,19 +382,21 @@ export const HOOP = 350;
 /** Worked out when needed, as FLOOR isn't there yet when this file loads. */
 export const rimY = () => FLOOR - 150;
 /** The basketball: bounced on the spot, then thrown. f is 0 until it leaves their hands, and past 1 as it drops out of the net. */
-export function hoopsPose(g: Gadget, time: number): { x: number; y: number; f: number } {
+export function hoopsPose(g: Gadget, time: number): { x: number; y: number; f: number; there: number } {
   const c = beat(g, time) * g.period;
+  // One ball fades out by the hoop as the next fades in, by the player.
+  const there = Math.min(1, c / 0.2, (g.period - c) / 0.2);
   const flight = airTime(1020);
   const hold = g.period - flight - 0.6;
   if (c < hold) {
     // Dribbles, then brings it up to throw.
     const up = clamp01((c - hold + 0.35) / 0.35);
     const bounce = Math.abs(Math.sin((c / 0.36) * Math.PI));
-    return { x: g.x - 50, y: mix(FLOOR - 20 - bounce * 120, g.y - 112, ease(up)), f: 0 };
+    return { x: g.x - 50, y: mix(FLOOR - 20 - bounce * 120, g.y - 112, ease(up)), f: 0, there };
   }
   const f = (c - hold) / flight;
-  if (f <= 1) return { x: g.x - 50 - (HOOP - 50) * f, y: mix(g.y - 112, rimY() - 12, f) - 1020 * f * (1 - f), f };
-  return { x: g.x - HOOP, y: Math.min(FLOOR - 20, rimY() - 12 + (FALL / 2) * ((f - 1) * flight) ** 2 + 120 * (f - 1)), f };
+  if (f <= 1) return { x: g.x - 50 - (HOOP - 50) * f, y: mix(g.y - 112, rimY() - 12, f) - 1020 * f * (1 - f), f, there };
+  return { x: g.x - HOOP, y: Math.min(FLOOR - 20, rimY() - 12 + (FALL / 2) * ((f - 1) * flight) ** 2 + 120 * (f - 1)), f, there };
 }
 
 export const CANNON = { reach: 470, ball: 17 };
@@ -751,7 +753,7 @@ export function shapesOf(g: Gadget, time: number): Shape[] {
       const ball = hoopsPose(g, time);
       const rim = rimY();
       return [
-        ...person(g.x, g.y), circle(ball.x, ball.y, 19),
+        ...person(g.x, g.y), ...(ball.there > 0.5 ? [circle(ball.x, ball.y, 19)] : []),
         [g.x - HOOP - 34, rim, g.x - HOOP - 34, rim - 56, 6], [g.x - HOOP - 46, rim - 20, g.x - HOOP - 46, FLOOR, 7],
         circle(g.x - HOOP + 30, rim, 4),
       ];

@@ -257,7 +257,7 @@ function hitsDominoes(o: Domino, time: number, x: number, y: number, radius: num
     const outAcross = across - Math.max(0, Math.min(across, CASE_WIDTH));
     if (Math.hypot(outAlong, outAcross) < radius) return true;
   }
-  return flungBooks(o).some((b) => Math.hypot(x - b.x, y - b.y) < BOOK_RADIUS + radius);
+  return flungBooks(o).some((b) => b.there > 0.5 && Math.hypot(x - b.x, y - b.y) < BOOK_RADIUS + radius);
 }
 
 function hitsPerformer(a: Performer, time: number, x: number, y: number, radius: number): boolean {
@@ -308,7 +308,7 @@ function hitsPerformer(a: Performer, time: number, x: number, y: number, radius:
         Math.hypot(across + 10, y - a.y + 60) < 20 + radius ||
         (Math.hypot(across + 3, y - a.y + 26) < 26 + radius && y < a.y) ||
         (across > 34 - radius && across < 107 + radius && y + radius > a.y - 68 && y < a.y) ||
-        (book.f < 1 && Math.hypot(x - book.x, y - book.y) < BOOK_RADIUS + radius)
+        (book.f < 1 && book.there > 0.5 && Math.hypot(x - book.x, y - book.y) < BOOK_RADIUS + radius)
       );
     }
     case 'cuckoo': {

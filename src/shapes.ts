@@ -37,7 +37,7 @@ export function box(ctx: Ctx, x: number, y: number, w: number, h: number, r: num
 export function drawGlow(ctx: Ctx, x: number, y: number, r: number, color: string): void {
   ctx.save();
   ctx.fillStyle = color;
-  ctx.globalAlpha = 0.07;
+  ctx.globalAlpha *= 0.07;
   for (const size of [1, 0.72, 0.45]) circle(ctx, x, y, r * size);
   ctx.restore();
 }

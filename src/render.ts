@@ -1273,9 +1273,16 @@ function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane:
         ctx.fillRect(a.x + 90 + (i % 2) * 5, a.y - 17 * (i + 1) + 5, 10, 7);
       }
       const color = colors[Math.abs(turn) % 2]!;
+      if (book.landed > 0) {
+        ctx.save();
+        ctx.globalAlpha = book.landed;
+        drawFlyingBook(ctx, { x: a.x - 142, y: FLOOR - 9, angle: 0 }, colors[Math.abs(turn - 1) % 2]!, dark);
+        ctx.restore();
+      }
       if (book.f > 0 && book.f < 1) drawFlyingBook(ctx, book, color, dark);
       else if (book.f === 0) {
         ctx.save();
+        ctx.globalAlpha = book.there;
         ctx.translate(book.x, book.y);
         // Tips as it reaches the edge.
         ctx.rotate(-0.3 * Math.max(0, book.push - 0.8) * 5);
@@ -1362,8 +1369,11 @@ function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane:
       };
       // Not every throw has gone in.
       for (const x of [-TOSS - 62, -TOSS + 52, -TOSS + 88]) paper(a.x + x, FLOOR - BALL_RADIUS, x);
-      if (ball.f === 0) paper(hand[0], hand[1] - 12, 0);
-      else if (ball.f < 1) {
+      if (ball.f === 0) {
+        ctx.globalAlpha = Math.min(1, ball.windup * 4);
+        paper(hand[0], hand[1] - 12, 0);
+        ctx.globalAlpha = 1;
+      } else if (ball.f < 1) {
         if (dark) drawGlow(ctx, ball.x, ball.y, 34, '#ffffff');
         paper(ball.x, ball.y, -ball.f * 9);
       }
@@ -3082,7 +3092,11 @@ function drawDominoes(ctx: Ctx, o: Domino, p: Palette, dark: boolean, plane: Wat
     ctx.restore();
   }
   const colors = [p.accent, p.bright, p.accent];
-  for (const b of flungBooks(o)) drawFlyingBook(ctx, b, colors[b.look % 3]!, dark);
+  for (const b of flungBooks(o)) {
+    ctx.globalAlpha = b.there;
+    drawFlyingBook(ctx, b, colors[b.look % 3]!, dark);
+  }
+  ctx.globalAlpha = 1;
 
   // The stepladder, and whoever is on it.
   const step = FLOOR - 167 - o.y;

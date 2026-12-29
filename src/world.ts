@@ -933,27 +933,32 @@ export const dominoEnd = (o: Domino) => o.x + 75 + (o.count - 1) * CASE_STEP + C
 export const BOOK_RADIUS = 15;
 
 /** Books flung from the tops of the bookcases as they go. Landed ones are left out. */
-export function flungBooks(o: Domino): { x: number; y: number; angle: number; look: number }[] {
+export function flungBooks(o: Domino): { x: number; y: number; angle: number; look: number; there: number }[] {
   const books = [];
   for (let i = 0; i < o.count; i++) {
-    const t = o.t - DOMINO_WOBBLE - i * CASE_KNOCK - 0.12;
-    if (t < 0) continue;
-    const y = FLOOR - o.height - 12 - (500 + (i % 2) * 100) * t + (FALL / 2) * t * t;
-    if (y > FLOOR - 8) continue;
-    books.push({ x: o.x + 100 + i * CASE_STEP + (140 + (i % 3) * 52) * t, y, angle: t * (5 + i), look: i });
+    const since = o.t - DOMINO_WOBBLE - i * CASE_KNOCK - 0.12;
+    if (since < 0) continue;
+    const up = 500 + (i % 2) * 100;
+    // Lies where it lands for a moment, then fades.
+    const lands = (up + Math.sqrt(up ** 2 + 2 * FALL * (o.height + 4))) / FALL;
+    const there = clamp01((lands + 0.6 - since) / 0.3);
+    if (there === 0) continue;
+    const t = Math.min(since, lands);
+    const y = FLOOR - o.height - 12 - up * t + (FALL / 2) * t * t;
+    books.push({ x: o.x + 100 + i * CASE_STEP + (140 + (i % 3) * 52) * t, y, angle: (t / lands) * Math.PI * (i % 2 ? 4 : 2), look: i, there });
   }
   return books;
 }
 
-/** The book a cat is pushing off its shelf. f goes from 0 to 1 as it falls. */
-export function catBookPose(a: Performer, time: number): { x: number; y: number; angle: number; f: number; push: number } {
+/** The book a cat is pushing off its shelf. f goes from 0 to 1 as it falls. there is how far it has faded in, and landed how much is left of the one before. */
+export function catBookPose(a: Performer, time: number): { x: number; y: number; angle: number; f: number; push: number; there: number; landed: number } {
   const c = cycle(a, time);
   const drop = fallTime(FLOOR - a.y);
   const hold = a.period - drop;
   const push = clamp01(c / hold);
   const f = clamp01((c - hold) / drop);
   const x = a.x - 66 - 50 * push * push - 26 * f;
-  return { x, y: a.y - 9 + (FLOOR - a.y) * f * f, angle: -f * 5.5, f, push };
+  return { x, y: a.y - 9 + (FLOOR - a.y) * f * f, angle: -f * Math.PI * 2, f, push, there: clamp01(c / 0.25), landed: clamp01((0.6 - c) / 0.3) };
 }
 
 export const CUCKOO_RADIUS = 20;
