@@ -30,6 +30,9 @@ export class Sound {
   private ends: number[] = [];
   private listener = new Listener();
   private asleep = false;
+  private asleepAt = 0;
+  /** Whether the player has music of their own on, which ours makes way for. */
+  givesWay = false;
 
   constructor(private on: boolean, private musicOn = true) {
     for (const event of ['pointerdown', 'pointerup', 'keydown'] as const) {
@@ -60,6 +63,10 @@ export class Sound {
   /** Call every frame of a flight. */
   playMusic(world: World, plane: Plane, at = this.ctx?.currentTime ?? 0): void {
     if (!this.music || !this.on || !this.musicOn) return;
+    if (this.givesWay) {
+      this.fadeMusic(at);
+      return;
+    }
     const { tune, tone, gain } = this.music;
     const dark = roomAt(world, plane.x)?.dark ?? false;
     // Makes way for anyone playing their own, and sounds far off in the dark.
@@ -76,9 +83,16 @@ export class Sound {
   sleep(asleep: boolean): void {
     if (asleep === this.asleep) return;
     this.asleep = asleep;
+    this.asleepAt = performance.now();
     if (!(this.ctx instanceof AudioContext)) return;
     if (asleep) void this.ctx.suspend();
     else void this.ctx.resume();
+  }
+
+  /** Certain to be making no sound at all, and to have stopped a while ago. */
+  get silent(): boolean {
+    if (!(this.ctx instanceof AudioContext)) return true;
+    return this.asleep && this.ctx.state === 'suspended' && performance.now() - this.asleepAt > 700;
   }
 
   private wake(): void {

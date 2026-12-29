@@ -20,6 +20,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         SplashScreen splash = SplashScreen.installSplashScreen(this);
+        registerPlugin(OtherMusicPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // A flight can go a while between touches.

@@ -55,6 +55,8 @@ export interface Scene {
   music: boolean;
   chosen: Choice;
   /** Seconds since the crash, or null while flying. */
+  /** Whether music would be heard if it were on. */
+  audible: boolean;
   /** Whether the sound and music buttons are showing. */
   buttons: boolean;
   crashTime: number | null;
@@ -275,8 +277,8 @@ export function render(display: Display, scene: Scene): void {
   else if (scene.crashTime === null && scene.intro === null) drawPauseButton(display, palette);
   if (scene.buttons) {
     drawSoundButton(display, palette, scene.sound);
-    // It makes no difference while everything is muted.
-    drawMusicButton(display, palette, scene.music, scene.sound);
+    // It makes no difference while everything is muted, or the player has their own on.
+    drawMusicButton(display, palette, scene.music, scene.audible);
     if (scene.chosen) drawChosen(ctx, scene.chosen === 'music' ? musicButton(display) : soundButton(display));
   }
 }

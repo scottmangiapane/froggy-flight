@@ -1,7 +1,10 @@
 import { App } from '@capacitor/app';
+import { registerPlugin } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { Preferences } from '@capacitor/preferences';
 import type { Platform } from './platform.ts';
+
+const OtherMusic = registerPlugin<{ isPlaying(): Promise<{ playing: boolean }> }>('OtherMusic');
 
 /** The phone app, through Capacitor. */
 export const native: Platform = {
@@ -21,5 +24,12 @@ export const native: Platform = {
     void App.addListener('backButton', () => {
       if (!callback()) void App.minimizeApp();
     });
+  },
+  async musicPlaying() {
+    try {
+      return (await OtherMusic.isPlaying()).playing;
+    } catch {
+      return false;
+    }
   },
 };

@@ -10,6 +10,8 @@ export interface Platform {
   onActiveChange(callback: (active: boolean) => void): void;
   /** Android's back gesture. The callback says whether it was used; if not, the app closes. */
   onBack(callback: () => boolean): void;
+  /** Whether anything on the device is playing music. That includes the game, so only ask while it's silent. */
+  musicPlaying(): Promise<boolean>;
 }
 
 const web: Platform = {
@@ -34,6 +36,10 @@ const web: Platform = {
     document.addEventListener('visibilitychange', () => callback(!document.hidden));
   },
   onBack() {},
+  // Pages aren't told.
+  async musicPlaying() {
+    return false;
+  },
 };
 
 export const platform: Platform = Capacitor.isNativePlatform() ? (await import('./native.ts')).native : web;

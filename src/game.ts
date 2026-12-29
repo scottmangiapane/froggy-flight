@@ -192,6 +192,7 @@ export class Game {
       paused: this.paused,
       sound: this.sound.enabled,
       music: this.sound.musicEnabled,
+      audible: this.sound.enabled && !this.sound.givesWay,
       chosen: this.chosen,
       buttons: this.showsSound,
       crashTime: this.state === 'crashed' ? this.crashTime : null,
@@ -241,7 +242,7 @@ export class Game {
       for (const name of BOUNCES[bed.kind]) sound.play(name);
     }
     if (run.flips > flips) sound.play('click');
-    if (run.pops === pops && run.lastScare !== lastScare) sound.play('nearMiss');
+    if (run.pops === pops && run.bounces === bounces && run.lastScare !== lastScare) sound.play('nearMiss');
     if (run.bounces > bounces || run.flips > flips || run.pops > pops) platform.haptic();
     sound.update(world, plane, true, this.time);
     if (run.crashed) this.end();

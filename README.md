@@ -55,6 +55,7 @@ npm run android
 
 That builds the game, copies it into the app and installs a debug version.
 `MainActivity.java` handles full screen, the splash screen and pausing for the notification shade.
+`OtherMusicPlugin.java` tells the game when the player has their own music on.
 It also runs on Android TV. On a remote, the centre button flies, back or play/pause pauses, and
 left and right choose the music and sound buttons while paused. `drawable-xxhdpi/tv_banner.png` is its picture there.
 The logo is `ic_launcher_foreground.xml`; `public/favicon.svg` is the same drawing.

@@ -34,6 +34,7 @@ export interface Catch {
 /** Passing this close to someone's head makes them gasp. */
 const NEAR_MISS = 160;
 const NEAR_MISS_POINTS = 15;
+const BOUNCE_POINTS = 5;
 /** Further for anyone who just tried to grab the plane, as dodging takes it high. */
 const DODGED = 245;
 
@@ -178,6 +179,11 @@ export function stepRun(run: Run, hold: boolean, dt: number, padding = 0): void 
     if (plane.x + 30 < b.x || plane.x - 30 > b.x + b.w || sunk(plane, b) <= 0) continue;
     // Already climbing means it's on its way off, so it just slides clear.
     if (plane.angle < 0.45) {
+      // Only the first time, or it'd pay to stay and bounce.
+      if (b.hitAt < 0) {
+        run.bonus += BOUNCE_POINTS;
+        run.lastScare = { x: plane.x, y: plane.y + 20, points: BOUNCE_POINTS, kind: null };
+      }
       bouncePlane(plane, BED_KINDS[b.kind].power);
       b.hitAt = world.time;
       b.hitX = plane.x;

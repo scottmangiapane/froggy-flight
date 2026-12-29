@@ -33,5 +33,14 @@ platform.onActiveChange((active) => {
 });
 loop.start();
 
+// Our music makes way for the player's own. This can only be told apart from ours while the game's silent.
+const checkMusic = async () => {
+  if (!sound.silent) return;
+  const playing = await platform.musicPlaying();
+  if (sound.silent) sound.givesWay = playing;
+};
+void checkMusic();
+setInterval(() => void checkMusic(), 500);
+
 // Lets you inspect the running game from the browser console during development.
 if (import.meta.env.DEV) Object.assign(window, { game, sound });
