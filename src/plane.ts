@@ -18,6 +18,10 @@ export interface Plane {
   stalled: boolean;
   /** From 1 when a bark hits, down to 0 as the plane steadies. */
   rattled: number;
+  /** Seconds since it came to rest on something, or -1 while it's flying. */
+  resting: number;
+  /** While it rests: whether the button has been let go of since landing, and then pressed. */
+  cue: 'held' | 'free' | 'pressed';
 }
 
 // The feel of the game lives in these numbers.
@@ -57,7 +61,7 @@ const WIND_GRIP = 0.6;
 const MIN_PROGRESS = 70;
 
 export function createPlane(x: number, y: number): Plane {
-  return { x, y, speed: 320, angle: 0.05, lift: 0, push: 0, spring: 0, wet: 0, stalled: false, rattled: 0 };
+  return { x, y, speed: 320, angle: 0.05, lift: 0, push: 0, spring: 0, wet: 0, stalled: false, rattled: 0, resting: -1, cue: 'held' };
 }
 
 export function stepPlane(p: Plane, hold: boolean, wind: Wind, dt: number): void {
@@ -97,6 +101,34 @@ export function rattlePlane(p: Plane): void {
   if (p.rattled > 0.25) return;
   p.rattled = 1;
   p.speed = Math.min(p.speed, Math.max(RATTLED_SPEED, p.speed * RATTLE_SPEED));
+}
+
+/** Any steeper than this isn't a gentle landing. */
+const GENTLE_ANGLE = -0.5;
+/** The least time to spend on the ground: whoever's there has a welcome ready. */
+const WELCOME_SECONDS = 1.3;
+
+export const isGentle = (p: Plane): boolean => p.angle > GENTLE_ANGLE;
+
+/** Touches down softly. */
+export function landPlane(p: Plane): void {
+  Object.assign(p, { resting: 0, cue: 'held', lift: 0, push: 0, spring: 0, stalled: false, rattled: 0 });
+}
+
+/** Slides to a stop, no further than `end`, then waits for a fresh press. Returns whether it's off again. */
+export function restPlane(p: Plane, hold: boolean, dt: number, top: number, end: number): boolean {
+  p.resting += dt;
+  if (p.cue === 'held' && !hold) p.cue = 'free';
+  else if (p.cue === 'free' && hold) p.cue = 'pressed';
+  p.speed *= Math.exp(-6 * dt);
+  p.x = Math.max(p.x, Math.min(end, p.x + p.speed * dt));
+  const settle = 1 - Math.exp(-10 * dt);
+  p.y += (top - p.y) * settle;
+  p.angle -= p.angle * settle;
+  if (p.cue !== 'pressed' || p.resting < WELCOME_SECONDS) return false;
+  // As good a start as a bounce from a dive.
+  Object.assign(p, { resting: -1, spring: 440, angle: 0.55, speed: 390 });
+  return true;
 }
 
 /** Bounces off something soft. Steeper, faster dives go higher. */

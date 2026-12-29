@@ -5,11 +5,65 @@ import { type Bird, birdPose, type Bug, type BugKind, bugPose, type Cat, catPose
 
 /** Bugs, birds, mice and cats. */
 
-/** A hole in the skirting board, and someone in a hurry to get back to it. */
-export function drawMouse(ctx: Ctx, m: Mouse, p: Palette, now: number): void {
-  ctx.fillStyle = blend(p.decor, '#1b1b2f', 0.45);
+const CHEESE = '#ffd43b';
+
+/** A mouse's head, facing right. Look is how far up its eye is, 0 to 1. */
+function drawMouseHead(ctx: Ctx, x: number, y: number, fur: string, p: Palette, look = 0): void {
+  ctx.fillStyle = fur;
+  circle(ctx, x, y, 10);
+  circle(ctx, x - 6, y - 10, 7.5);
+  ctx.fillStyle = p.decor2;
+  circle(ctx, x - 6, y - 10, 4);
+  ctx.fillStyle = '#1b1b2f';
+  circle(ctx, x + 3 - look, y - 2 - look * 2, 2.2);
+  circle(ctx, x + 10 - look, y + 1 - look * 3, 2.4);
+}
+
+/** A hole in the skirting board, and whoever lives there. */
+export function drawMouse(ctx: Ctx, m: Mouse, p: Palette, now: number, planeX: number): void {
+  ctx.fillStyle = blend(p.decor, '#1b1b2f', 0.65);
   box(ctx, m.x - 21, FLOOR - 38, 42, 38, [21, 21, 0, 0]);
   ctx.fill();
+  const fur = blend(p.decor, '#5a5f78', 0.55);
+  if (m.kind === 'dreamer') drawDreamer(ctx, m, fur, p, now, planeX);
+  else drawNibbler(ctx, m, fur, p, now);
+}
+
+/** Lying in its doorway with its chin on its paws, in love with some cheese. It glances up as you pass. */
+function drawDreamer(ctx: Ctx, m: Mouse, fur: string, p: Palette, now: number, planeX: number): void {
+  const breath = Math.sin(now * 2.2);
+  const look = Math.max(0, 1 - Math.abs(planeX - m.x - 20) / 190);
+  ctx.save();
+  ctx.translate(m.x, FLOOR);
+  ctx.fillStyle = fur;
+  ctx.beginPath();
+  ctx.ellipse(6, -11 - breath * 0.6, 15, 11 + breath * 0.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  for (const dx of [24, 31]) circle(ctx, dx, -3.5, 3.5);
+  drawMouseHead(ctx, 20, -14 - breath * 0.5 - look * 3, fur, p, look);
+  // A big wedge, with holes.
+  ctx.fillStyle = CHEESE;
+  polygon(ctx, [[40, 0], [66, 0], [66, -21]]);
+  ctx.fillStyle = blend(CHEESE, '#b7791f', 0.4);
+  circle(ctx, 60, -6.5, 3.2);
+  circle(ctx, 52, -4, 2);
+  ctx.restore();
+  // Now and then, a sigh turns into a heart.
+  const u = (now * 0.45 + m.x * 0.01) % 1;
+  if (u > 0.6 || look > 0.3) return;
+  const f = u / 0.6;
+  const [x, y, r] = [m.x + 32 + Math.sin(f * 5) * 5, FLOOR - 40 - f * 34, 4.2];
+  ctx.save();
+  ctx.globalAlpha = Math.sin(f * Math.PI);
+  ctx.fillStyle = '#ff6b8b';
+  circle(ctx, x - r * 0.85, y, r);
+  circle(ctx, x + r * 0.85, y, r);
+  polygon(ctx, [[x - r * 1.75, y + r * 0.45], [x + r * 1.75, y + r * 0.45], [x, y + r * 2.5]]);
+  ctx.restore();
+}
+
+/** In a hurry to get home. */
+function drawNibbler(ctx: Ctx, m: Mouse, fur: string, p: Palette, now: number): void {
   const run = m.ranAt < 0 ? 0 : (now - m.ranAt) / 0.42;
   if (run >= 1) {
     // Safe inside, watching you go.
@@ -19,7 +73,7 @@ export function drawMouse(ctx: Ctx, m: Mouse, p: Palette, now: number): void {
   }
   ctx.save();
   ctx.translate(m.x - 118 * (1 - run), FLOOR);
-  ctx.fillStyle = ctx.strokeStyle = blend(p.decor, '#5a5f78', 0.55);
+  ctx.fillStyle = ctx.strokeStyle = fur;
   ctx.lineWidth = 4;
   ctx.lineCap = 'round';
   ctx.beginPath();
@@ -32,17 +86,11 @@ export function drawMouse(ctx: Ctx, m: Mouse, p: Palette, now: number): void {
   ctx.ellipse(-3, -13 - up * 3, 18 - up * 4, 12 + up * 4, 0, 0, Math.PI * 2);
   ctx.fill();
   const nibble = up * Math.sin(now * 17) * 1.2;
-  circle(ctx, 11, -18 - up * 9 + nibble, 10);
-  circle(ctx, 5, -28 - up * 9 + nibble, 7.5);
-  ctx.fillStyle = p.decor2;
-  circle(ctx, 5, -28 - up * 9 + nibble, 4);
   if (up) {
-    ctx.fillStyle = '#ffd43b';
+    ctx.fillStyle = CHEESE;
     polygon(ctx, [[17, -8], [32, -8], [32, -18]]);
   }
-  ctx.fillStyle = '#1b1b2f';
-  circle(ctx, 14, -20 - up * 9 + nibble, 2.2);
-  circle(ctx, 21, -17 - up * 9 + nibble, 2.4);
+  drawMouseHead(ctx, 11, -18 - up * 9 + nibble, fur, p);
   ctx.restore();
 }
 

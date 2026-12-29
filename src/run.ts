@@ -1,6 +1,6 @@
 import { distanceTo, isScary, middleOf, POP_LIFT, POP_POINTS, pops, type Shape, SPIDER_RADIUS, spiderY, toShape } from './gadgets.ts';
 import { createWorld, extendWorld } from './level.ts';
-import { bouncePlane, createPlane, type Plane, stepPlane } from './plane.ts';
+import { bouncePlane, createPlane, isGentle, landPlane, type Plane, restPlane, stepPlane } from './plane.ts';
 import {
   BAG, BALL_RADIUS, ballPose, type Bed, BED_KINDS, bedTop, birdPose, BOOK_RADIUS, type BugKind, bugPose, CASE_WIDTH, catBookPose, catPose,
   CEILING, CHILD, CUCKOO_RADIUS, cuckooPose, difficulty, DISH_RADIUS, dishPose, type Domino, dominoPoses, dominoSway, dryerPose,
@@ -37,6 +37,8 @@ export interface Catch {
 const NEAR_MISS = 160;
 const NEAR_MISS_POINTS = 15;
 const BOUNCE_POINTS = 5;
+/** For setting down softly among friends. */
+const LANDING_POINTS = 25;
 /** Further for anyone who just tried to grab the plane, as dodging takes it high. */
 const DODGED = 245;
 
@@ -51,6 +53,8 @@ export interface Run {
   lastCatch: Catch | null;
   lastScare: Catch | null;
   bounces: number;
+  /** Gentle landings on a lily pad. */
+  landings: number;
   /** Times the lights were flipped. */
   flips: number;
   /** Balloons and bubbles burst. */
@@ -69,6 +73,7 @@ export function createRun(seed: number, gentle = false): Run {
     lastCatch: null,
     lastScare: null,
     bounces: 0,
+    landings: 0,
     flips: 0,
     pops: 0,
     caught: false,
@@ -93,7 +98,8 @@ export function stepRun(run: Run, hold: boolean, dt: number, padding = 0): void 
   const { plane, world } = run;
   dt *= 1 + SPEED_UP * difficulty(plane.x);
   const lastX = plane.x;
-  stepPlane(plane, hold, windAt(world, plane.x, plane.y), dt);
+  if (plane.resting >= 0) rest(run, hold, dt);
+  else stepPlane(plane, hold, windAt(world, plane.x, plane.y), dt);
   stepWorld(world, plane, dt);
 
   if (plane.y < CEILING + CEILING_GAP) {
@@ -183,9 +189,16 @@ export function stepRun(run: Run, hold: boolean, dt: number, padding = 0): void 
     }
   }
   for (const b of world.beds) {
-    if (plane.x + 30 < b.x || plane.x - 30 > b.x + b.w || sunk(plane, b) <= 0) continue;
+    if (plane.resting >= 0 || plane.x + 30 < b.x || plane.x - 30 > b.x + b.w || sunk(plane, b) <= 0) continue;
     // Already climbing means it's on its way off, so it just slides clear.
-    if (plane.angle < 0.45) {
+    if (b.kind === 'lilypad' && plane.angle < 0.45 && isGentle(plane)) {
+      landPlane(plane);
+      b.hitAt = world.time;
+      b.hitX = plane.x;
+      run.landings++;
+      run.bonus += LANDING_POINTS;
+      run.lastScare = { x: plane.x, y: plane.y + 20, points: LANDING_POINTS, kind: null };
+    } else if (plane.angle < 0.45) {
       // Only the first time, or it'd pay to stay and bounce.
       if (b.hitAt < 0) {
         run.bonus += BOUNCE_POINTS;
@@ -199,6 +212,17 @@ export function stepRun(run: Run, hold: boolean, dt: number, padding = 0): void 
     plane.y -= sunk(plane, b);
   }
   run.crashed = hits(run, HIT_RADIUS + padding);
+}
+
+/** Sits on a lily pad until it's time to go, and is sprung off it. */
+function rest(run: Run, hold: boolean, dt: number): void {
+  const { plane, world } = run;
+  const pad = world.beds.find((b) => b.kind === 'lilypad' && plane.x > b.x - 30 && plane.x < b.x + b.w + 30);
+  // Stops short of the flower.
+  if (!pad || !restPlane(plane, hold, dt, pad.y - HIT_RADIUS - 6, pad.x + pad.w - 75)) return;
+  pad.hitAt = world.time;
+  pad.hitX = plane.x;
+  run.bounces++;
 }
 
 /** Whether any part of the plane or the frog brushes a pull cord, or anything else that hangs. */

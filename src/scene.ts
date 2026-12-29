@@ -1,4 +1,5 @@
 import type { Display } from './display.ts';
+import { clamp01, scatter } from './maths.ts';
 import type { Catch, Run } from './run.ts';
 import { WORLD_HEIGHT } from './world.ts';
 
@@ -21,6 +22,8 @@ export interface Scene {
   run: Run;
   time: number;
   trail: { x: number; y: number }[];
+  /** How high the plane has been lately, every so often. */
+  heights: readonly { x: number; y: number }[];
   /** Points floating up from eaten bugs; t is when they appeared. */
   popups: (Catch & { t: number })[];
   score: number;
@@ -59,6 +62,16 @@ export function viewOf(display: Display, planeX: number): { left: number; right:
 export type Wake = (x: number, y: number) => number;
 
 export const STILL: Wake = () => 0;
+
+/** How crooked the plane has left something that hangs here: it swings, then settles out of true. */
+export function crookedness({ heights, run }: Scene, x: number, y: number): number {
+  const past = run.plane.x - x;
+  const height = past > 0 && heights.find((h) => h.x >= x);
+  if (!height) return 0;
+  const closeness = clamp01(1.3 * (1 - Math.abs(height.y - y) / 260));
+  const side = scatter(Math.round(x / 10)) < 0.5 ? -1 : 1;
+  return closeness * (0.13 * Math.exp(-past / 210) * Math.sin(past / 32) + side * 0.065 * (1 - Math.exp(-past / 130)));
+}
 
 /** How long beating the best score is celebrated for. */
 export const CHEER_SECONDS = 1.6;

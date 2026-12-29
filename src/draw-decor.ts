@@ -1,8 +1,9 @@
-import type { Decor } from './backdrop.ts';
+import { type Decor, DROP } from './backdrop.ts';
+import { FROG } from './draw-frog.ts';
 import { drawReflection } from './draw-windows.ts';
 import { blend, type Palette } from './palettes.ts';
-import type { Scene } from './scene.ts';
-import { box, circle, type Ctx, drawGlow, line, polygon } from './shapes.ts';
+import { crookedness, type Scene } from './scene.ts';
+import { box, circle, type Ctx, curve, drawGlow, FONT, line, oval, polygon } from './shapes.ts';
 import { FLOOR } from './world.ts';
 
 /** The pale things on walls, which can never be hit. */
@@ -23,28 +24,43 @@ function drawFrame(ctx: Ctx, x: number, y: number, w: number, h: number, p: Pale
   ctx.fillStyle = p.decor;
 }
 
+/** Draws something hanging from (x, nail), as crooked as the plane has left it. Middle is how far down its middle is. */
+function hang(ctx: Ctx, scene: Scene, x: number, nail: number, middle: number, draw: () => void): void {
+  ctx.save();
+  ctx.translate(x, nail);
+  ctx.rotate(crookedness(scene, x, middle + DROP));
+  ctx.translate(-x, -nail);
+  draw();
+  ctx.restore();
+}
+
 export function drawDecor(ctx: Ctx, x: number, kind: Decor, p: Palette, dark: boolean, scene: Scene): void {
   const { time } = scene;
   ctx.fillStyle = p.decor;
   switch (kind) {
     case 'sunPainting': // Painting of a sun and a hill.
-      drawFrame(ctx, x, 165, 190, 215, p);
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(x + 15, 180, 160, 185);
-      ctx.clip();
-      circle(ctx, x + 125, 235, 32);
-      circle(ctx, x + 50, 420, 105);
-      ctx.restore();
+      hang(ctx, scene, x + 95, 139, 270, () => {
+        drawFrame(ctx, x, 165, 190, 215, p);
+        ctx.beginPath();
+        ctx.rect(x + 15, 180, 160, 185);
+        ctx.clip();
+        circle(ctx, x + 125, 235, 32);
+        circle(ctx, x + 50, 420, 105);
+      });
       break;
     case 'pictures': // Pictures.
-      box(ctx, x, 170, 110, 140, 8);
-      ctx.fill();
-      box(ctx, x + 140, 210, 80, 80, 8);
-      ctx.fill();
-      ctx.fillStyle = p.decor2;
-      circle(ctx, x + 55, 240, 30);
-      polygon(ctx, [[x + 155, 275], [x + 180, 228], [x + 205, 275]]);
+      hang(ctx, scene, x + 55, 170, 240, () => {
+        box(ctx, x, 170, 110, 140, 8);
+        ctx.fill();
+        ctx.fillStyle = p.decor2;
+        circle(ctx, x + 55, 240, 30);
+      });
+      hang(ctx, scene, x + 180, 210, 250, () => {
+        box(ctx, x + 140, 210, 80, 80, 8);
+        ctx.fill();
+        ctx.fillStyle = p.decor2;
+        polygon(ctx, [[x + 155, 275], [x + 180, 228], [x + 205, 275]]);
+      });
       break;
     case 'clock': // Clock.
       circle(ctx, x + 80, 230, 62);
@@ -76,17 +92,19 @@ export function drawDecor(ctx: Ctx, x: number, kind: Decor, p: Palette, dark: bo
       }
       break;
     case 'moonPainting': // Painting of the moon and stars.
-      drawFrame(ctx, x + 5, 145, 200, 190, p);
-      box(ctx, x + 20, 160, 170, 160, 3);
-      ctx.fill();
-      ctx.fillStyle = p.decor2;
-      circle(ctx, x + 105, 240, 46);
-      ctx.fillStyle = p.decor;
-      circle(ctx, x + 126, 226, 40);
-      ctx.fillStyle = p.decor2;
-      circle(ctx, x + 48, 205, 6);
-      circle(ctx, x + 160, 290, 6);
-      circle(ctx, x + 60, 295, 4);
+      hang(ctx, scene, x + 105, 119, 240, () => {
+        drawFrame(ctx, x + 5, 145, 200, 190, p);
+        box(ctx, x + 20, 160, 170, 160, 3);
+        ctx.fill();
+        ctx.fillStyle = p.decor2;
+        circle(ctx, x + 105, 240, 46);
+        ctx.fillStyle = p.decor;
+        circle(ctx, x + 126, 226, 40);
+        ctx.fillStyle = p.decor2;
+        circle(ctx, x + 48, 205, 6);
+        circle(ctx, x + 160, 290, 6);
+        circle(ctx, x + 60, 295, 4);
+      });
       break;
     case 'plates': // Plates on a rack, and mugs hanging below.
       box(ctx, x, 262, 280, 12, 6);
@@ -310,13 +328,53 @@ export function drawDecor(ctx: Ctx, x: number, kind: Decor, p: Palette, dark: bo
       ctx.lineTo(x, FLOOR);
       ctx.fill();
       break;
+    case 'lostFrog': { // LOST: one frog. Somebody has torn off a phone number or two.
+      const paper = blend(p.decor2, '#ffffff', dark ? 0.12 : 0.6);
+      const ink = blend(p.decor, dark ? '#0a0d22' : '#1b1b2f', 0.3);
+      const skin = blend(FROG, p.decor2, dark ? 0.72 : 0.4);
+      const middle = x + 68;
+      ctx.save();
+      ctx.translate(middle, 150);
+      ctx.rotate(-0.035);
+      ctx.translate(-middle, -150);
+      ctx.fillStyle = paper;
+      ctx.fillRect(x + 4, 156, 128, 146);
+      // Strips to tear off, along the bottom.
+      for (const i of [0, 1, 3, 4]) {
+        ctx.fillStyle = paper;
+        ctx.fillRect(x + 4 + i * 26, 302, 24, 28);
+        ctx.fillStyle = p.decor;
+        for (const dx of [7, 14]) ctx.fillRect(x + 4 + i * 26 + dx, 307, 3, 18);
+      }
+      ctx.fillStyle = p.decor;
+      ctx.fillRect(middle - 19, 149, 38, 14);
+      ctx.fillStyle = ink;
+      ctx.font = `900 34px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('LOST', middle, 184);
+      ctx.fillStyle = skin;
+      oval(ctx, middle, 258, 41, 28);
+      for (const dx of [-20, 20]) circle(ctx, middle + dx, 233, 16);
+      ctx.fillStyle = paper;
+      for (const dx of [-20, 20]) circle(ctx, middle + dx, 232, 10.5);
+      ctx.fillStyle = ink;
+      for (const dx of [-20, 20]) circle(ctx, middle + dx + 1, 233, 5.5);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      curve(ctx, [middle - 20, 261], [middle, 276], [middle + 20, 261]);
+      ctx.restore();
+      break;
+    }
     default:
-      drawRoomDecor(ctx, x, kind, p, dark, time);
+      drawRoomDecor(ctx, x, kind, p, dark, scene);
   }
 }
 
 /** Pale things on the walls of the newer rooms. */
-export function drawRoomDecor(ctx: Ctx, x: number, kind: Decor, p: Palette, dark: boolean, time: number): void {
+export function drawRoomDecor(ctx: Ctx, x: number, kind: Decor, p: Palette, dark: boolean, scene: Scene): void {
+  const { time } = scene;
   ctx.fillStyle = p.decor;
   ctx.strokeStyle = p.decor;
   ctx.lineCap = 'round';
@@ -541,22 +599,24 @@ export function drawRoomDecor(ctx: Ctx, x: number, kind: Decor, p: Palette, dark
       break;
     }
     case 'portrait': // A portrait whose eyes move.
-      box(ctx, x + 20, 110, 150, 190, 10);
-      ctx.fill();
-      ctx.fillStyle = p.decor2;
-      ctx.beginPath();
-      ctx.ellipse(x + 95, 205, 56, 76, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = p.decor;
-      circle(ctx, x + 95, 186, 30);
-      box(ctx, x + 57, 218, 76, 54, [30, 30, 0, 0]);
-      ctx.fill();
-      box(ctx, x + 68, 146, 54, 20, 10);
-      ctx.fill();
-      ctx.fillStyle = p.decor2;
-      for (const ex of [84, 106]) circle(ctx, x + ex, 184, 7);
-      ctx.fillStyle = blend(p.decor, dark ? '#000000' : p.floor, 0.4);
-      for (const ex of [84, 106]) circle(ctx, x + ex + Math.sin(time * 0.7) * 3.5, 184, 3.5);
+      hang(ctx, scene, x + 95, 110, 205, () => {
+        box(ctx, x + 20, 110, 150, 190, 10);
+        ctx.fill();
+        ctx.fillStyle = p.decor2;
+        ctx.beginPath();
+        ctx.ellipse(x + 95, 205, 56, 76, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = p.decor;
+        circle(ctx, x + 95, 186, 30);
+        box(ctx, x + 57, 218, 76, 54, [30, 30, 0, 0]);
+        ctx.fill();
+        box(ctx, x + 68, 146, 54, 20, 10);
+        ctx.fill();
+        ctx.fillStyle = p.decor2;
+        for (const ex of [84, 106]) circle(ctx, x + ex, 184, 7);
+        ctx.fillStyle = blend(p.decor, dark ? '#000000' : p.floor, 0.4);
+        for (const ex of [84, 106]) circle(ctx, x + ex + Math.sin(time * 0.7) * 3.5, 184, 3.5);
+      });
       break;
     case 'rockingHorse': // A rocking horse, still rocking.
       ctx.save();

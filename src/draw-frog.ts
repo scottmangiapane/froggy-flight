@@ -155,7 +155,7 @@ const SEATED = { angle: 0, squash: 1 };
 export function drawPlane(ctx: Ctx, scene: Scene, bob: number, rider: { angle: number; squash: number } | null = SEATED): void {
   const { time } = scene;
   const { plane } = scene.run;
-  const cheering = scene.cheer !== null && scene.cheer.since < CHEER_SECONDS;
+  const cheering = (scene.cheer !== null && scene.cheer.since < CHEER_SECONDS) || (plane.resting > 0.25 && plane.resting < 3);
   const sinceCatch = time - (scene.popups.filter((p) => p.kind !== null).at(-1)?.t ?? -9);
   ctx.save();
   ctx.translate(plane.x, plane.y + bob);
@@ -168,7 +168,7 @@ export function drawPlane(ctx: Ctx, scene: Scene, bob: number, rider: { angle: n
       lean: Math.max(-1, Math.min(1, plane.angle * 1.8)),
       scared: plane.stalled || plane.rattled > 0.2,
       // Frogs love the rain, whatever it does to the plane.
-      blissful: plane.wet > 0.25 || cheering,
+      blissful: plane.wet > 0.25 || cheering || plane.resting > 0,
       cheering,
       full: sinceCatch > TONGUE_SECONDS ? Math.max(0, 1 - (sinceCatch - TONGUE_SECONDS) / 0.5) : 0,
       open: sinceCatch < TONGUE_SECONDS,

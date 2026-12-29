@@ -20,6 +20,9 @@ const MAX_PHYSICS_STEP = 1 / 120;
 const RESTART_DELAY = 0.35;
 const WIPE_SECONDS = 0.3;
 const TRAIL_SECONDS = 0.7;
+/** Its height is noted this often, for as long as anything it passed is on screen. */
+const HEIGHT_EVERY = 30;
+const HEIGHTS_KEPT = 50;
 /** Anyone who has never scored this is still learning. */
 const BEGINNER = 100;
 /** How far their plane flies level by itself. */
@@ -38,6 +41,7 @@ export class Game {
   private crashTime = 0;
   private crash = { x: 0, y: 0, vx: 0, vy: 0, angle: 0, rest: 0, side: 1 };
   private trail: { x: number; y: number; t: number }[] = [];
+  private heights: { x: number; y: number }[] = [];
   private wipe = 0;
   private popups: (Catch & { t: number })[] = [];
   /** The button picked out with the arrow keys, or null for the usual: fly. */
@@ -186,6 +190,7 @@ export class Game {
       run: this.run,
       time: this.time,
       trail: this.trail,
+      heights: this.heights,
       popups: this.popups,
       score: score(this.run),
       best: this.best,
@@ -205,7 +210,7 @@ export class Game {
 
   private fly(dt: number): void {
     const { run, sound } = this;
-    const { lastCatch, lastScare, bounces, flips, pops } = run;
+    const { lastCatch, lastScare, bounces, landings, flips, pops } = run;
     const from = run.plane.x;
     this.flown += dt;
     const steps = Math.ceil(dt / MAX_PHYSICS_STEP);
@@ -217,6 +222,7 @@ export class Game {
     const { plane, world } = run;
     this.trail.push({ x: plane.x, y: plane.y, t: this.time });
     this.trail = this.trail.filter((p) => this.time - p.t < TRAIL_SECONDS);
+    if (plane.x - (this.heights.at(-1)?.x ?? -Infinity) > HEIGHT_EVERY) this.heights = [...this.heights.slice(-HEIGHTS_KEPT), { x: plane.x, y: plane.y }];
     this.counter.passed(world, from, plane.x);
     if (!this.passed && this.best > WORTH_CHEERING && score(run) > this.best) {
       this.passed = { x: plane.x, at: this.time };
@@ -240,9 +246,10 @@ export class Game {
       const bed = world.beds.find((b) => b.hitAt === world.time) ?? world.beds.reduce((a, b) => (b.hitAt > a.hitAt ? b : a));
       for (const name of BOUNCES[bed.kind]) sound.play(name);
     }
+    if (run.landings > landings) for (const name of ['plop', 'treat'] as const) sound.play(name);
     if (run.flips > flips) sound.play('click');
-    if (run.pops === pops && run.bounces === bounces && run.lastScare !== lastScare) sound.play('nearMiss');
-    if (run.bounces > bounces || run.flips > flips || run.pops > pops) platform.haptic();
+    if (run.pops === pops && run.bounces === bounces && run.landings === landings && run.lastScare !== lastScare) sound.play('nearMiss');
+    if (run.bounces > bounces || run.landings > landings || run.flips > flips || run.pops > pops) platform.haptic();
     sound.update(world, plane, true, this.time, undefined, viewOf(this.display, this.run.plane.x));
     if (run.crashed) this.end();
   }
@@ -301,6 +308,7 @@ export class Game {
     this.steered = false;
     this.opening = openingOf(this.run);
     this.trail = [];
+    this.heights = [];
     this.popups = [];
     this.wipe = 1;
     this.sound.play('swoosh');

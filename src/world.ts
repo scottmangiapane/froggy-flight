@@ -305,9 +305,11 @@ export interface Plant {
   size: number;
 }
 
-/** Lives behind the skirting board. Runs for its hole as the plane comes near. Only for show. */
+/** Lives behind the skirting board. Only for show. */
 export interface Mouse {
   x: number;
+  /** Runs for its hole as the plane comes near, or lies in it, gazing at some cheese. */
+  kind: 'nibbler' | 'dreamer';
   /** World time it bolted, or -1. */
   ranAt: number;
 }
@@ -1016,7 +1018,7 @@ export function stepWorld(w: World, plane: Plane, dt: number): void {
     else a.t += dt;
   }
   for (const m of w.mice) {
-    if (m.ranAt < 0 && m.x - planeX < 260) m.ranAt = w.time;
+    if (m.kind === 'nibbler' && m.ranAt < 0 && m.x - planeX < 260) m.ranAt = w.time;
   }
   for (const o of w.dominoes) {
     if (o.t < 0) {

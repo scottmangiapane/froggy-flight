@@ -62,7 +62,7 @@ export function render(display: Display, scene: Scene): void {
   const darkAt = (x: number) => roomAt(world, x).dark;
 
   // Things sway as the plane goes by. Distance past them stands in for time, as
-  // the plane never stops or turns back.
+  // the plane never turns back, and only stops out in the garden.
   const wake: Wake = (x, y) => {
     const past = plane.x - x;
     if (past < 0 || past > 900) return 0;
@@ -115,7 +115,7 @@ export function render(display: Display, scene: Scene): void {
     if (visible(g.x - 320, g.x + 320)) drawGadgetBehind(ctx, g, lightAt(g.x));
   }
   for (const m of world.mice) {
-    if (visible(m.x - 150, m.x + 60)) drawMouse(ctx, m, paletteAt(m.x), world.time);
+    if (visible(m.x - 150, m.x + 60)) drawMouse(ctx, m, paletteAt(m.x), world.time, watched.x);
   }
   for (const p of world.dishwashers) {
     if (visible(p.x - 200, p.x + 200)) drawDishwasherBody(ctx, p, darkAt(p.x), watched, world.time);
@@ -219,6 +219,8 @@ export function render(display: Display, scene: Scene): void {
     const shelfEnd = (SHELF.x + SHELF.w - left) * scale;
     drawTitle(display, shelfEnd, time, Math.max(0, 1 - scene.intro / 0.3));
   }
+  // Nothing happens on a lily pad until there's a press.
+  if (plane.resting > 2.6 && !scene.paused && scene.crashTime === null) drawHint(ctx, width * 0.62, height - display.safe.bottom - height * 0.16, time);
   if (scene.beginner && !scene.paused && scene.crashTime === null && scene.intro === null && plane.x < 1100) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, (1100 - plane.x) / 200);

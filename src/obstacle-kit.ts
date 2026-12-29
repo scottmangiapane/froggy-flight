@@ -159,7 +159,10 @@ export function kitFor(w: World, pattern: string, isNew: boolean, d: number) {
       if (kind === 'hanging' && pattern === 'hanging') kind = 'fern';
       w.plants.push({ kind, x: end + Math.max(50, space * 0.45), size: range(0.85, 1.15) });
     }
-    if (rng() < 0.08) w.mice.push({ x: end + space * 0.5 + 60, ranAt: -1 });
+    if (rng() < 0.08) {
+      const at = end + space * 0.5 + 60;
+      w.mice.push({ x: at, kind: Math.floor(at) % 2 ? 'nibbler' : 'dreamer', ranAt: -1 });
+    }
     w.cursor = end + space;
   };
   return { w, d, rng, range, bug, bookcase, vent, maybeCat, counter, busy, gadget, finish, isNew };

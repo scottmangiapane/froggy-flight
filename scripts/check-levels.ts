@@ -123,9 +123,10 @@ function solve(seed: number, maxStates: number): number {
       for (const hold of [true, false]) {
         const s = clone(state);
         for (let i = 0; i < DECISION_STEPS && !s.crashed; i++) stepRun(s, hold, DT, PADDING);
-        if (s.crashed) continue;
         const p = s.plane;
-        const key = [p.x / 60, p.y / 20, p.angle / 0.25, p.speed / 40, p.wet / 0.4].map(Math.round).join();
+        // Nobody gets further by sitting on a lily pad.
+        if (s.crashed || p.resting > 2) continue;
+        const key = [p.x / 60, p.y / 20, p.angle / 0.25, p.speed / 40, p.wet / 0.4, p.resting / 0.2].map(Math.round).join() + (p.resting < 0 ? '' : p.cue);
         unique.set(key, s);
       }
     }

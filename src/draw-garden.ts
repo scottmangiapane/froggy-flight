@@ -1,4 +1,5 @@
 import type { Light } from './draw-gadgets.ts';
+import { airTime } from './fall.ts';
 import { billow, binPose, type Gadget, hoseCurve, LINE, MOLEHILL, mowerPose, owlPose, SHEET, SPRAY, TUBE_WAIST, tubeMan, waving } from './gadgets.ts';
 import { blend } from './palettes.ts';
 import { box, circle, type Ctx, curve, line, oval, type Point, polygon } from './shapes.ts';
@@ -111,6 +112,8 @@ export function drawPond(ctx: Ctx, g: Gadget, { p, now, plane }: Light): void {
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
+  const party = plane.resting >= 0 && plane.down === undefined && Math.abs(plane.x - g.x) < 140 ? plane.resting : -1;
+  if (party > 0.2) for (const i of [0, 1, 2, 3]) drawTadpole(ctx, g.x, party - 0.2 - i * 0.17, i);
   for (const side of [-1, 1]) {
     const x = g.x + side * 158;
     const bob = Math.sin(now * 1.8 + side) * 2;
@@ -118,16 +121,50 @@ export function drawPond(ctx: Ctx, g: Gadget, { p, now, plane }: Light): void {
     oval(ctx, x, FLOOR - 4 + bob, 37, 9);
     ctx.fillStyle = '#4cb963';
     oval(ctx, x, FLOOR - 5 + bob, 33, 5.5);
-    drawLocal(ctx, x, FLOOR - 8 + bob, now + side * 0.4, waving(g), plane.x > x ? 1 : -1, side < 0 ? '#57b368' : '#8cc152');
+    drawLocal(ctx, x, FLOOR - 8 + bob, now + side * 0.4, party >= 0 ? 'party' : waving(g) ? 'wave' : 'sit', plane.x > x ? 1 : -1, side < 0 ? '#57b368' : '#8cc152');
   }
 }
 
-/** A frog on its lily pad, puffing out its throat. It waves to a fellow frog. */
-function drawLocal(ctx: Ctx, x: number, y: number, now: number, wave: boolean, facing: number, color: string): void {
-  const croak = Math.max(0, Math.sin(now * 5)) * (wave ? 1 : 0.35);
+/** Leaps out of the pond and back in, over and over, for as long as the party lasts. */
+function drawTadpole(ctx: Ctx, middle: number, t: number, i: number): void {
+  const rise = 4 * (120 + i * 22);
+  const air = airTime(rise);
+  const round = t / (air + 0.35);
+  const f = ((round % 1) * (air + 0.35)) / air;
+  if (t < 0 || f > 1) return;
+  const way = i % 2 ? 1 : -1;
+  // From just past the pad, outwards, clear of the grown-ups' heads.
+  const x = middle + way * (112 + (i > 1 ? 82 : 0) + f * 22);
+  const y = FLOOR - rise * f * (1 - f);
+  ctx.save();
+  // Hidden by the water until it's out.
+  ctx.beginPath();
+  ctx.rect(x - 60, FLOOR - 320, 120, 320);
+  ctx.clip();
+  ctx.translate(x, y);
+  ctx.scale(way, 1);
+  ctx.rotate(Math.atan2(-rise * (1 - 2 * f), 160) * 0.8);
+  ctx.lineCap = 'round';
+  for (const [ink, grow] of [['#1f5a3a', 2.5], [i % 3 ? '#8cc152' : '#57b368', 0]] as const) {
+    ctx.strokeStyle = ctx.fillStyle = ink;
+    ctx.lineWidth = 6 + grow * 2;
+    curve(ctx, [-8, 0], [-20, 8 * Math.sin(t * 30)], [-30, -6 * Math.sin(t * 30)]);
+    oval(ctx, 0, 0, 12 + grow, 10 + grow);
+  }
+  ctx.fillStyle = '#ffffff';
+  circle(ctx, 5, -4, 4.5);
+  ctx.fillStyle = INK;
+  circle(ctx, 6.5, -4, 2.4);
+  ctx.restore();
+}
+
+/** A frog on its lily pad. It waves to a fellow frog, and leaps for joy if one drops in. */
+function drawLocal(ctx: Ctx, x: number, y: number, now: number, mood: 'sit' | 'wave' | 'party', facing: number, color: string): void {
+  const wave = mood !== 'sit';
+  const party = mood === 'party';
   const dark = '#1f5a3a';
   ctx.save();
-  ctx.translate(x, y - (wave ? Math.abs(Math.sin(now * 9)) * 7 : 0));
+  ctx.translate(x, y - (party ? Math.abs(Math.sin(now * 5.5)) * 34 : wave ? Math.abs(Math.sin(now * 9)) * 7 : 0));
   ctx.scale(facing, 1);
   ctx.lineCap = 'round';
   const hand: Point = wave ? [27 + Math.sin(now * 16) * 8, -52] : [16, -2];
@@ -135,13 +172,21 @@ function drawLocal(ctx: Ctx, x: number, y: number, now: number, wave: boolean, f
     ctx.strokeStyle = ctx.fillStyle = ink;
     ctx.lineWidth = w;
     line(ctx, [[10, -18], hand]);
+    // Both arms up.
+    if (party) line(ctx, [[-12, -18], [-27 + Math.sin(now * 16) * 8, -52]]);
     oval(ctx, 0, -14, 20 + grow, 14 + grow);
     oval(ctx, 2, -31, 18 + grow, 12 + grow);
     for (const ex of [-6, 10]) circle(ctx, ex, -42, 7.5 + grow);
   }
   ctx.fillStyle = '#e4f5c8';
-  oval(ctx, 6, -18, 9 + croak * 5, 7 + croak * 5);
+  oval(ctx, 6, -17, 11, 9);
   for (const ex of [-6, 10]) {
+    if (party) {
+      ctx.strokeStyle = dark;
+      ctx.lineWidth = 3;
+      curve(ctx, [ex - 5, -40], [ex, -48], [ex + 5, -40]);
+      continue;
+    }
     ctx.fillStyle = '#ffffff';
     circle(ctx, ex, -42, 6);
     ctx.fillStyle = INK;

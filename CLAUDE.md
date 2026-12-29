@@ -95,6 +95,7 @@ When changing what's out there, check that there's always a way past from high u
 Moving air is strongest where it comes from and weakens with distance (`rush`, `jet`), apart from storm windows, which blow through the whole window.
 What's out there is dealt from two shuffled decks, `garden.obstacles` and `garden.treats`, so everything comes up before anything repeats.
 Each garden has exactly one treat (something friendly to bounce on). It's drawn by `src/draw-garden.ts`.
+Arriving gently on the pond's lily pad (`isGentle`) lands there instead of bouncing: the only place the plane ever stops. It must stay safe to sit there for as long as anyone likes, and a fresh press must always give a good start.
 It's always a stormy night out there, so anything that looks like a window must show that too (`drawView`, `drawGlasshouse`).
 Paintings hang from a nail (`drawFrame`) so they aren't taken for windows.
 

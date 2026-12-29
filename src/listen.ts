@@ -194,6 +194,12 @@ export class Listener {
         // One frog, then the other.
         on('hello', g.t > 0.1, 'ribbit', 0.8, g.x - 158);
         on('reply', g.t > 0.75, 'ribbit', 0.6, g.x + 158);
+        // Everyone at once, when someone drops in.
+        if (plane.resting >= 0 && plane.resting < 4 && Math.abs(plane.x - g.x) < 140) {
+          const calls = Math.floor(plane.resting / 0.38);
+          this.each(g, 'party', calls, 'ribbit', g.x + (calls % 2 ? 158 : -158), 0.75);
+          this.each(g, 'splashes', Math.floor(plane.resting / 0.6), 'plop', g.x, 0.5);
+        }
         break;
       case 'line':
         for (const i of [0, 1]) on(`flap${i}`, billow(g, now, i).drop < g.size * 0.8, 'flick', 0.6);

@@ -6,12 +6,12 @@ type Area = readonly [left: number, top: number, right: number, bottom: number];
 
 /** The space each shape takes up. */
 const AREAS = {
-  sunPainting: [0, 150, 190, 380],
-  pictures: [0, 170, 220, 310],
+  sunPainting: [-12, 150, 202, 380],
+  pictures: [-6, 170, 226, 310],
   clock: [18, 168, 142, 292],
   arch: [0, 340, 200, 672],
   paintTins: [0, 204, 260, 314],
-  moonPainting: [5, 140, 205, 340],
+  moonPainting: [-7, 140, 217, 340],
   gears: [11, 181, 219, 363],
   pans: [0, 150, 270, 296],
   dumbbells: [0, 188, 260, 322],
@@ -36,8 +36,9 @@ const AREAS = {
   tools: [0, 170, 285, 314],
   roundWindow: [18, 128, 202, 312],
   dustSheet: [6, 248, 455, 672],
-  portrait: [20, 110, 170, 300],
+  portrait: [10, 110, 180, 300],
   rockingHorse: [-27, 267, 436, 674],
+  lostFrog: [0, 150, 136, 338],
 } satisfies Record<string, Area>;
 
 export type Decor = keyof typeof AREAS;
@@ -60,11 +61,15 @@ const KINDS: Record<Theme, readonly Decor[]> = {
   attic: ['roundWindow', 'dustSheet', 'portrait', 'roundWindow', 'rockingHorse'],
 };
 
+/** Rooms where somebody might put up a poster, and how rarely, so that it's a treat to spot: one stretch of wall in this many. */
+const POSTERED: readonly Theme[] = ['living', 'bedroom', 'workshop', 'kitchen', 'gym', 'office', 'library', 'music', 'laundry'];
+const POSTER_EVERY = 150;
+
 /** Background shapes that stand on the floor. */
 const ON_FLOOR: readonly Decor[] = ['arch', 'bookshelves', 'fireplace', 'giraffe', 'sunflowers', 'dustSheet', 'rockingHorse'];
 
 /** Whatever hangs on the wall was drawn for a taller one, so it's moved down by this. */
-const DROP = 66;
+export const DROP = 66;
 
 /** Everything else that's fixed to a wall, or hangs right in front of one, between two places. */
 export function fixtures(w: World, from: number, to: number): Area[] {
@@ -130,6 +135,14 @@ export function backdrop(w: World, room: Room, from: number, to: number): Placed
       }
       return null;
     };
+    // Somebody misses their pet.
+    if (POSTERED.includes(room.theme) && Math.abs(Math.floor(room.x0) + i) % POSTER_EVERY === 0) {
+      const poster = spot('lostFrog');
+      if (poster) {
+        placed.push(poster);
+        continue;
+      }
+    }
     for (let k = 0; k < kinds.length; k++) {
       const found = spot(kinds[(((i + k) % kinds.length) + kinds.length) % kinds.length]!);
       if (!found) continue;
