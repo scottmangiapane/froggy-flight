@@ -204,7 +204,6 @@ const drawTrain: Artist = (ctx, g, { p, dark, now }) => {
     circle(ctx, x + Math.cos(now * 9) * 3, -6 + Math.sin(now * 9) * 3, 2);
     ctx.fillStyle = p.solid;
   }
-  if (dark) drawGlow(ctx, 0, -22, 80, '#ffe066');
   // Puffs of smoke, left behind.
   ctx.fillStyle = whiteIn(dark);
   for (let i = 0; i < 4; i++) {
@@ -213,6 +212,9 @@ const drawTrain: Artist = (ctx, g, { p, dark, now }) => {
     circle(ctx, 19 + u * 74, -58 - u * 40, 5 + u * 11);
   }
   ctx.restore();
+  // The headlamp grows as it comes out of one tunnel, and dwindles into the other.
+  const lamp = Math.min(clamp01((right + 15 - front) / 75), clamp01((front - left + 25) / 75));
+  if (dark && lamp > 0) drawGlow(ctx, Math.max(left, Math.min(right, front)), g.y - 22, 80 * lamp, '#ffe066');
   // Track and tunnels.
   ctx.fillStyle = p.solid;
   box(ctx, left - 28, g.y, TRAIN.half * 2 + 56, 16, 6);

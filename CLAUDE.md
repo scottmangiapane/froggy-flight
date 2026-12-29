@@ -49,6 +49,13 @@ A low way out is always followed by a vent: without one, anything solid and wide
 
 Anything that can be hit must look solid down to whatever holds it up. Tables once had pale legs you could fly between,
 but they looked like floating shelves. Moving air shows in dark rooms as faint streaks (`DARK_AIR`), with no pale block behind.
+The other way round too: whatever looks solid can be hit, apart from the background, which is paler. So the ghost is see-through exactly when it can't be.
+
+## Fading
+
+Something solid only fades if it comes or goes with nothing in the way to hide it, like the sheep, or the cat behind its flap.
+If something does hide it, it slides behind that instead, like the train in its tunnels. Light, air and smoke always fade, and are never cut off at an edge.
+Light switches are instant.
 
 ## Beginners
 

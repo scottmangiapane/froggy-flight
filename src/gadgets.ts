@@ -756,7 +756,7 @@ export function shapesOf(g: Gadget, time: number): Shape[] {
     }
     case 'cannon': {
       const ball = cannonBall(g, time);
-      return [[g.x - 40, FLOOR - 74, g.x + 22, FLOOR - 34, 23], ...(ball ? [circle(ball.x, ball.y, CANNON.ball)] : [])];
+      return [[g.x - 40, FLOOR - 74, g.x + 22, FLOOR - 34, 23], ...(ball && ball.f < 1.34 ? [circle(ball.x, ball.y, CANNON.ball)] : [])];
     }
     case 'sheep':
       return sheepPoses(g, time).flatMap((s): Shape[] => (s.there > 0.7 ? [[s.x - 14, s.y, s.x + 14, s.y, 21]] : []));
