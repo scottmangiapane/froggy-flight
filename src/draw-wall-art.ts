@@ -82,24 +82,44 @@ export function drawWallArt(ctx: Ctx, x: number, kind: Decor, p: Palette, dark: 
         }));
       }
       break;
-    case 'yogaPoster': // A frog, at peace.
-      box(ctx, x, 150, 140, 190, 6);
+    case 'pushUps': // How to do a push-up, for frogs: up, then down.
+      box(ctx, x, 150, 200, 190, 6);
       ctx.fill();
       ctx.fillStyle = p.decor2;
-      box(ctx, x + 8, 158, 124, 174, 3);
+      box(ctx, x + 8, 158, 184, 84, 3);
       ctx.fill();
-      ctx.fillStyle = blend(p.decor2, p.decor, 0.35);
-      circle(ctx, x + 70, 232, 50);
+      box(ctx, x + 8, 248, 184, 84, 3);
+      ctx.fill();
+      for (const [ground, height] of [[230, 34], [320, 13]] as const) {
+        const [sx, sy] = [x + 128, ground - height];
+        ctx.fillStyle = ctx.strokeStyle = p.decor;
+        ctx.fillRect(x + 22, ground, 156, 4);
+        // Up on its toes, heels behind, then a straight back. Paler than the arm, to set that off.
+        ctx.strokeStyle = blend(p.decor, p.decor2, 0.38);
+        ctx.lineWidth = 9;
+        line(ctx, [[x + 74, ground - 8 - height * 0.5], [x + 30, ground - 19], [x + 37, ground - 5], [x + 46, ground - 4]]);
+        ctx.lineWidth = 24;
+        line(ctx, [[x + 78, ground - 8 - height * 0.55], [sx - 4, sy - 4]]);
+        // From the shoulder, by the neck, to a hand right below it. On the way down the elbow goes up behind.
+        const arm: Point[] = height > 20
+          ? [[sx - 2, sy], [sx, ground - 4], [sx + 11, ground - 4]]
+          : [[sx - 3, sy - 5], [sx - 27, sy - 22], [sx - 14, ground - 4], [sx - 2, ground - 4]];
+        ctx.strokeStyle = p.decor;
+        ctx.lineWidth = 9;
+        line(ctx, arm);
+        oval(ctx, sx + 20, sy - 14, 20, 14);
+        circle(ctx, sx + 20, sy - 27, 8.5);
+        ctx.fillStyle = ctx.strokeStyle = p.decor2;
+        circle(ctx, sx + 22, sy - 28, 4);
+        ctx.lineWidth = 3;
+        curve(ctx, [sx + 20, sy - 10], [sx + 29, sy - 7], [sx + 36, sy - 14]);
+      }
+      // Arrows: up, and down.
       ctx.fillStyle = p.decor;
-      oval(ctx, x + 70, 268, 21, 26);
-      // Legs folded, hands on knees.
-      oval(ctx, x + 45, 294, 30, 10, 0.2);
-      oval(ctx, x + 95, 294, 30, 10, -0.2);
-      ctx.strokeStyle = p.decor;
-      ctx.lineWidth = 8;
-      line(ctx, [[x + 54, 256], [x + 34, 274], [x + 28, 288]]);
-      line(ctx, [[x + 86, 256], [x + 106, 274], [x + 112, 288]]);
-      drawFrogFace(ctx, x + 70, 226, 27, p);
+      polygon(ctx, [[x + 34, 172], [x + 46, 188], [x + 22, 188]]);
+      ctx.fillRect(x + 30, 187, 8, 14);
+      polygon(ctx, [[x + 34, 292], [x + 46, 276], [x + 22, 276]]);
+      ctx.fillRect(x + 30, 263, 8, 14);
       break;
     case 'pegboard': // Everything has its place, but somebody hasn't put the spanner back.
       box(ctx, x, 160, 280, 170, 8);
