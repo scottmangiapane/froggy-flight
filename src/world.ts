@@ -431,6 +431,9 @@ export interface Wind {
  */
 export const rush = (source: number, y: number, reach = 272) => 1 + 0.45 * clamp01(1 - (source - y) / reach);
 
+/** How much of its push a jet of air or water has left, this far from its nozzle. */
+export const jet = (along: number, reach: number) => 1 - (0.6 * along) / reach;
+
 /** Outside, the wind swirls upwards this often, across the whole garden. */
 const UPDRAFT_PERIOD = 4;
 
@@ -507,7 +510,7 @@ export function windAt(w: World, x: number, y: number): Wind {
     const along = -dx * Math.sin(aim) - dy * Math.cos(aim);
     const across = Math.abs(dx * Math.cos(aim) - dy * Math.sin(aim));
     if (along < 0 || along > DRYER_REACH || across > 34 + along * 0.24) continue;
-    const power = 1 - (0.6 * along) / DRYER_REACH;
+    const power = jet(along, DRYER_REACH);
     wind.up += 430 * Math.cos(aim) * power * clamp01((y - CEILING) / 150);
     wind.push -= 210 * Math.sin(aim) * power;
     // The opposite of rain.

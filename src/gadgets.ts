@@ -1,7 +1,7 @@
 import { airTime, FALL } from './fall.ts';
 import { clamp01, mix } from './maths.ts';
 import { type Plane, rattlePlane } from './plane.ts';
-import { CEILING, CHILD, FLOOR, rush, type Wind } from './world.ts';
+import { CEILING, CHILD, FLOOR, jet, rush, type Wind } from './world.ts';
 
 /**
  * Everything that has its own little routine: toys, instruments, plants, ghosts.
@@ -848,7 +848,7 @@ export function gadgetWind(g: Gadget, time: number, x: number, y: number, wind: 
     const across = Math.abs(dx * Math.cos(aim) + dy * Math.sin(aim));
     if (along > 0 && along < SPRAY && across < 14 + along * 0.17) {
       wind.rain += 1.1;
-      wind.up += 130 * Math.cos(aim);
+      wind.up += 130 * Math.cos(aim) * jet(along, SPRAY);
     }
   } else if (g.kind === 'washer') {
     if (Math.abs(x - g.x) < 88) wind.up += 400 * rush(g.y - 122, y) * room;
@@ -862,7 +862,7 @@ export function gadgetWind(g: Gadget, time: number, x: number, y: number, wind: 
     const across = Math.abs(dx * Math.cos(aim) + dy * Math.sin(aim));
     if (along > 0 && along < SPRAY && across < 16 + along * 0.17) {
       wind.rain += 1.1;
-      wind.up += 60 * Math.cos(aim);
+      wind.up += 60 * Math.cos(aim) * jet(along, SPRAY);
     }
   }
 }
