@@ -261,6 +261,7 @@ export const SOUNDS = recipe({
     v.tone('sawtooth', [330, 520, 250], 0.17, 0.55, { attack: 0.012, hold: 0.35, filter: ['bandpass', [700, 1500, 800], 1.6] });
     v.noise(0.09, 0.3, { filter: ['bandpass', [1600, 900], 1.2] });
   },
+  yip: (v) => v.tone('sawtooth', [620, 1050, 560], 0.11, 0.42, { attack: 0.01, hold: 0.3, filter: ['bandpass', [1100, 2300, 1300], 1.6] }),
   hoot: (v) => {
     v.tone('sine', [430, 400], 0.13, 0.5, { attack: 0.03, hold: 0.5 });
     v.tone('sine', [440, 465, 370], 0.42, 0.55, { at: 0.2, attack: 0.05, hold: 0.6, vibrato: [7, 9] });

@@ -1,5 +1,6 @@
 import { drawOwlTree, drawPond, GARDEN } from './draw-garden.ts';
-import { drawCatFace, OVERHEAD } from './draw-overhead.ts';
+import { OVERHEAD } from './draw-overhead.ts';
+import { DOG, drawCatHead } from './draw-pets.ts';
 import { drawArm, drawHead, drawPersonBody, features, figure, GASP_SECONDS, hairIn, skinIn, type Face } from './draw-people.ts';
 import {
   CANNON, cannonBall, POOL, poolPose, TREE, treePose, KID, kidSpeed, cannonFuse, HOOP, hoopsPose, rimY,
@@ -1311,8 +1312,8 @@ const drawCattree: Artist = (ctx, g, light) => {
     // Out it comes, looking the way you went.
     ctx.save();
     ctx.translate(g.x - 5, holeY + 1);
-    ctx.scale(-0.95, 0.95);
-    drawCatFace(ctx, p, (plane.y - holeY) / 160);
+    ctx.scale(-1, 1);
+    drawCatHead(ctx, p, [-0.8, (plane.y - holeY) / 160]);
     ctx.restore();
   }
   ctx.restore();
@@ -1652,7 +1653,7 @@ const drawDog: Artist = (ctx, g, { p, plane, now }) => {
   ctx.translate(g.x, top - power * 7);
   // It turns round to watch you go.
   if (plane.x > g.x + 20) ctx.scale(-1, 1);
-  const fur = '#e8b06a';
+  const { fur, cream, ear } = DOG;
   const wag = Math.sin(now * 15) * 0.35;
   ctx.lineCap = 'round';
   const limbs = () => {
@@ -1671,7 +1672,7 @@ const drawDog: Artist = (ctx, g, { p, plane, now }) => {
   ctx.fillStyle = fur;
   box(ctx, -34, -58, 76, 38, 19);
   ctx.fill();
-  ctx.fillStyle = '#fbe9cf';
+  ctx.fillStyle = cream;
   circle(ctx, 14, -44, 11);
   ctx.translate(-34, -66);
   // The collar stays on the neck, however far back the head goes.
@@ -1704,7 +1705,7 @@ const drawDog: Artist = (ctx, g, { p, plane, now }) => {
   });
   ctx.fillStyle = fur;
   circle(ctx, 0, 0, 23);
-  ctx.fillStyle = '#fbe9cf';
+  ctx.fillStyle = cream;
   jaw(() => {
     box(ctx, -28, 0, 26, 7, 3.5);
     ctx.fill();
@@ -1718,7 +1719,7 @@ const drawDog: Artist = (ctx, g, { p, plane, now }) => {
   ctx.fillStyle = INK;
   circle(ctx, -10, -8, 3.8);
   // A floppy ear.
-  ctx.fillStyle = '#8a4b2a';
+  ctx.fillStyle = ear;
   oval(ctx, 14, -2 - power * 4, 9, 19, -0.25 - power * 0.5);
   ctx.restore();
 

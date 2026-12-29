@@ -1,7 +1,7 @@
 import { bouncePlane, createPlane, stepPlane, type Plane } from './plane.ts';
 import { BALL_RADIUS, ballPose, CHILD, PILLOW_RADIUS, PILLOW_SPAN, pillowPose } from './world.ts';
 import { performerPose, BAG, BED_KINDS, bedTop, birdPose, DISH_RADIUS, dishPose, bugPose, type BugKind, CEILING, catPose, createWorld, difficulty, extendWorld } from './world.ts';
-import { flameHeight, flipLights, FLOOR, personPose, PLATE_RADIUS, roomAt, TUCKED, toastPoses } from './world.ts';
+import { flameHeight, flipLights, FLOOR, personPose, PLATE_RADIUS, pupY, roomAt, sockPup, TUCKED, toastPoses } from './world.ts';
 import { startle, stepWorld, swingPose, VACUUM_HEIGHT, VACUUM_WIDTH, vacuumX, windAt } from './world.ts';
 import { BOOK_RADIUS, CASE_WIDTH, catBookPose, CUCKOO_RADIUS, cuckooPose, type Domino, dominoPoses, dominoSway, flungBooks } from './world.ts';
 import { distanceTo, type Shape, toShape, isScary, POP_LIFT, POP_POINTS, pops, SPIDER_RADIUS, spiderY } from './gadgets.ts';
@@ -370,6 +370,8 @@ export function hitsAt(run: Run, x: number, y: number, radius: number): boolean 
     for (const toast of toastPoses(t, world.time)) {
       if (Math.hypot(x - toast.x, y - toast.y) < 17 + radius) return true;
     }
+    const pup = sockPup(t, world.time);
+    if (pup > 0.5 && Math.hypot(x - t.x, y - pupY(t, pup)) < 25 + radius) return true;
   }
   for (const s of world.stoves) {
     // The flame is widest low down, then narrows to its tip.

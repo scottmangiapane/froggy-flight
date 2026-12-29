@@ -35,6 +35,7 @@ Hold (touch, mouse, Space, Up or W) to climb; release to dive. Escape, P or the 
 - `src/display.ts`: canvas sizing, pixel density, safe areas, and drawing sideways on a phone held upright
 - `src/input.ts`: the single hold control
 - `src/loop.ts`: frame timing
+- `src/draw-pets.ts`: the cat's head that every cat shares, and the puppy
 - `src/platform.ts`, `src/native.ts`: saves, haptics and app lifecycle, on the web and in the app
 - `public/`: files copied into the build as they are
 

@@ -1,4 +1,5 @@
 import type { Light } from './draw-gadgets.ts';
+import { drawCatHead } from './draw-pets.ts';
 import { flapPose, type Gadget, LANTERNS, pinataAngle, RING, ringAngle } from './gadgets.ts';
 import { blend, type Palette } from './palettes.ts';
 import { box, circle, type Ctx, curve, drawGlow, line, oval, polygon } from './shapes.ts';
@@ -316,22 +317,6 @@ const drawRings: Artist = (ctx, g, { p, dark, now }) => {
   }
 };
 
-/** A cat's head, looking left. Gaze is -1 for up to 1 for down. */
-export function drawCatFace(ctx: Ctx, p: Palette, gaze: number): void {
-  ctx.fillStyle = p.cat;
-  circle(ctx, 0, 0, 27);
-  for (const side of [-1, 1]) polygon(ctx, [[side * 25, -6], [side * 24, -40], [side * 5, -24]]);
-  const look = Math.max(-1, Math.min(1, gaze));
-  for (const side of [-1, 1]) {
-    ctx.fillStyle = '#ffe066';
-    circle(ctx, side * 10 - 3, -4, 7.5);
-    ctx.fillStyle = INK;
-    oval(ctx, side * 10 - 5, -4 + look * 3, 2.6, 6);
-  }
-  ctx.fillStyle = '#ff8fab';
-  polygon(ctx, [[-7, 6], [1, 6], [-3, 11]]);
-}
-
 /** A door that's shut, but for the cat's own way through. */
 const drawCatflap: Artist = (ctx, g, { p, dark, plane, now }) => {
   const { angle, peek, cat } = flapPose(g, now);
@@ -341,7 +326,7 @@ const drawCatflap: Artist = (ctx, g, { p, dark, plane, now }) => {
     ctx.save();
     ctx.globalAlpha = cat;
     ctx.translate(g.x + 26 - peek * 52, bottom - 62);
-    drawCatFace(ctx, p, (plane.y - bottom + 62) / 260);
+    drawCatHead(ctx, p, [-0.8, (plane.y - bottom + 62) / 260]);
     ctx.restore();
   }
   // Hinged along the top.

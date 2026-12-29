@@ -6,7 +6,7 @@ import type { Plane } from './plane.ts';
 import type { HumName, SoundName } from './synth.ts';
 import { FLOOR,
   ballPose, birdPose, catBookPose, catPose, cuckooPose, difficulty, dishPose, DOMINO_WOBBLE, dominoPoses, fanPower,
-  flameHeight, gustPower, lightning, performerPose, personPose, pillowPose, sizzle, skyFlash, swingPose, toastPoses, updraft, vacuumX, windAt,
+  flameHeight, gustPower, lightning, performerPose, personPose, pillowPose, sizzle, skyFlash, swingPose, sockPup, toastPoses, updraft, vacuumX, windAt,
   type World,
 } from './world.ts';
 
@@ -61,6 +61,7 @@ export class Listener {
     }
     for (const t of near(world.toasters)) {
       this.on(t, 'up', toastPoses(t, now).length > 0, t.kind === 'toast' ? 'toast' : t.kind === 'sock' ? 'pop' : 'flick', t.x, 0.8);
+      if (t.kind === 'sock') this.on(t, 'pup', sockPup(t, now) > 0.5, 'yip', t.x, 0.7);
     }
     for (const s of near(world.stoves)) {
       this.on(s, 'fire', flameHeight(s, now) > 0, 'whoosh', s.x);
