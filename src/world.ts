@@ -558,8 +558,11 @@ export function updraftSpin(time: number): number {
 export const updraftAge = (time: number): number =>
   Math.max(0, (updraftCycle(time) - UPDRAFT_WARNING) / (UPDRAFT_PERIOD - UPDRAFT_WARNING));
 
-/** Lightning outside, fading from 1 to 0. */
-export const skyFlash = (time: number): number => Math.max(0, 1 - (time % 7.3) / 0.35);
+/** Lightning outside, from 0 to 1. */
+export const skyFlash = (time: number): number => glare(time % 7.3);
+
+/** How bright a flash of lightning is: up quickly, but not at once, then dying away. */
+const glare = (t: number) => Math.min(1, t / 0.08) * Math.max(0, 1 - t / 0.65) ** 1.5;
 
 export function windAt(w: World, x: number, y: number): Wind {
   const wind = { up: 0, push: 0, rain: 0 };
@@ -654,10 +657,10 @@ export function sizzle(s: Stove, time: number): number {
 const GUST_WARNING = 0.8;
 const GUST_SECONDS = 1.5;
 
-/** How hard the wind is blowing in, 0 to 1. */
 /** From each end of a storm to the glass. What blows in is carried on past the far side. */
 export const WINDOW_INSET = 70;
 
+/** How hard the wind is blowing in, 0 to 1. */
 export function gustPower(s: Storm, time: number): number {
   const t = (cycle(s, time) - GUST_WARNING) / GUST_SECONDS;
   return t > 0 && t < 1 ? Math.min(1, Math.sin(t * Math.PI) * 1.5) : 0;
@@ -669,9 +672,9 @@ export function gustWarning(s: Storm, time: number): number {
   return t < GUST_WARNING ? t / GUST_WARNING : 0;
 }
 
-/** One flash of lightning as the warning begins, fading from 1 to 0. */
+/** One flash of lightning as the warning begins, from 0 to 1. */
 export function lightning(s: Storm, time: number): number {
-  return Math.max(0, 1 - cycle(s, time) / 0.35);
+  return glare(cycle(s, time));
 }
 
 /** How strongly the stove's heat rises: none during a burst, then it builds up again gently. */

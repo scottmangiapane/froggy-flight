@@ -1,5 +1,5 @@
 import { backdrop } from './backdrop.ts';
-import { drawBricks, drawDoor, drawGlasshouse, drawOutside, glassSky, drawView, drawWeather } from './draw-outside.ts';
+import { drawBolt, FLASH, drawBricks, drawDoor, drawGlasshouse, drawOutside, glassSky, drawView, drawWeather } from './draw-outside.ts';
 import type { Display } from './display.ts';
 import { blend, paletteFor, type Palette } from './palettes.ts';
 import { introPose, LAUNCH_SECONDS, LAUNCH_SPEED, SHELF, TERRARIUM } from './intro.ts';
@@ -13,7 +13,7 @@ import { recoveryPose } from './recovery.ts';
 import { box, circle, type Ctx, drawGlow, line, outline, type Point, polygon } from './shapes.ts';
 import { DARK_AIR, softAir, softSpray } from './soft.ts';
 import { type Catch, MAX_STREAK, mouthOf, type Run } from './run.ts';
-import { flameHeight, roomAt, WINDOW_INSET, sizzle, pupY, sockPup, STOVE_DRAFT, toasterHeat, toastPoses, type World } from './world.ts';
+import { flameHeight, roomAt, WINDOW_INSET, sizzle, pupY, sockPup, STOVE_DRAFT, toasterHeat, toastPoses } from './world.ts';
 import { gustPower, gustWarning, lightning, stoveHeat } from './world.ts';
 import type { PullCord, Storm, Stove, Toaster } from './world.ts';
 import { birdPose, type BugKind, bugPose, CEILING, catPose, fanPower, FLOOR, VACUUM_DRAFT, VACUUM_HEIGHT } from './world.ts';
@@ -96,18 +96,11 @@ export function render(display: Display, scene: Scene): void {
   ctx.scale(scale, scale);
   ctx.translate(-left + Math.sin(time * 90) * shake, -top + Math.cos(time * 77) * shake);
 
-  // Lightning shows a dark room for a moment.
-  const flash = (room: Room) =>
-    world.storms.reduce(
-      (most, s) => (s.x >= room.x0 && s.x < room.x1 && visible(s.x, s.x + s.w) ? Math.max(most, lightning(s, world.time)) : most),
-      0,
-    );
-  const isDark = (room: Room) => room.dark && flash(room) < 0.3;
   const paletteAt = (x: number): Palette => {
     const room = roomAt(world, x);
-    return paletteFor(room.palette, isDark(room));
+    return paletteFor(room.palette, room.dark);
   };
-  const darkAt = (x: number) => isDark(roomAt(world, x));
+  const darkAt = (x: number) => roomAt(world, x).dark;
 
   // Things sway as the plane goes by. Distance past them stands in for time, as
   // the plane never stops or turns back.
@@ -118,13 +111,13 @@ export function render(display: Display, scene: Scene): void {
     return Math.exp(-past / 210) * Math.sin(past / 27) * closeness;
   };
   for (const room of world.rooms) {
-    if (visible(room.x0, room.x1)) drawRoom(ctx, world, room, isDark(room), left, right, top, viewH, time);
+    if (visible(room.x0, room.x1)) drawRoom(ctx, scene, room, left, right, top, viewH, time);
   }
   for (const o of world.doors) {
     if (visible(o.x - 300, o.x + 330)) drawDoor(ctx, o, world);
   }
   for (const s of world.storms) {
-    if (visible(s.x, s.x + s.w)) drawWindow(ctx, s, paletteAt(s.x), world.time, time, darkAt(s.x), wake, left);
+    if (visible(s.x, s.x + s.w)) drawWindow(ctx, s, paletteAt(s.x), world.time, time, darkAt(s.x), wake, left, right);
   }
   for (const a of world.performers) {
     if (a.kind === 'painter' && visible(a.x - 60, a.x + 260)) drawFreshPaint(ctx, a, paletteAt(a.x));
@@ -278,7 +271,9 @@ export function render(display: Display, scene: Scene): void {
   }
 }
 
-function drawRoom(ctx: Ctx, world: World, room: Room, dark: boolean, left: number, right: number, top: number, viewH: number, time: number): void {
+function drawRoom(ctx: Ctx, scene: Scene, room: Room, left: number, right: number, top: number, viewH: number, time: number): void {
+  const { world } = scene.run;
+  const { dark } = room;
   const p = paletteFor(room.palette, dark);
   const x0 = Math.max(room.x0, left - 20);
   const x1 = Math.min(room.x1, right + 20);
@@ -346,7 +341,7 @@ function drawRoom(ctx: Ctx, world: World, room: Room, dark: boolean, left: numbe
   for (const { kind, x, drop } of backdrop(world, room, x0, x1)) {
     ctx.save();
     ctx.translate(0, drop);
-    drawDecor(ctx, x, kind, faded, dark, time);
+    drawDecor(ctx, x, kind, faded, dark, scene);
     ctx.restore();
   }
 
@@ -491,7 +486,8 @@ function drawFrame(ctx: Ctx, x: number, y: number, w: number, h: number, p: Pale
   ctx.fillStyle = p.decor;
 }
 
-function drawDecor(ctx: Ctx, x: number, kind: number, p: Palette, dark: boolean, time: number): void {
+function drawDecor(ctx: Ctx, x: number, kind: number, p: Palette, dark: boolean, scene: Scene): void {
+  const { time } = scene;
   ctx.fillStyle = p.decor;
   switch (kind) {
     case 0: // Painting of a sun and a hill.
@@ -750,6 +746,12 @@ function drawDecor(ctx: Ctx, x: number, kind: number, p: Palette, dark: boolean,
       ctx.fillStyle = p.wall;
       polygon(ctx, [[x + 60, 420], [x + 190, 170], [x + 222, 170], [x + 92, 420]]);
       polygon(ctx, [[x + 112, 420], [x + 242, 170], [x + 254, 170], [x + 124, 420]]);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x + 12, 142, 276, 306);
+      ctx.clip();
+      drawReflection(ctx, scene, x + 12, 142, 276, 306);
+      ctx.restore();
       break;
     case 7: { // Gears.
       for (const [gx, gy, gr] of [[80, 250, 56], [172, 316, 38]] as const) {
@@ -781,17 +783,35 @@ const scatter = (i: number) => Math.abs(Math.sin(i * 12.9898 + 4.1) * 43758.5453
 const RISING = { left: 0.35, right: 0.35, top: 0.4, bottom: 0.08 };
 
 /** A tall window with a storm outside, and curtains that show the wind. */
-function drawWindow(ctx: Ctx, s: Storm, p: Palette, worldTime: number, time: number, dark: boolean, wake: Wake, left: number): void {
+function drawWindow(ctx: Ctx, s: Storm, p: Palette, worldTime: number, time: number, dark: boolean, wake: Wake, left: number, right: number): void {
   const power = gustPower(s, worldTime);
   const warning = gustWarning(s, worldTime);
-  const flash = lightning(s, worldTime);
   const x = s.x + WINDOW_INSET;
   const w = s.w - WINDOW_INSET * 2;
   const top = CEILING + 34;
   const bottom = FLOOR - 26;
   const direction = Math.sign(s.push);
+  // Lightning needs its window in view: without one, it looks as if the lights are faulty.
+  const inView = (Math.min(right, x + w) - Math.max(left, x)) / Math.min(w, right - left);
+  const flash = lightning(s, worldTime) * Math.max(0, Math.min(1, (inView - 0.35) / 0.3));
 
   ctx.save();
+  if (flash > 0) {
+    // Its light spills onto the wall, strongest by the glass.
+    const reach = w / 2 + 330;
+    ctx.save();
+    ctx.translate(x + w / 2, (top + bottom) / 2);
+    ctx.scale(1, 0.8);
+    const spill = ctx.createRadialGradient(0, 0, w * 0.3, 0, 0, reach);
+    spill.addColorStop(0, FLASH);
+    spill.addColorStop(1, `${FLASH}00`);
+    ctx.fillStyle = spill;
+    ctx.globalAlpha = flash * (dark ? 0.42 : 0.5);
+    ctx.beginPath();
+    ctx.rect(-reach, (CEILING - (top + bottom) / 2) / 0.8, reach * 2, (FLOOR - CEILING) / 0.8);
+    ctx.fill();
+    ctx.restore();
+  }
   ctx.fillStyle = p.decor2;
   box(ctx, x - 14, top - 14, w + 28, bottom - top + 28, 12);
   ctx.fill();
@@ -800,17 +820,12 @@ function drawWindow(ctx: Ctx, s: Storm, p: Palette, worldTime: number, time: num
   ctx.rect(x, top, w, bottom - top);
   ctx.clip();
   const sky = blend(p.decor, '#3a4a78', 0.72);
-  ctx.fillStyle = blend(sky, '#ffffff', flash * 0.45);
+  ctx.fillStyle = blend(sky, FLASH, flash * 0.45);
   ctx.fillRect(x, top, w, bottom - top);
   // Clouds, then the street.
   ctx.fillStyle = blend(sky, '#1d2647', 0.3);
   for (let cx = 40, i = 0; cx < w + 40; cx += 93, i++) circle(ctx, x + cx + Math.sin(time * 0.3 + cx) * 10, top + (i % 2 ? 13 : 32), i % 2 ? 72 : 64);
-  if (flash > 0.15) {
-    ctx.fillStyle = '#fff6c2';
-    const bx = x + 40 + ((Math.floor(worldTime / s.period + s.phase) * 97) % (w - 100));
-    const bolt: Point[] = [[bx, top + 70], [bx + 34, top + 70], [bx + 14, top + 160], [bx + 38, top + 160]];
-    polygon(ctx, [...bolt, [bx - 18, top + 300], [bx - 2, top + 190], [bx - 24, top + 190]]);
-  }
+  drawBolt(ctx, x + 40 + ((Math.floor(worldTime / s.period + s.phase) * 97) % (w - 100)), top + 60, flash);
   drawView(ctx, x, x + w, bottom, left, sky, flash, direction * power * 14 + Math.sin(time * 9) * (2 + power * 5));
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 3;
@@ -847,7 +862,7 @@ function drawWindow(ctx: Ctx, s: Storm, p: Palette, worldTime: number, time: num
   }
 
   // Curtains stir as a warning, then stream out with the gust.
-  const cloth = blend(p.decor2, '#ffffff', dark ? 0.12 : 0.5);
+  const cloth = blend(blend(p.decor2, '#ffffff', dark ? 0.12 : 0.5), FLASH, flash * 0.4);
   const fold = p.decor2;
   for (const edge of [x - 26, x + w - 44]) {
     const flutter = Math.sin(time * 15 + edge) * (warning * 9 + power * 13) + wake(edge + 35, 400) * 34;
@@ -2207,9 +2222,26 @@ function drawTrinket(ctx: Ctx, s: Solid, p: Palette, rock: number): void {
   ctx.restore();
 }
 
+/** The frog in a mirror, which must be clipped to its glass. However high the plane is, it can be seen in there. */
+function drawReflection(ctx: Ctx, scene: Scene, x: number, y: number, w: number, h: number): void {
+  if (scene.intro !== null) return;
+  const crumpled = scene.crashTime !== null;
+  const from = crumpled ? scene.crashPose : scene.run.plane;
+  if (from.x < x - 110 || from.x > x + w + 60) return;
+  const up = (FLOOR - from.y) / (FLOOR - CEILING);
+  ctx.save();
+  // Smaller, and set back from the real one so both can be seen.
+  ctx.globalAlpha = 0.6;
+  ctx.translate(from.x + 34, y + h - 24 - up * (h - 62));
+  ctx.scale(0.85, 0.85);
+  ctx.translate(-from.x, -from.y);
+  if (crumpled) drawCrumple(ctx, scene.crashPose, scene.time);
+  else drawPlane(ctx, scene, 0);
+  ctx.restore();
+}
+
 /** A pale full-length mirror, with the frog going by in it. */
 function drawMirror(ctx: Ctx, m: Mirror, p: Palette, scene: Scene): void {
-  const { plane } = scene.run;
   ctx.fillStyle = p.decor;
   box(ctx, m.x - 9, m.y - 9, m.w + 18, m.h + 18, m.w / 2 + 9);
   ctx.fill();
@@ -2220,14 +2252,7 @@ function drawMirror(ctx: Ctx, m: Mirror, p: Palette, scene: Scene): void {
   ctx.clip();
   ctx.fillStyle = p.wall;
   polygon(ctx, [[m.x + 10, m.y + m.h], [m.x + m.w * 0.55, m.y], [m.x + m.w * 0.72, m.y], [m.x + 40, m.y + m.h]]);
-  if (scene.crashTime === null && Math.abs(plane.x - m.x - m.w / 2) < m.w + 80) {
-    // Smaller, and set back from the real one so both can be seen.
-    ctx.globalAlpha = 0.6;
-    ctx.translate(plane.x + 34, plane.y - 26);
-    ctx.scale(0.85, 0.85);
-    ctx.translate(-plane.x, -plane.y);
-    drawPlane(ctx, scene, 0);
-  }
+  drawReflection(ctx, scene, m.x, m.y, m.w, m.h);
   ctx.restore();
 }
 

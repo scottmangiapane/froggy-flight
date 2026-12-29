@@ -39,9 +39,22 @@ function drawFence(ctx: Ctx, x0: number, x1: number, shift: number, ground: numb
   }
 }
 
+/** The colour of lightning: a cold, pale blue. */
+export const FLASH = '#dbe8ff';
+
+/** A bolt that fades along with its flash. */
+export function drawBolt(ctx: Ctx, x: number, y: number, flash: number): void {
+  if (flash === 0) return;
+  ctx.save();
+  ctx.fillStyle = FLASH;
+  ctx.globalAlpha = Math.min(1, flash * 2);
+  polygon(ctx, [[x, y], [x + 36, y], [x + 16, y + 92], [x + 42, y + 92], [x - 20, y + 245], [x - 2, y + 122], [x - 26, y + 122]]);
+  ctx.restore();
+}
+
 /** The same street, seen from indoors through a window. Sway is how far the wind bends the trees. */
 export function drawView(ctx: Ctx, x0: number, x1: number, ground: number, left: number, sky: string, flash: number, sway: number): void {
-  const shade = (dark: number) => blend(blend(sky, '#141c3c', dark), '#ffffff', flash * 0.3);
+  const shade = (dark: number) => blend(blend(sky, '#141c3c', dark), FLASH, flash * 0.3);
   const far = left * 0.75;
   ctx.fillStyle = shade(0.2);
   for (const [i, x] of spaced(x0 - far, x1 - far, 300)) circle(ctx, x + far, ground + 120 + (i & 1) * 35, 270);
@@ -65,11 +78,12 @@ export const glassSky = (p: Palette, dark: boolean): string => blend(p.decor2, d
 export function drawGlasshouse(ctx: Ctx, p: Palette, [x0, x1, y0]: [number, number, number], left: number, right: number, dark: boolean, time: number, now: number): void {
   const flash = skyFlash(now);
   const night = glassSky(p, dark);
-  const sky = blend(night, '#ffffff', flash * 0.3);
+  const sky = blend(night, FLASH, flash * 0.3);
   ctx.fillStyle = sky;
   ctx.fillRect(x0, y0, x1 - x0 + 1, FLOOR - y0);
   ctx.fillStyle = blend(sky, '#1d2647', 0.2);
   ctx.fillRect(x0, y0, x1 - x0 + 1, CEILING - 12 - y0);
+  drawBolt(ctx, left + 300 + ((Math.floor(now / 7.3) * 197) % 700), CEILING + 20, flash);
   const cloud = left * 0.85;
   for (const [i, x] of spaced(x0 - cloud, x1 - cloud, 150)) circle(ctx, x + cloud + Math.sin(time * 0.25 + i) * 12, CEILING - 12 + scatter(i) * 14, 76 + scatter(i * 3) * 18);
   drawView(ctx, x0, x1, FLOOR, left, blend(night, '#ffffff', dark ? 0 : 0.12), flash, Math.sin(time * 1.6) * 5);
@@ -104,16 +118,11 @@ export function drawGlasshouse(ctx: Ctx, p: Palette, [x0, x1, y0]: [number, numb
 /** A stormy night over somebody's garden. The nearer something is, the faster it goes by. */
 export function drawOutside(ctx: Ctx, room: Room, p: Palette, [x0, x1, y0, y1]: [number, number, number, number], left: number, time: number, now: number): void {
   const flash = skyFlash(now);
-  const lit = (color: string) => blend(color, '#ffffff', flash * 0.3);
+  const lit = (color: string) => blend(color, FLASH, flash * 0.3);
   ctx.fillStyle = lit(p.wall);
   ctx.fillRect(x0, y0, x1 - x0 + 1, y1 - y0);
 
-  if (flash > 0.15) {
-    ctx.fillStyle = '#fff6c2';
-    const bx = left + 300 + ((Math.floor(now / 7.3) * 197) % 700);
-    const top = CEILING + 40;
-    polygon(ctx, [[bx, top], [bx + 40, top], [bx + 18, top + 95], [bx + 46, top + 95], [bx - 20, top + 250], [bx - 2, top + 130], [bx - 28, top + 130]]);
-  }
+  drawBolt(ctx, left + 300 + ((Math.floor(now / 7.3) * 197) % 700), CEILING + 40, flash);
 
   // Low cloud, which is as high as a paper plane can go.
   const sky = left * 0.8;

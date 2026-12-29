@@ -1411,12 +1411,13 @@ const drawCannon: Artist = (ctx, g, { p, dark, now }) => {
     ctx.globalAlpha = clamp01((1.4 - ball.f) / 0.12);
     ctx.translate(ball.x, ball.y);
     ctx.rotate(-ball.f * 9);
-    if (dark) drawGlow(ctx, 0, 0, 40, '#ffffff');
+    // As bright as anything else that's thrown, even with the lights off.
+    if (dark) drawGlow(ctx, 0, 0, 44, '#ff5d8f');
     ctx.fillStyle = p.solid;
     circle(ctx, 0, 0, CANNON.ball + 1);
-    ctx.fillStyle = night('#ff5d8f', dark);
+    ctx.fillStyle = '#ff5d8f';
     circle(ctx, 0, 0, CANNON.ball - 3);
-    ctx.fillStyle = whiteIn(dark);
+    ctx.fillStyle = '#ffffff';
     ctx.fillRect(-CANNON.ball + 4, -3.5, CANNON.ball * 2 - 8, 7);
     ctx.restore();
   }

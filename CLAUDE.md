@@ -56,6 +56,8 @@ The other way round too: whatever looks solid can be hit, apart from the backgro
 Something solid only fades if it comes or goes with nothing in the way to hide it, like the sheep, or the cat behind its flap.
 If something does hide it, it slides behind that instead, like the train in its tunnels. Light, air and smoke always fade, and are never cut off at an edge.
 Light switches are instant.
+Lightning never changes a room's own colours, as that looks like faulty lights. It glows from a window that's well in view.
+Anything thrown keeps its full colour in the dark, with a glow.
 
 ## Beginners
 
