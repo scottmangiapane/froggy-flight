@@ -55,6 +55,8 @@ export interface Scene {
   music: boolean;
   chosen: Choice;
   /** Seconds since the crash, or null while flying. */
+  /** Whether the sound and music buttons are showing. */
+  buttons: boolean;
   crashTime: number | null;
   crashPose: CrashPose;
   /** How far the longest flight got, if that's worth marking. */
@@ -271,7 +273,7 @@ export function render(display: Display, scene: Scene): void {
   }
   if (scene.paused) drawPaused(display);
   else if (scene.crashTime === null && scene.intro === null) drawPauseButton(display, palette);
-  if (scene.paused || scene.intro === 0) {
+  if (scene.buttons) {
     drawSoundButton(display, palette, scene.sound);
     // It makes no difference while everything is muted.
     drawMusicButton(display, palette, scene.music, scene.sound);

@@ -5,6 +5,10 @@ import { HUMS, type Hum, type HumName, noiseBuffer, SOUNDS, type SoundName, Voic
 import { roomAt, type World } from './world.ts';
 
 const VOLUME = 1.3;
+/** Brings the whole mix up to about -16 LUFS, which is usual for phone games. Measure it again after changing any volumes. */
+const LOUDNESS = 1.65;
+/** Peaks are rounded off between these, as anything over 1 would crackle. */
+const [ROUNDED, LOUDEST] = [0.6, 0.88];
 /** The house is quieter than the frog. */
 const HOUSE = 0.75;
 /** The music stays well behind everything else. */
@@ -93,7 +97,12 @@ export class Sound {
     limiter.ratio.value = 8;
     limiter.attack.value = 0.003;
     limiter.release.value = 0.16;
-    this.master.connect(limiter).connect(ctx.destination);
+    // The shaper only takes numbers up to 1, so everything is made smaller first.
+    const boost = ctx.createGain();
+    boost.gain.value = LOUDNESS / SHAPED;
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = roundedPeaks();
+    this.master.connect(limiter).connect(boost).connect(shaper).connect(ctx.destination);
     const tone = ctx.createBiquadFilter();
     tone.type = 'lowpass';
     tone.frequency.value = 12000;
@@ -186,6 +195,20 @@ export class Sound {
     source.start(at);
     return { gain, pan };
   }
+}
+
+/** The loudest that goes into the shaper. */
+const SHAPED = 4;
+/** Leaves quiet sound exactly as it is, and eases loud sound towards a ceiling. */
+function roundedPeaks(): Float32Array<ArrayBuffer> {
+  const curve = new Float32Array(4097);
+  const room = LOUDEST - ROUNDED;
+  for (let i = 0; i < curve.length; i++) {
+    const x = ((i / (curve.length - 1)) * 2 - 1) * SHAPED;
+    const over = Math.abs(x) - ROUNDED;
+    curve[i] = over <= 0 ? x : Math.sign(x) * (ROUNDED + room * Math.tanh(over / room));
+  }
+  return curve;
 }
 
 const panOf = (dx: number) => Math.max(-0.7, Math.min(0.7, dx / 900));

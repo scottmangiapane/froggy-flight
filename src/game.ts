@@ -105,7 +105,7 @@ export class Game {
 
   /** The sound and music buttons are only there when nothing's happening. */
   private get showsSound(): boolean {
-    return this.paused || this.state === 'waiting';
+    return this.paused || this.state === 'waiting' || (this.state === 'crashed' && this.crashTime > RESTART_DELAY);
   }
 
   toggleSound(): void {
@@ -193,6 +193,7 @@ export class Game {
       sound: this.sound.enabled,
       music: this.sound.musicEnabled,
       chosen: this.chosen,
+      buttons: this.showsSound,
       crashTime: this.state === 'crashed' ? this.crashTime : null,
       crashPose: this.crash,
       wipe: this.wipe,
@@ -297,6 +298,7 @@ export class Game {
   }
 
   private restart(): void {
+    this.chosen = null;
     this.run = newRun(this.beginner, this.opening);
     this.record = this.farthest;
     this.passedAt = null;

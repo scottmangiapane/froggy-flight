@@ -454,7 +454,7 @@ export function createWorld(seed: number, gentle = false): World {
     storms: [],
     doors: [],
     plants: [],
-    bugs: [{ kind: 'fly', x: 360, y: mix(290, 380, rng()), phase: 0, reach: 100, state: 'free' }],
+    bugs: [{ kind: 'fly', x: 360, y: mix(290, 380, rng()), phase: 0, reach: TONGUE, state: 'free' }],
     cats: [],
   };
   return world;
@@ -1331,7 +1331,7 @@ const PAIRS: ReadonlySet<string> = new Set([
 ]);
 
 /** How far the frog's tongue reaches: further than a real frog's, as that's more fun. */
-const tongue = (d: number) => mix(130, 104, d);
+const TONGUE = 104;
 
 /** What hangs from each room's ceiling. */
 const HANGINGS: Record<Exclude<Theme, 'outside'>, 'pipes' | 'beam' | 'chandelier' | 'lanterns' | 'flowers' | 'pinata' | 'hoist' | 'exitsign' | 'rings'> = {
@@ -1410,7 +1410,7 @@ function addChunk(w: World): void {
   const bug = (bx: number, y: number, kind: BugKind = 'fly') => {
     // Now and then a fly turns out to be a dragonfly.
     if (kind === 'fly' && d > 0.2 && rng() < 0.08) kind = 'dragonfly';
-    w.bugs.push({ kind, x: bx, y, phase: rng() * 7, reach: tongue(d), state: 'free' });
+    w.bugs.push({ kind, x: bx, y, phase: rng() * 7, reach: TONGUE, state: 'free' });
   };
   const bookcase = (bx: number, width: number, height: number) =>
     w.solids.push({ kind: 'bookcase', x: bx, y: FLOOR - height, w: width, h: height });
@@ -2560,7 +2560,7 @@ function addOutside(w: World): void {
   const start = addDoor(w, 1);
   w.rooms.push({ x0: house.x1, x1: Infinity, index: house.index + 1, palette: OUTSIDE_PALETTE, theme: 'outside', dark: false });
   const bug = (x: number, y: number) =>
-    w.bugs.push({ kind: rng() < 0.3 ? 'moth' : 'fly', x, y, phase: rng() * 7, reach: tongue(d), state: 'free' });
+    w.bugs.push({ kind: rng() < 0.3 ? 'moth' : 'fly', x, y, phase: rng() * 7, reach: TONGUE, state: 'free' });
   bug(start + 420, mix(300, 460, rng()));
   const gadget = (kind: GadgetKind, x: number, y: number, size: number, period = 1) =>
     w.gadgets.push({ kind, x, y, size, period, phase: rng(), look: Math.floor(rng() * LOOKS), t: -1, startledAt: -9, poppedAt: -9 });
