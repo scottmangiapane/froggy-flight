@@ -4,7 +4,7 @@ import type { Input } from './input.ts';
 import { LANDED, LAUNCH_SECONDS } from './intro.ts';
 import { platform } from './platform.ts';
 import { HOP_OUT, HOP_REACH } from './recovery.ts';
-import { type Choice, onMusicButton, onPauseButton, onSoundButton, render } from './render.ts';
+import { type Choice, onMusicButton, onPauseButton, onSoundButton, render, viewOf } from './render.ts';
 import { type Catch, createRun, FLIGHT_Y, hitsAt, score, stepRun, type Run } from './run.ts';
 import type { Sound } from './sound.ts';
 import type { SoundName } from './synth.ts';
@@ -171,7 +171,7 @@ export class Game {
       this.crashTime += dt;
       this.fall(dt);
       stepWorld(this.run.world, this.run.plane, dt);
-      this.sound.update(this.run.world, this.run.plane, false, this.time);
+      this.sound.update(this.run.world, this.run.plane, false, this.time, undefined, viewOf(this.display, this.run.plane.x));
       if (pressed && this.crashTime > RESTART_DELAY) this.restart();
     }
     if (this.state === 'flying') this.fly(dt);
@@ -240,7 +240,7 @@ export class Game {
     if (run.flips > flips) sound.play('click');
     if (run.pops === pops && run.bounces === bounces && run.lastScare !== lastScare) sound.play('nearMiss');
     if (run.bounces > bounces || run.flips > flips || run.pops > pops) platform.haptic();
-    sound.update(world, plane, true, this.time);
+    sound.update(world, plane, true, this.time, undefined, viewOf(this.display, this.run.plane.x));
     if (run.crashed) this.end();
   }
 

@@ -69,7 +69,7 @@ export const POP_LIFT = 95;
 const SCARY: readonly GadgetKind[] = [
   'train', 'jackbox', 'mobile', 'tuba', 'trombone', 'metronome', 'flytrap', 'beehive', 'ghost', 'bat', 'spider', 'knight',
   'fish', 'chef', 'drone', 'skipper', 'sheep', 'dog', 'umbrella',
-  'line', 'hose', 'tubeman', 'owl', 'hoops', 'cannon', 'pool', 'cattree',
+  'line', 'hose', 'tubeman', 'owl', 'hoops', 'cannon', 'pool', 'cattree', 'mower', 'bin',
 ];
 export const isScary = (g: Gadget) => SCARY.includes(g.kind);
 
@@ -178,6 +178,15 @@ export function mowerPose(g: Gadget, time: number): { x: number; lean: number } 
   return { x: g.x + Math.cos(a) * g.size, lean: Math.max(-1, Math.min(1, -Math.sin(a) * 3)) };
 }
 
+/** Where its middle is now, for things that travel along the ground. */
+export function middleOf(g: Gadget, time: number): number {
+  if (g.kind === 'bin') return binPose(g, time).x;
+  if (g.kind !== 'mower') return g.x;
+  // Its handle sticks out behind.
+  const { x, lean } = mowerPose(g, time);
+  return x - lean * 42;
+}
+
 /** Whether the frogs on the pond have seen who's coming. */
 export const waving = (g: Gadget) => g.t >= 0 && g.t < 3.5;
 
@@ -196,7 +205,13 @@ export function binPose(g: Gadget, time: number): { x: number; lid: number; lean
   const flap = Math.abs(Math.sin(time * 5 + g.phase * 6));
   if (g.t < 0.5) return { x: g.x, lid: 0.12 + flap * 0.25, lean: Math.sin(time * 9) * 0.03 };
   const slowing = Math.exp(-(g.t - 0.5) * 0.6);
-  return { x: g.x + 400 * (1 - slowing), lid: 0.12 + flap * (0.2 + 0.9 * slowing), lean: 0.1 * slowing + Math.sin(time * 13) * 0.05 * slowing };
+  // The wind takes a moment to throw the lid right open.
+  const caught = clamp01((g.t - 0.5) / 0.35);
+  return {
+    x: g.x + 400 * (1 - slowing),
+    lid: 0.12 + flap * mix(0.25, 0.2 + 0.9 * slowing, caught),
+    lean: mix(Math.sin(time * 9) * 0.03, 0.1 * slowing + Math.sin(time * 13) * 0.05 * slowing, caught),
+  };
 }
 
 const OWL_WAKE = 0.65;

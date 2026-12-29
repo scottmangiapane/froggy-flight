@@ -1,4 +1,4 @@
-import { bandNear, type Hums, Listener, loudness, humsAround } from './listen.ts';
+import { bandNear, type Hums, Listener, loudness, humsAround, type View } from './listen.ts';
 import { Music } from './music.ts';
 import type { Plane } from './plane.ts';
 import { HUMS, type Hum, type HumName, noiseBuffer, SOUNDS, type SoundName, Voice } from './synth.ts';
@@ -157,9 +157,9 @@ export class Sound {
   }
 
   /** Call every frame with whatever is around the plane. */
-  update(world: World, plane: Plane, flying: boolean, clock = world.time, at = this.ctx?.currentTime ?? 0): void {
+  update(world: World, plane: Plane, flying: boolean, clock = world.time, at = this.ctx?.currentTime ?? 0, view?: View): void {
     // Keeps listening while muted, so nothing goes off late when it's turned back on.
-    const cues = this.listener.hear(world, plane, clock);
+    const cues = this.listener.hear(world, plane, clock, view);
     // After a crash, the house goes quiet.
     if (flying) this.flewAt = clock;
     const loud = Math.max(0, 1 - (clock - this.flewAt) / QUIETEN);

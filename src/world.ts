@@ -680,6 +680,14 @@ export function lightning(s: Storm, time: number): number {
   return glare(cycle(s, time));
 }
 
+/** The same, but only as bright as the window is in view. Without its window, it looks as if the lights are faulty. */
+export function lightningSeen(s: Storm, time: number, left: number, right: number): number {
+  const x = s.x + WINDOW_INSET;
+  const w = s.w - WINDOW_INSET * 2;
+  const inView = (Math.min(right, x + w) - Math.max(left, x)) / Math.min(w, right - left);
+  return lightning(s, time) * clamp01((inView - 0.35) / 0.3);
+}
+
 /** How strongly the stove's heat rises: none during a burst, then it builds up again gently. */
 export function stoveHeat(s: Stove, time: number): number {
   const t = cycle(s, time);
@@ -980,6 +988,9 @@ export const PLATE_RADIUS = 44;
 /** From an athlete's chest to their feet, tucked up behind them on the bar. */
 export const TUCKED = 148;
 
+/** How far down a bed is pushed, this many seconds after something lands on it. */
+export const bedGive = (since: number): number => (since < 0.6 ? Math.sin(since * 22) * 14 * (1 - since / 0.6) : 0);
+
 /** How far through a lift they are, 0 to 1, and the height of the barbell or their chest. */
 export function performerPose(a: Performer, time: number): { u: number; y: number } {
   const wave = 0.5 - 0.5 * Math.cos((time / a.period + a.phase) * Math.PI * 2);
@@ -988,7 +999,12 @@ export function performerPose(a: Performer, time: number): { u: number; y: numbe
   if (a.kind === 'bench') return { u, y: a.y - mix(74, 158, u) };
   if (a.kind === 'jumper') {
     // Feet: a quick hop up, and down again. Never so high that there's no way over.
-    const hop = (((time / a.period + a.phase) % 1) + 1) % 1;
+    const c = ((((time / a.period + a.phase) % 1) + 1) % 1) * a.period;
+    const air = airTime(JUMP * 4);
+    const rest = a.period - air;
+    // Sinks into the bed as it gives, then up again.
+    if (c < rest) return { u: 0, y: a.y + Math.max(0, bedGive(c)) };
+    const hop = (c - rest) / air;
     return { u: 4 * hop * (1 - hop), y: a.y - JUMP * 4 * hop * (1 - hop) };
   }
   // Stays well above their head, so there's always a way between.
@@ -1666,7 +1682,7 @@ function addChunk(w: World): void {
       // Over them, or bounce off the free end.
       const x = vent() + 20;
       const width = addBed(w, 'bed', x, 400);
-      busy('jumper', x + 85, FLOOR - BED_KINDS.bed.height, mix(1.12, 0.98, d));
+      busy('jumper', x + 85, FLOOR - BED_KINDS.bed.height, mix(1.02, 0.92, d));
       bug(x + width + 60, range(360, 420));
       finish(x + width + 60, 170);
       break;

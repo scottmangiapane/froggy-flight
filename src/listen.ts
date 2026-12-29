@@ -6,7 +6,7 @@ import type { Plane } from './plane.ts';
 import type { HumName, SoundName } from './synth.ts';
 import { FLOOR,
   ballPose, birdPose, catBookPose, catPose, cuckooPose, difficulty, dishPose, DOMINO_WOBBLE, dominoPoses, fanPower,
-  flameHeight, gustPower, lightning, performerPose, personPose, pillowChild, pillowPose, sizzle, skyFlash, swingPose, sockPup, toastPoses, updraft, vacuumX, windAt,
+  flameHeight, gustPower, lightningSeen, performerPose, personPose, pillowChild, pillowPose, sizzle, skyFlash, swingPose, sockPup, toastPoses, updraft, vacuumX, windAt,
   type World,
 } from './world.ts';
 
@@ -20,6 +20,12 @@ export interface Cue {
 }
 
 export type Hums = Partial<Record<HumName, { x: number; volume: number }>>;
+
+/** The part of the world that's on screen. */
+export interface View {
+  left: number;
+  right: number;
+}
 
 /** How far away things can be heard: further ahead, where they can be seen coming. */
 const AHEAD = 950;
@@ -40,7 +46,7 @@ export class Listener {
   private cues: Cue[] = [];
 
   /** Call once a frame. Returns whatever just started. The clock is the one furniture is drawn by. */
-  hear(world: World, plane: Plane, clock = world.time): Cue[] {
+  hear(world: World, plane: Plane, clock = world.time, view: View = { left: plane.x - 400, right: plane.x + 900 }): Cue[] {
     this.cues = [];
     const now = world.time;
     const near = <T extends { x: number }>(things: T[], width = 0) =>
@@ -67,7 +73,7 @@ export class Listener {
       this.on(s, 'fire', flameHeight(s, now) > 0, 'whoosh', s.x);
       this.on(s, 'sizzle', sizzle(s, now) > 0, 'sizzle', s.x);
     }
-    for (const s of near(world.storms, 400)) this.on(s, 'flash', lightning(s, now) > 0, 'thunder', s.x + s.w / 2, 0.8);
+    for (const s of near(world.storms, 400)) this.on(s, 'flash', lightningSeen(s, now, view.left, view.right) > 0.1, 'thunder', s.x + s.w / 2, 0.8);
     for (const r of world.rooms) {
       if (r.theme === 'outside' && r.x0 < plane.x + 400 && r.x1 > plane.x) this.on(r, 'flash', skyFlash(now) > 0, 'thunder', plane.x + 200, 0.8);
     }
@@ -99,6 +105,8 @@ export class Listener {
       }
       if (a.kind === 'jumper') this.each(a, 'hop', turn, 'puff', a.x, 0.55);
       else if (a.kind === 'bench') this.on(a, 'top', performerPose(a, now).u > 0.98, 'clink', a.x, 0.7);
+      else if (a.kind === 'chinups') this.on(a, 'pull', now / a.period + a.phase - turn < 0.5, 'creak', a.x, 0.35);
+      else if (a.kind === 'painter') this.each(a, 'stroke', Math.floor((now / a.period + a.phase) * 2), 'roll', a.x, 0.5);
       else if (a.kind === 'pillows') {
         const { f, from } = pillowPose(a);
         const { x } = pillowChild(a, from);

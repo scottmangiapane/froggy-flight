@@ -3,18 +3,17 @@ import { drawBolt, FLASH, drawBricks, drawDoor, drawGlasshouse, drawOutside, gla
 import type { Display } from './display.ts';
 import { blend, paletteFor, type Palette } from './palettes.ts';
 import { introPose, LAUNCH_SECONDS, LAUNCH_SPEED, SHELF, TERRARIUM } from './intro.ts';
-import { drawArm, drawChair, drawHead, drawPersonArm, drawPersonBody, drawSurprise, features, figure, GASP_SECONDS, hairIn, skinIn, TROUSERS, type Watched } from './draw-people.ts';
+import { drawArm, drawChair, blinking, crashFace, drawHead, drawPersonArm, drawPersonBody, drawSurprise, features, figure, GASP_SECONDS, hairIn, skinIn, TROUSERS, type Watched } from './draw-people.ts';
 import { drawGadget, drawGadgetBehind } from './draw-gadgets.ts';
 import { drawOverheadSolid } from './draw-overhead.ts';
 import { DOG, drawCatHead, drawPupHead, drawSock, furIn } from './draw-pets.ts';
 import { drawRoomDecor, drawRoomSolid } from './draw-rooms.ts';
-import type { Plane } from './plane.ts';
 import { recoveryPose } from './recovery.ts';
 import { box, circle, type Ctx, drawGlow, line, outline, type Point, polygon } from './shapes.ts';
 import { DARK_AIR, softAir, softSpray } from './soft.ts';
 import { type Catch, MAX_STREAK, mouthOf, type Run } from './run.ts';
 import { flameHeight, roomAt, WINDOW_INSET, sizzle, pupY, sockPup, STOVE_DRAFT, toasterHeat, toastPoses } from './world.ts';
-import { gustPower, gustWarning, lightning, stoveHeat } from './world.ts';
+import { gustPower, gustWarning, lightningSeen, bedGive, stoveHeat } from './world.ts';
 import type { PullCord, Storm, Stove, Toaster } from './world.ts';
 import { birdPose, type BugKind, bugPose, CEILING, catPose, fanPower, FLOOR, VACUUM_DRAFT, VACUUM_HEIGHT } from './world.ts';
 import { SWING_RADIUS, swingPose, VACUUM_WIDTH, vacuumX, WORLD_HEIGHT, WORLD_TOP } from './world.ts';
@@ -68,16 +67,26 @@ export interface Scene {
   wipe: number;
 }
 
+const scaleOf = ({ width, height }: Display): number =>
+  Math.min(height / WORLD_HEIGHT, width / (width > height ? MIN_VIEW_WIDTH : MIN_VIEW_WIDTH_UPRIGHT));
+
+/** The part of the world that's on screen while flying. */
+export function viewOf(display: Display, planeX: number): { left: number; right: number } {
+  const across = display.width / scaleOf(display);
+  const left = planeX - across * PLANE_SCREEN_X;
+  return { left, right: left + across };
+}
+
 export function render(display: Display, scene: Scene): void {
   const { ctx, width, height } = display;
   const { run, time } = scene;
   const { world, plane } = run;
   const watched: Watched = scene.crashTime === null ? plane : { ...plane, x: scene.crashPose.x, y: scene.crashPose.y, down: scene.crashTime };
-  const scale = Math.min(height / WORLD_HEIGHT, width / (width > height ? MIN_VIEW_WIDTH : MIN_VIEW_WIDTH_UPRIGHT));
+  const scale = scaleOf(display);
   const viewW = width / scale;
   const viewH = height / scale;
   // Starts further back, then gets up to speed just as the flight begins.
-  const usual = plane.x - viewW * PLANE_SCREEN_X;
+  const usual = viewOf(display, plane.x).left;
   let left = usual;
   if (scene.intro !== null) {
     const back = Math.max(110, usual - (SHELF.x - 24));
@@ -796,9 +805,7 @@ function drawWindow(ctx: Ctx, s: Storm, p: Palette, worldTime: number, time: num
   const top = CEILING + 34;
   const bottom = FLOOR - 26;
   const direction = Math.sign(s.push);
-  // Lightning needs its window in view: without one, it looks as if the lights are faulty.
-  const inView = (Math.min(right, x + w) - Math.max(left, x)) / Math.min(w, right - left);
-  const flash = lightning(s, worldTime) * Math.max(0, Math.min(1, (inView - 0.35) / 0.3));
+  const flash = lightningSeen(s, worldTime, left, right);
 
   ctx.save();
   if (flash > 0) {
@@ -1383,9 +1390,10 @@ function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane:
   ctx.restore();
 }
 
-function drawAthlete(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane: Plane, worldTime: number): void {
+function drawAthlete(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane: Watched, worldTime: number): void {
   const shade = (color: string) => (dark ? blend(color, '#0a0d22', 0.84) : color);
   const look = features(a.look);
+  const blink = blinking(a.look, worldTime);
   const skin = skinIn(look.skin, dark);
   const face = skinIn(look.skin, dark);
   const hair = hairIn(look.hair, dark);
@@ -1457,6 +1465,8 @@ function drawAthlete(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane: P
     drawHead(ctx, -95, face, hair, false, {
       gaze: Math.atan2(plane.y - (y - 95), plane.x - a.x),
       mouth: startled ? 'gasp' : u > 0.8 ? 'smile' : 'frown',
+      ...crashFace(plane, a.x, y - 95, a.look),
+      blink,
     });
     if (startled) drawSurprise(ctx, -95, fright, dark);
     ctx.restore();
@@ -1496,8 +1506,15 @@ function drawAthlete(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane: P
     ctx.translate(a.x + 72, a.y - 27);
     ctx.rotate(Math.PI / 2);
     ctx.scale(0.86, 0.86);
+    const seen = crashFace(plane, a.x + 72, a.y - 27, a.look);
     const push = Math.cos((worldTime / a.period + a.phase) * Math.PI * 2 - Math.PI / 2) > 0;
-    drawHead(ctx, 0, face, hair, look.style === 1, { gaze: Math.PI, mouth: startled ? 'gasp' : push ? 'frown' : 'smile' });
+    drawHead(ctx, 0, face, hair, look.style === 1, {
+      mouth: startled ? 'gasp' : push ? 'frown' : 'smile',
+      ...seen,
+      // They're lying down, so everything's a quarter turn round.
+      gaze: seen ? seen.gaze - Math.PI / 2 : Math.PI,
+      blink,
+    });
     if (startled) drawSurprise(ctx, 0, fright, dark);
     ctx.restore();
     // The bar is end-on, so its plates are what you see.
@@ -1650,7 +1667,7 @@ function drawDust(ctx: Ctx, b: Bed, worldTime: number): void {
 function drawBed(ctx: Ctx, b: Bed, p: Palette, worldTime: number, dark: boolean, landed: number): void {
   drawDust(ctx, b, worldTime);
   const since = Math.min(worldTime - b.hitAt, landed);
-  const squash = since < 0.6 ? Math.sin(since * 22) * 14 * (1 - since / 0.6) : 0;
+  const squash = bedGive(since);
   const y = b.y + squash;
   const middle = b.x + b.w / 2;
   if (b.kind === 'ball') {
@@ -4052,16 +4069,13 @@ function drawScore({ ctx, width, safe }: Display, scene: Scene, p: Palette): voi
     ctx.font = `700 24px ${FONT}`;
     ctx.lineWidth = 6;
     const text = String(scene.best);
-    const flagX = x - ctx.measureText(text).width / 2 - 14;
-    ctx.strokeText(text, x + 8, by);
-    ctx.fillText(text, x + 8, by);
-    // A pennant marks the best score.
-    const flag: Point[] = [[flagX - 8, by], [flagX + 9, by + 7], [flagX - 8, by + 14], [flagX - 8, by + 23]];
-    ctx.lineWidth = 7;
-    outline(ctx, flag);
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2;
-    outline(ctx, flag);
-    polygon(ctx, flag.slice(0, 3));
+    const crownX = x - ctx.measureText(text).width / 2 - 12;
+    ctx.strokeText(text, x + 10, by);
+    ctx.fillText(text, x + 10, by);
+    // A crown marks the best score, as gold as beating it.
+    const crown: Point[] = [[-11, 19], [-13, 4], [-6, 10], [0, 1], [6, 10], [13, 4], [11, 19]].map(([cx, cy]) => [crownX + cx!, by + cy!]);
+    outline(ctx, crown);
+    ctx.fillStyle = '#ffd43b';
+    polygon(ctx, crown);
   }
 }

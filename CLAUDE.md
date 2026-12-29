@@ -57,7 +57,7 @@ Something solid only fades if it comes or goes with nothing in the way to hide i
 If something does hide it, it slides behind that instead, like the train in its tunnels, or toast in its toaster.
 Anything on a loop needs this at both ends: a new basketball fades in as the last one fades out. It can only be hit while it's more than half there. Light, air and smoke always fade, and are never cut off at an edge.
 Light switches are instant.
-Lightning never changes a room's own colours, as that looks like faulty lights. It glows from a window that's well in view.
+Lightning never changes a room's own colours, as that looks like faulty lights. It glows from a window that's well in view, and only thunders if it's seen (`lightningSeen`).
 Anything thrown keeps its full colour in the dark, with a glow.
 
 ## Beginners
@@ -78,7 +78,7 @@ If a test player keeps crashing somewhere, print its speed: below about 150 it h
 ## Falling
 
 Everything thrown or dropped falls at `FALL` (`src/fall.ts`). Choose how high it goes, and let `airTime` say how long that takes.
-Leaping cats, bed-jumpers, dream sheep and the umbrella go their own way.
+Leaping cats, dream sheep and the umbrella go their own way.
 
 ## Load order
 

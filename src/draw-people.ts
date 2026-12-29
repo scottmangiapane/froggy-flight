@@ -76,6 +76,14 @@ export interface Face {
 /** The plane, and how many seconds ago it crashed, once it has. */
 export type Watched = Plane & { down?: number };
 
+/** How someone with their head here looks at a crash, once they've noticed it. */
+export function crashFace(plane: Watched, x: number, y: number, look: number): Face | undefined {
+  const noticed = (plane.down ?? -1) - 0.35 - (look % 5) * 0.12;
+  return noticed > 0 ? { gaze: Math.atan2(plane.y - y, plane.x - x), mouth: noticed < 1.2 ? 'gasp' : 'smile' } : undefined;
+}
+
+export const blinking = (look: number, time: number): boolean => (time + look * 0.73) % 3.9 < 0.13;
+
 /** A head from the front, centred on x = 0. */
 export function drawHead(ctx: Ctx, y: number, skin: string, hair: string, bun: boolean, face: Face): void {
   ctx.fillStyle = skin;
@@ -212,12 +220,8 @@ export function drawPersonBody(ctx: Ctx, person: Person, dark: boolean, plane: W
   // The eyes follow the plane, or stay on the phone, even after it's been dropped.
   const watching = person.grabs || reaction === 'gasp';
   // Everyone turns to look at a crash, though not all at once, and blinks now and then.
-  const noticed = (plane.down ?? -1) - 0.35 - (person.look % 5) * 0.12;
-  const seen: Face | undefined = noticed > 0 ? {
-    gaze: Math.atan2(plane.y - headY, plane.x - person.x),
-    mouth: noticed < 1.2 ? 'gasp' : 'smile',
-  } : face;
-  const blink = seen?.mouth !== 'focus' && seen?.mouth !== 'scared' && (worldTime + person.look * 0.73) % 3.9 < 0.13;
+  const seen = crashFace(plane, person.x, headY, person.look) ?? face;
+  const blink = seen?.mouth !== 'focus' && seen?.mouth !== 'scared' && blinking(person.look, worldTime);
   drawHead(ctx, headY, skin, hair, look.style === 1, seen ? { ...seen, blink } : {
     blink,
     gaze: watching ? Math.atan2(plane.y - headY, plane.x - person.x) : lostPhone ? 1.9 : 2.3,

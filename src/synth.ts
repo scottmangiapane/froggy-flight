@@ -239,6 +239,8 @@ export const SOUNDS = recipe({
   },
   flick: (v) => v.noise(0.17, 0.6, { attack: 0.03, filter: ['bandpass', [900, 2600], 1.4] }),
   creak: (v) => v.tone('sawtooth', [170, 230, 190], 0.28, 0.42, { attack: 0.05, hold: 0.4, filter: ['bandpass', [900, 1300], 3], tremble: 29 }),
+  /** A wet paint roller, up or down the wall. */
+  roll: (v) => v.noise(0.5, 0.5, { attack: 0.12, hold: 0.3, filter: ['bandpass', [700, 1100], 1.2], tremble: 16 }),
   thunder: (v) => {
     v.noise(1.7, 0.75, { attack: 0.03, hold: 0.15, filter: ['lowpass', [1800, 350]], tremble: 7 });
     v.tone('triangle', [95, 55], 1.1, 0.3, { tremble: 9 });

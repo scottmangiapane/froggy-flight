@@ -4,7 +4,7 @@ import { performerPose, BAG, BED_KINDS, bedTop, birdPose, DISH_RADIUS, dishPose,
 import { flameHeight, flipLights, FLOOR, personPose, PLATE_RADIUS, pupY, roomAt, sockPup, TUCKED, toastPoses } from './world.ts';
 import { startle, stepWorld, swingPose, VACUUM_HEIGHT, VACUUM_WIDTH, vacuumX, windAt } from './world.ts';
 import { BOOK_RADIUS, CASE_WIDTH, catBookPose, CUCKOO_RADIUS, cuckooPose, type Domino, dominoPoses, dominoSway, flungBooks } from './world.ts';
-import { distanceTo, type Shape, toShape, isScary, POP_LIFT, POP_POINTS, pops, SPIDER_RADIUS, spiderY } from './gadgets.ts';
+import { distanceTo, type Shape, toShape, isScary, middleOf, POP_LIFT, POP_POINTS, pops, SPIDER_RADIUS, spiderY } from './gadgets.ts';
 import type { Performer, Bed, PullCord, World } from './world.ts';
 
 /** Height each flight starts from. */
@@ -137,7 +137,12 @@ export function stepRun(run: Run, hold: boolean, dt: number, padding = 0): void 
     }
   }
   for (const g of world.gadgets) {
-    if (Math.abs(g.x - plane.x) > 300) continue;
+    const middle = middleOf(g, world.time);
+    if (Math.abs(middle - plane.x) > 300) continue;
+    // Things that travel only count once, even if they come back past.
+    const passing = g.kind === 'mower' || g.kind === 'bin'
+      ? g.startledAt < 0 && plane.x >= middle && plane.x - middle < 20
+      : lastX < g.x && plane.x >= g.x;
     if (pops(g)) {
       // The frog's head counts too.
       const near = Math.min(distanceTo(g, world.time, plane.x + 8, plane.y), distanceTo(g, world.time, plane.x + 6, plane.y - 24));
@@ -155,10 +160,10 @@ export function stepRun(run: Run, hold: boolean, dt: number, padding = 0): void 
       g.startledAt = world.time;
       run.bonus += NEAR_MISS_POINTS;
       run.lastScare = { x: g.x, y: plane.y + 20, points: NEAR_MISS_POINTS, kind: null };
-    } else if (isScary(g) && lastX < g.x && plane.x >= g.x && distanceTo(g, world.time, plane.x, plane.y - 10) < 78) {
+    } else if (isScary(g) && passing && distanceTo(g, world.time, plane.x, plane.y - 10) < 78) {
       g.startledAt = world.time;
       run.bonus += NEAR_MISS_POINTS;
-      run.lastScare = { x: g.x, y: plane.y + 20, points: NEAR_MISS_POINTS, kind: null };
+      run.lastScare = { x: middle, y: plane.y + 20, points: NEAR_MISS_POINTS, kind: null };
     }
   }
   for (const o of world.dominoes) {

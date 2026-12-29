@@ -1,7 +1,7 @@
 import { drawOwlTree, drawPond, GARDEN } from './draw-garden.ts';
 import { OVERHEAD } from './draw-overhead.ts';
 import { DOG, drawCatHead } from './draw-pets.ts';
-import { drawArm, drawHead, drawPersonBody, features, figure, GASP_SECONDS, hairIn, skinIn, type Face, type Watched } from './draw-people.ts';
+import { drawArm, crashFace, drawHead, drawPersonBody, features, figure, GASP_SECONDS, hairIn, skinIn, type Face, type Watched } from './draw-people.ts';
 import {
   CANNON, cannonBall, POOL, poolPose, TREE, treePose, KID, kidSpeed, cannonFuse, HOOP, hoopsPose, rimY,
   AXE, axeAngle, axeGrip, balloonPose, BARK, barkPower, barkWaves, batPose, beePoses, BOWL, dronePose, fishPose, type Gadget, ghostPose, jackPose,
@@ -1571,21 +1571,24 @@ const drawSkipper: Artist = (ctx, g, light) => {
   if (front) swing();
 };
 
-const drawSheep: Artist = (ctx, g, { p, dark, now }) => {
+const drawSheep: Artist = (ctx, g, { p, dark, now, plane }) => {
   const look = features(g.look);
   // Fast asleep, with their head on the pillow.
   const breath = Math.sin(now * 1.6) * 2;
+  // A crash opens one sleepy eye.
+  const peek = crashFace(plane, g.x + 148, FLOOR - 70, g.look);
+  const shut = peek ? [11] : [-12, 11];
   ctx.save();
   ctx.translate(g.x + 148, FLOOR - 70 - breath * 0.3);
   ctx.rotate(0.18);
   ctx.scale(0.78, 0.78);
-  drawHead(ctx, 0, skinIn(look.skin, dark), hairIn(look.hair, dark), look.style === 1, { gaze: 0, mouth: 'smile' });
+  drawHead(ctx, 0, skinIn(look.skin, dark), hairIn(look.hair, dark), look.style === 1, { gaze: (peek?.gaze ?? 0) - 0.18, mouth: 'smile' });
   // Closed eyes over the open ones.
   ctx.fillStyle = skinIn(look.skin, dark);
-  for (const ex of [-12, 11]) circle(ctx, ex, 2, 8.6);
+  for (const ex of shut) circle(ctx, ex, 2, 8.6);
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3.5;
-  for (const ex of [-12, 11]) {
+  for (const ex of shut) {
     ctx.beginPath();
     ctx.arc(ex, 1, 6, 0.2, Math.PI - 0.2);
     ctx.stroke();
