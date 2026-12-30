@@ -75,7 +75,9 @@ If something does hide it, it slides behind that instead, like the train in its 
 Anything on a loop needs this at both ends: a new basketball fades in as the last one fades out. It can only be hit while it's more than half there. Light, air and smoke always fade, and are never cut off at an edge.
 Light switches are instant.
 Lightning never changes a room's own colours, as that looks like faulty lights. It glows from a window that's well in view, and only thunders if it's seen (`lightningSeen`).
-In the dark, only bugs and real lights glow (`drawGlow`), so whatever shines is worth flying to or is a lamp. Bees don't, as they aren't for eating. Light cords do, as real ones often do and they need finding.
+In the dark, only bugs and real lights glow (`drawGlow`), so whatever shines is worth flying to or is a lamp. Bees don't, as they aren't for eating. Lights can be hazards (chandelier, lanterns, stove), as long as they're plainly what they are.
+Anything lit is either big or not bug-coloured, and disco lights on the wall have no glow. Ceiling lamps stay off, as they're what the switch turns off.
+The projector's picture stays put on the wall, faint as it can be flown past, and only the screen that catches it is bright and solid. Light cords do, as real ones often do and they need finding.
 Anything else that moves gets night-time colours (`moonlit`), or pale lilac if it's white. Keep those flat: edges lit by the moon were tried, and looked like shading, which nothing else has. Small, quick things need to stay brighter than people do.
 The tyre has a child's head torch on it.
 

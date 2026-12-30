@@ -613,6 +613,13 @@ export function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: bo
       ctx.fillRect(s.x, s.y + s.h - 15, s.w, 9);
       ctx.fillStyle = '#fff3bf';
       for (const x of [46, s.w - 46]) circle(ctx, s.x + x, s.y + s.h - 1, 6);
+      if (dark) {
+        // One wide beam, right down to the stove: two little glows looked like bugs.
+        const [from, to] = [s.y + s.h, FLOOR - 104];
+        ctx.globalAlpha = 0.08;
+        for (const spread of [30, 6]) polygon(ctx, [[s.x + 24, from], [s.x + s.w - 24, from], [s.x + s.w + spread - 24, to], [s.x - spread + 24, to]]);
+        ctx.globalAlpha = 1;
+      }
       break;
     case 'pan': {
       // Left rocking once the plane has gone by.
@@ -971,6 +978,8 @@ export function drawGlobe(ctx: Ctx, s: Solid, p: Palette, dark: boolean, planeX:
   const past = planeX - x + 280;
   const turn = past < 0 ? 0 : 3.5 * (1 - Math.exp(-((past / 420) ** 2)));
   ctx.save();
+  // It's a night light as well.
+  if (dark) drawGlow(ctx, x, y, r * 1.7, '#8fd0ff');
   ctx.lineCap = 'round';
   ctx.strokeStyle = ctx.fillStyle = p.solid;
   box(ctx, x - 34, y + r + 6, 68, 12, 6);
@@ -986,9 +995,9 @@ export function drawGlobe(ctx: Ctx, s: Solid, p: Palette, dark: boolean, planeX:
   ctx.beginPath();
   ctx.arc(0, 0, r - 4, 0, Math.PI * 2);
   ctx.clip();
-  ctx.fillStyle = dark ? '#1c2f5c' : '#5bb8f0';
+  ctx.fillStyle = dark ? '#4590cf' : '#5bb8f0';
   ctx.fillRect(-r, -r, r * 2, r * 2);
-  ctx.fillStyle = dark ? '#1d4a3c' : '#6cc56b';
+  ctx.fillStyle = dark ? '#62b27a' : '#6cc56b';
   for (const [lon, lat, w, h] of CONTINENTS) {
     const a = ((((lon + turn) % 1) + 1) % 1) * Math.PI * 2;
     // Only the near side shows, narrowing towards the edges.

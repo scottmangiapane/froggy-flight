@@ -1,7 +1,7 @@
 import { GARAGE_ART } from './draw-garage.ts';
 import { WORKSHOP_ART } from './draw-workshop.ts';
 import { drawOwlTree, drawPond, GARDEN } from './draw-garden.ts';
-import { OVERHEAD } from './draw-overhead.ts';
+import { drawProjection, OVERHEAD } from './draw-overhead.ts';
 import {
   crashFace, drawArm, drawHead, drawPersonBody, type Face, features, figure, GASP_SECONDS, hairIn, skinIn, type Watched,
 } from './draw-people.ts';
@@ -86,8 +86,9 @@ export function drawGadgetBehind(ctx: Ctx, g: Gadget, light: Light): void {
     ctx.fillRect(g.x - 25, g.y - 126, 50, 5);
   } else if (g.kind === 'pond') drawPond(ctx, g, light);
   else if (g.kind === 'owl') drawOwlTree(ctx, g, light);
-  else if (g.kind === 'disco' && !dark) {
-    // Spots of light wander over the wall.
+  else if (g.kind === 'screen') drawProjection(ctx, g, light);
+  else if (g.kind === 'disco') {
+    // Spots of light wander over the wall. In the dark they stay faint and flat, so they aren't taken for bugs.
     ctx.fillStyle = p.decor2;
     for (let i = 0; i < 16; i++) {
       const a = light.now * 0.35 + i * 2.4;
@@ -1581,6 +1582,11 @@ const drawDrone: Artist = (ctx, g, light) => {
   line(ctx, [[-14, 14], [-20, 26]]);
   line(ctx, [[14, 14], [20, 26]]);
   for (const side of [-1, 1]) {
+    // Red on one side and green on the other, like an aeroplane.
+    const lamp = side < 0 ? '#ff4d4d' : '#4ade80';
+    if (dark) drawGlow(ctx, side * 38, 3, 24, lamp);
+    ctx.fillStyle = lamp;
+    circle(ctx, side * 38, 3, 4.5);
     ctx.fillStyle = p.solid;
     ctx.fillRect(side * 38 - 4, -15, 8, 14);
     ctx.fillStyle = p.accent;

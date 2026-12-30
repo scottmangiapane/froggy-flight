@@ -98,14 +98,15 @@ const drawChandelier: Artist = (ctx, g, { p, dark, now }) => {
 };
 
 const drawLanterns: Artist = (ctx, g, { p, dark, now }) => {
-  const colors = [p.accent, night(p.bright, dark), night('#ffb703', dark)];
+  // Lit from inside, whether or not the lights are on. Never yellow, as that's how bugs glow.
+  const colors = ['#ff7f6e', '#4fc4b0', '#c08af0'];
   LANTERNS.forEach(({ dx, up, r }, i) => {
     const y = g.y - up - r;
     ctx.save();
     ctx.translate(g.x + dx, CEILING);
     ctx.rotate(Math.sin(now * 1.5 + i * 2) * 0.02);
     ctx.translate(0, y - CEILING);
-    if (!dark) drawGlow(ctx, 0, 0, r * 1.9, '#fff3bf');
+    drawGlow(ctx, 0, 0, r * (dark ? 2.1 : 1.9), dark ? colors[(g.look + i) % 3]! : '#fff3bf');
     ctx.strokeStyle = p.solid;
     ctx.lineWidth = 5;
     line(ctx, [[0, CEILING - y], [0, -r]]);
@@ -329,28 +330,47 @@ const drawCatflap: Artist = (ctx, g, { p, dark, plane, now }) => {
   for (const [dx, dy] of [[-15, -3], [-6, -13], [6, -13], [15, -3]] as const) circle(ctx, g.x + dx, y + dy, 5);
 };
 
-/** A projector's screen, showing a talk on how to catch flies. */
+/** A talk on how to catch flies, wherever the projector's light lands. It keeps still as the screen comes down. */
+function drawSlide(ctx: Ctx, g: Gadget, ink: string): void {
+  const y = g.y - 44;
+  ctx.fillStyle = '#4cb963';
+  [34, 56, 84, 122].forEach((h, i) => ctx.fillRect(g.x - 84 + i * 44, y - h, 30, h));
+  ctx.fillStyle = ink;
+  ctx.fillRect(g.x - 94, y, 188, 6);
+  ctx.fillStyle = '#ff7b00';
+  polygon(ctx, [[g.x - 88, y - 74], [g.x + 22, y - 152], [g.x + 14, y - 163], [g.x + 58, y - 172], [g.x + 40, y - 131], [g.x + 31, y - 142], [g.x - 80, y - 64]]);
+}
+
+/** A projector's beam, and its picture on the wall, faint until there's a screen in the way. */
+export function drawProjection(ctx: Ctx, g: Gadget, { dark }: Light): void {
+  const [left, top] = [g.x - SCREEN.half + 14, CEILING + SCREEN.case - 6];
+  const [across, down] = [SCREEN.half * 2 - 28, g.y - 12 - top];
+  ctx.save();
+  ctx.fillStyle = '#fff8e6';
+  ctx.globalAlpha = dark ? 0.1 : 0.3;
+  polygon(ctx, [[g.x - SCREEN.projector + 26, CEILING + 34], [left, top], [left, top + down]]);
+  ctx.globalAlpha = dark ? 0.2 : 0.45;
+  ctx.fillRect(left, top, across, down);
+  ctx.globalAlpha = dark ? 0.3 : 0.25;
+  drawSlide(ctx, g, INK);
+  ctx.restore();
+}
+
+/** A projector and its screen. */
 const drawScreen: Artist = (ctx, g, { p, dark }) => {
   const { half, case: high } = SCREEN;
   const bottom = screenY(g);
   const top = CEILING + high - 6;
-  const paper = night('#fff8e6', dark);
+  if (dark) drawGlow(ctx, g.x, (top + bottom) / 2, 90 + (bottom - top) * 0.5, '#fff3d0');
   ctx.fillStyle = p.solid;
   ctx.fillRect(g.x - half + 6, top, half * 2 - 12, bottom - top - 6);
-  ctx.fillStyle = paper;
-  ctx.fillRect(g.x - half + 14, top, half * 2 - 28, bottom - top - 12);
-  // Everything on it comes down with it.
   ctx.save();
   ctx.beginPath();
   ctx.rect(g.x - half + 14, top, half * 2 - 28, bottom - top - 12);
   ctx.clip();
-  const y = bottom - 44;
-  ctx.fillStyle = night('#4cb963', dark);
-  [34, 56, 84, 122].forEach((h, i) => ctx.fillRect(g.x - 84 + i * 44, y - h, 30, h));
-  ctx.fillStyle = p.solid;
-  ctx.fillRect(g.x - 94, y, 188, 6);
-  ctx.fillStyle = night('#ff7b00', dark);
-  polygon(ctx, [[g.x - 88, y - 74], [g.x + 22, y - 152], [g.x + 14, y - 163], [g.x + 58, y - 172], [g.x + 40, y - 131], [g.x + 31, y - 142], [g.x - 80, y - 64]]);
+  ctx.fillStyle = dark ? '#f4e8c8' : '#fff8e6';
+  ctx.fillRect(g.x - half, top, half * 2, bottom - top);
+  drawSlide(ctx, g, p.solid);
   ctx.restore();
   // The case it rolls out of, and the bar along the bottom.
   ctx.fillStyle = p.solid;
@@ -361,6 +381,22 @@ const drawScreen: Artist = (ctx, g, { p, dark }) => {
   ctx.fillStyle = p.accent;
   box(ctx, g.x - half + 7, CEILING + 7, half * 2 - 14, high - 14, 5);
   ctx.fill();
+  // The projector, up on the ceiling.
+  const x = g.x - SCREEN.projector;
+  ctx.fillStyle = p.solid;
+  ctx.fillRect(x - 6, CEILING, 12, 22);
+  box(ctx, x - 31, CEILING + 15, 56, 36, 9);
+  ctx.fill();
+  box(ctx, x + 18, CEILING + 23, 14, 21, 4);
+  ctx.fill();
+  ctx.fillStyle = night('#dfe5f2', dark);
+  box(ctx, x - 26, CEILING + 20, 46, 26, 5);
+  ctx.fill();
+  ctx.fillStyle = p.solid;
+  for (const dx of [-18, -10, -2]) ctx.fillRect(x + dx, CEILING + 27, 4, 12);
+  ctx.fillStyle = '#fff3b0';
+  ctx.fillRect(x + 26, CEILING + 27, 6, 13);
+  if (dark) drawGlow(ctx, x + 30, CEILING + 34, 30, '#fff3b0');
 };
 
 /** A loft ladder. Somebody's up there. */

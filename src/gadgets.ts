@@ -737,8 +737,8 @@ export function canoePose(g: Gadget): { y: number; end: number; tilt: number; sl
   return { y, end: mix(FLOOR - 12, CEILING + 30, u * u), tilt, slipped: u > 0, at };
 }
 
-/** A projector's screen: half its width, and how much of it shows while it's rolled up. */
-export const SCREEN = { half: 122, case: 34, peek: 16 };
+/** A projector's screen: half its width, how much of it shows while it's rolled up, and how far back the projector is. */
+export const SCREEN = { half: 122, case: 34, peek: 16, projector: 226 };
 /** The bottom of the screen, which rolls down as the plane gets near, then sways. */
 export const screenY = (g: Gadget): number =>
   mix(CEILING + SCREEN.case + SCREEN.peek, g.y, ease(clamp01((g.t - 0.15) / 0.8))) + (g.t > 0.95 ? -7 * Math.exp(-5 * (g.t - 0.95)) * Math.abs(Math.sin((g.t - 0.95) * 11)) : 0);
@@ -953,10 +953,11 @@ export function shapesOf(g: Gadget, time: number): Shape[] {
     case 'screen': {
       const bottom = screenY(g);
       const rows = Math.ceil((bottom - CEILING) / 34);
-      return Array.from({ length: rows }, (_, i): Shape => {
+      const projector: Shape = [g.x - SCREEN.projector - 14, CEILING + 33, g.x - SCREEN.projector + 14, CEILING + 33, 17];
+      return [projector, ...Array.from({ length: rows }, (_, i): Shape => {
         const y = CEILING + 17 + (i * (bottom - CEILING - 34)) / Math.max(1, rows - 1);
         return [g.x - SCREEN.half + 17, y, g.x + SCREEN.half - 17, y, 17];
-      });
+      })];
     }
     case 'ladder': {
       if (g.t <= 0.12) return [];

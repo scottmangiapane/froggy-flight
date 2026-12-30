@@ -7,7 +7,7 @@ import {
 import { clamp01, scatter } from './maths.ts';
 import { blend, moonlit, type Palette } from './palettes.ts';
 import { STILL } from './scene.ts';
-import { box, circle, type Ctx, line, outline, type Point, polygon } from './shapes.ts';
+import { drawGlow, box, circle, type Ctx, line, outline, type Point, polygon } from './shapes.ts';
 import { DARK_AIR, softSpray } from './soft.ts';
 import {
   BALL_RADIUS, ballPose, BOOK_RADIUS, CASE_WIDTH, catBookPose, CEILING, CHILD, cuckooPose, DISH_RADIUS, dishPose, type Dishwasher,
@@ -328,6 +328,13 @@ function drawAthlete(ctx: Ctx, a: Performer, p: Palette, dark: boolean, plane: W
     ctx.fillStyle = p.accent;
     box(ctx, a.x + 66, FLOOR - 166, 46, 26, 7);
     ctx.fill();
+    // How it's going: up and down, and not very far.
+    ctx.fillStyle = '#c4f1ff';
+    box(ctx, a.x + 71, FLOOR - 161, 36, 16, 3);
+    ctx.fill();
+    ctx.fillStyle = '#e63946';
+    [5, 9, 6, 11].forEach((h, i) => ctx.fillRect(a.x + 75 + i * 7.5, FLOOR - 147 - h, 5, h));
+    if (dark) drawGlow(ctx, a.x + 89, FLOOR - 153, 58, '#a5e8ff');
     ctx.fillStyle = p.decor2;
     for (let i = 0; i < 7; i++) {
       const along = (((i * 32 - worldTime * 260) % 224) + 224) % 224;
