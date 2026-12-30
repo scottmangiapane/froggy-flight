@@ -236,8 +236,13 @@ export function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean,
         ctx.beginPath();
         ctx.ellipse(a.x + 5, y + 9, 21 + grow, 14 + grow, 0, 0, Math.PI * 2);
         ctx.fill();
-        polygon(ctx, [[a.x + 18, y - 2 - grow], [a.x + 36 + grow, y - 10 - grow], [a.x + 34 + grow, y + 8 + grow], [a.x + 18, y + 14 + grow]]);
+        polygon(ctx, tail);
       };
+      const tail: Point[] = [[a.x + 18, y - 2], [a.x + 36, y - 10], [a.x + 34, y + 8], [a.x + 18, y + 14]];
+      ctx.strokeStyle = '#26324a';
+      ctx.lineWidth = 7;
+      ctx.lineJoin = 'round';
+      outline(ctx, tail);
       ctx.fillStyle = '#26324a';
       bird(3.5);
       ctx.fillStyle = moonlit(p.bright, dark);

@@ -2,7 +2,7 @@ import type { Light } from './draw-gadgets.ts';
 import { drawCatHead } from './draw-pets.ts';
 import { flapPose, type Gadget, LANTERNS, pinataAngle, RING, ringAngle } from './gadgets.ts';
 import { blend, type Palette } from './palettes.ts';
-import { box, circle, type Ctx, curve, drawGlow, line, oval, polygon } from './shapes.ts';
+import { box, circle, type Ctx, curve, drawGlow, line, oval, type Point, polygon } from './shapes.ts';
 import { CEILING, FLOOR, type Solid } from './world.ts';
 
 /** Things that hang down from the ceiling, so staying high isn't always the answer. */
@@ -138,11 +138,12 @@ const drawFlowers: Artist = (ctx, g, { p, dark, now }) => {
     line(ctx, [[0, CEILING], [0, y - 112]]);
     line(ctx, [[-42, y - 48], [0, y - 112], [42, y - 48]]);
     ctx.fillStyle = p.solid;
-    for (const [lx, ly, r] of [[-34, -58, 23], [0, -68, 26], [34, -58, 23]] as const) circle(ctx, lx, y + ly, r);
+    for (const [lx, ly, r] of [[-27, -62, 21], [0, -68, 26], [27, -62, 21]] as const) circle(ctx, lx, y + ly, r);
     ctx.fillStyle = night('#4cb963', dark);
-    for (const [lx, ly, r] of [[-34, -58, 19], [0, -68, 22], [34, -58, 19]] as const) circle(ctx, lx, y + ly, r);
+    for (const [lx, ly, r] of [[-27, -62, 17], [0, -68, 22], [27, -62, 17]] as const) circle(ctx, lx, y + ly, r);
+    ctx.fillRect(-34, y - 60, 68, 14);
     ['#ff8fab', '#ffd43b', '#ffffff', '#ff8fab'].forEach((color, i) => {
-      const [fx, fy] = [[-38, -62], [-12, -76], [14, -66], [38, -60]][i] as [number, number];
+      const [fx, fy] = [[-31, -64], [-11, -77], [11, -67], [31, -63]][i] as [number, number];
       ctx.fillStyle = night(color, dark);
       for (const [px, py] of [[-5, 0], [5, 0], [0, -5], [0, 5]] as const) circle(ctx, fx + px, y + fy + py, 5);
       ctx.fillStyle = night('#ff9f1c', dark);
@@ -153,9 +154,12 @@ const drawFlowers: Artist = (ctx, g, { p, dark, now }) => {
     ctx.fillStyle = night('#c98d5f', dark);
     polygon(ctx, [[-40, y - 44], [40, y - 44], [26, y - 6], [-26, y - 6]]);
     // Trailing over the edge.
-    ctx.strokeStyle = night('#3f9b57', dark);
-    ctx.lineWidth = 5;
-    for (const [lx, h] of [[-38, 34], [40, 26]] as const) line(ctx, [[lx, y - 50], [lx + sway * 0.4, y - 50 + h * 0.6], [lx + sway, y - 50 + h]]);
+    ctx.lineCap = 'round';
+    for (const [color, w] of [[p.solid, 12], [night('#4cb963', dark), 5]] as const) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = w;
+      for (const [lx, h] of [[-36, 30], [37, 22]] as const) line(ctx, [[lx, y - 52], [lx + sway * 0.4, y - 50 + h * 0.6], [lx + sway, y - 50 + h]]);
+    }
     ctx.restore();
   }
 };
@@ -169,40 +173,54 @@ const drawPinata: Artist = (ctx, g, { p, dark, now }) => {
   ctx.lineWidth = 5;
   line(ctx, [[0, 0], [0, y - 20]]);
   ctx.translate(0, y);
-  const parts = (grow: number) => {
-    box(ctx, -40 - grow, -23 - grow, 80 + grow * 2, 44 + grow * 2, 9 + grow);
-    ctx.fill();
-    for (const x of [-36, -19, 9, 26]) ctx.fillRect(x - grow, 10, 12 + grow * 2, 34 + grow);
-    // Neck, head and muzzle, facing you.
-    polygon(ctx, [[-40 - grow, 6], [-20, -22 - grow], [-36, -48 - grow], [-56 - grow, -44 - grow]]);
-    box(ctx, -76 - grow, -56 - grow, 44 + grow * 2, 25 + grow * 2, 8 + grow);
-    ctx.fill();
-    for (const x of [-59, -47]) polygon(ctx, [[x - 5 - grow, -50], [x - 1, -78 - grow * 2], [x + 6 + grow, -50]]);
+  // A tail of streamers, from behind it.
+  ctx.lineWidth = 4;
+  [p.accent, '#ffd43b', '#2ec4b6'].forEach((color, i) => {
+    ctx.strokeStyle = night(color, dark);
+    line(ctx, [[38, -14], [56, -6 + i * 4], [60 + Math.sin(now * 6 + i) * 5, 12 + i * 7]]);
+  });
+  // One shape all the way round, so its outline is even. It's facing left.
+  const body: Point[] = [
+    [-78, -57], [-65, -57], [-60, -82], [-54, -57], [-52, -57], [-47, -82], [-41, -57], [-31, -57], [-31, -38], [-21, -25],
+    [42, -25], [42, 46], [7, 46], [7, 23], [-5, 23], [-5, 46], [-41, 46], [-41, 4], [-55, -30], [-78, -30],
+  ];
+  const corners = [9, 1, 1, 1, 1, 1, 1, 9, 6, 6, 10, 2, 2, 2, 2, 2, 2, 8, 6, 9];
+  const trace = () => {
+    ctx.beginPath();
+    ctx.moveTo(-78, -44);
+    body.forEach(([x, y], i) => ctx.arcTo(x, y, ...body[(i + 1) % body.length]!, corners[i]!));
+    ctx.closePath();
   };
-  ctx.fillStyle = p.solid;
-  parts(5);
   ctx.fillStyle = night('#f15bb5', dark);
-  parts(0);
-  // Frills of paper, row by row.
-  const frills = ['#ffd43b', '#2ec4b6', '#ffffff'];
-  frills.forEach((color, row) => {
+  trace();
+  ctx.fill();
+  // Frills of paper, row by row, from one side to the other.
+  ['#ffd43b', '#2ec4b6', '#ffffff'].forEach((color, row) => {
     ctx.fillStyle = night(color, dark);
-    ctx.fillRect(-40, -17 + row * 13, 80, 7);
-    for (let x = -36; x < 40; x += 8) polygon(ctx, [[x - 4, -10 + row * 13], [x + 4, -10 + row * 13], [x, -5 + row * 13]]);
+    const top = -17 + row * 13;
+    const left = (y: number) => -41 - Math.max(0, 4 - y) * 0.41;
+    const from = left(top + 7);
+    polygon(ctx, [[left(top), top], [42, top], [42, top + 7], [from, top + 7]]);
+    const step = (42 - from) / 11;
+    for (let i = 0; i < 11; i++) {
+      const x = from + i * step;
+      polygon(ctx, [[x, top + 6.5], [x + step, top + 6.5], [x + step / 2, top + 12]]);
+    }
   });
   ctx.fillStyle = night('#2ec4b6', dark);
-  for (const x of [-36, -19, 9, 26]) ctx.fillRect(x, 32, 12, 7);
+  for (const [x, w] of [[-41, 36], [7, 35]] as const) ctx.fillRect(x, 32, w, 7);
+  ctx.strokeStyle = p.solid;
+  ctx.lineWidth = 5;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'butt';
+  for (const x of [-23, 24.5]) line(ctx, [[x, 23], [x, 46]]);
+  trace();
+  ctx.stroke();
   ctx.fillStyle = '#ffffff';
   circle(ctx, -54, -46, 7);
   ctx.fillStyle = INK;
   circle(ctx, -56, -46, 3.6);
   circle(ctx, -71, -42, 2.4);
-  // A tail of streamers.
-  ctx.lineWidth = 4;
-  [p.accent, '#ffd43b', '#2ec4b6'].forEach((color, i) => {
-    ctx.strokeStyle = night(color, dark);
-    line(ctx, [[42, -14], [56, -6 + i * 4], [60 + Math.sin(now * 6 + i) * 5, 12 + i * 7]]);
-  });
   ctx.restore();
 };
 

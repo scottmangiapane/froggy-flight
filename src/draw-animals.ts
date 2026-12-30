@@ -1,6 +1,6 @@
 import { drawCatHead } from './draw-pets.ts';
 import { blend, type Palette } from './palettes.ts';
-import { box, circle, type Ctx, drawGlow, line, polygon } from './shapes.ts';
+import { box, circle, type Ctx, drawGlow, line, outline, type Point, polygon } from './shapes.ts';
 import { type Bird, birdPose, type Bug, type BugKind, bugPose, type Cat, catPose, CEILING, FLOOR, type Mouse } from './world.ts';
 
 /** Bugs, birds, mice and cats. */
@@ -191,10 +191,13 @@ export function drawBug(ctx: Ctx, kind: BugKind, at: { x: number; y: number }, p
       ctx.translate(x, -5);
       // Up, then down past the body.
       ctx.rotate(far ? -lean + lift * 0.35 : lean + lift * 0.4 * (x < 0 ? -1 : 1));
-      for (const [color, grow] of [['#1b1b2f', 3], [far ? '#b9dcf5' : '#e8f7ff', 0]] as const) {
-        ctx.fillStyle = color;
-        polygon(ctx, [[0, -1.5 - grow], [length * 0.55, -6 - grow], [length * 0.9, -5 - grow], [length + grow, 0], [length * 0.85, 4 + grow], [0, 1.5 + grow]]);
-      }
+      const wing: Point[] = [[0, -1.5], [length * 0.55, -6], [length * 0.9, -5], [length, 0], [length * 0.85, 4], [0, 1.5]];
+      ctx.strokeStyle = '#1b1b2f';
+      ctx.lineWidth = 6;
+      ctx.lineJoin = 'round';
+      outline(ctx, wing);
+      ctx.fillStyle = far ? '#b9dcf5' : '#e8f7ff';
+      polygon(ctx, wing);
       ctx.restore();
     }
     // A slim tail in segments, a round chest, and a head that's nearly all eyes.

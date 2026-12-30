@@ -1650,7 +1650,7 @@ const drawSheep: Artist = (ctx, g, { p, dark, now, plane }) => {
   ctx.restore();
   // Tucked in.
   ctx.fillStyle = p.accent;
-  box(ctx, g.x + 60, FLOOR - 92 - breath, 66, 64, [20, 26, 6, 6]);
+  box(ctx, g.x + 64, FLOOR - 92 - breath, 62, 64 + breath, [20, 26, 6, 6]);
   ctx.fill();
   ctx.fillStyle = whiteIn(dark);
   ctx.font = `800 22px ${FONT}`;
@@ -1673,10 +1673,14 @@ const drawSheep: Artist = (ctx, g, { p, dark, now, plane }) => {
     ctx.lineWidth = 6;
     for (const [lx, dir] of [[-17, -1], [-9, -1], [11, 1], [19, 1]] as const) line(ctx, [[lx, 14], [lx + dir * 7 + kick, 30]]);
     for (const [color, grow] of [[INK, 3], [whiteIn(dark), 0]] as const) {
+      // All in one go, or its lumps would show through each other as it fades.
       ctx.fillStyle = color;
+      ctx.beginPath();
       for (const [cx, cy, r] of [[-20, 0, 13], [-9, -11, 14], [9, -11, 14], [19, 0, 13], [8, 9, 13], [-9, 9, 13], [0, 0, 16]] as const) {
-        circle(ctx, cx, cy, r + grow);
+        ctx.moveTo(cx + r + grow, cy);
+        ctx.arc(cx, cy, r + grow, 0, Math.PI * 2);
       }
+      ctx.fill();
     }
     ctx.fillStyle = INK;
     oval(ctx, 32, -7, 11, 9, 0.35);
@@ -1828,17 +1832,16 @@ const drawUmbrella: Artist = (ctx, g, light) => {
   ctx.arc(-9, 118, 9, 0, Math.PI);
   ctx.stroke();
   // Canopy, in panels with a scalloped hem.
-  const canopy = (grow: number) => {
-    ctx.beginPath();
-    ctx.moveTo(-74 - grow, 8 + grow);
-    ctx.bezierCurveTo(-62 - grow, -56 - grow, 62 + grow, -56 - grow, 74 + grow, 8 + grow);
-    for (const cx of [37, 0, -37]) ctx.quadraticCurveTo(cx + 6, -8 + grow, cx - 37 + (cx === -37 ? -grow : 0), 8 + grow);
-    ctx.fill();
-  };
-  ctx.fillStyle = p.solid;
-  canopy(5);
+  ctx.beginPath();
+  ctx.moveTo(-74, 8);
+  ctx.bezierCurveTo(-62, -56, 62, -56, 74, 8);
+  for (const cx of [37, 0, -37]) ctx.quadraticCurveTo(cx + 6, -8, cx - 37, 8);
+  ctx.closePath();
+  ctx.lineWidth = 10;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
   ctx.fillStyle = color;
-  canopy(0);
+  ctx.fill();
   ctx.fillStyle = blend(color, '#ffffff', 0.45);
   ctx.beginPath();
   ctx.moveTo(0, -40);

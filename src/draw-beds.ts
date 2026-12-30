@@ -107,7 +107,7 @@ export function drawBed(ctx: Ctx, b: Bed, p: Palette, worldTime: number, dark: b
     ctx.restore();
     // Foam heaped along the top, then the tub on its feet.
     ctx.fillStyle = dark ? p.decor2 : '#ffffff';
-    box(ctx, b.x + 4, y, b.w - 8, 50, [24, 24, 0, 0]);
+    box(ctx, b.x + 6, y, b.w - 12, b.y + 38 - y, [24, 24, 0, 0]);
     ctx.fill();
     for (let i = 0; i < 9; i++) {
       circle(ctx, b.x + 28 + (i * (b.w - 56)) / 8, y + 13 + Math.sin(i * 2.4 + worldTime * 1.3) * 2, 14 + ((i * 5) % 7));
@@ -219,34 +219,40 @@ export function drawBed(ctx: Ctx, b: Bed, p: Palette, worldTime: number, dark: b
     ctx.translate(0, -FLOOR);
     ctx.fillStyle = p.accent;
     if (b.kind === 'toadstool') {
-      // A fat stalk under a spotted cap.
+      // A fat stalk under a spotted cap. The outline goes on last, so nothing spills over it.
       const rim = FLOOR - 46;
-      ctx.fillStyle = dark ? p.decor2 : '#fff3df';
+      const foot = FLOOR - 2.5;
       ctx.strokeStyle = p.solid;
       ctx.lineWidth = 5;
+      ctx.lineJoin = 'round';
+      ctx.fillStyle = dark ? p.decor2 : '#fff3df';
       ctx.beginPath();
-      ctx.moveTo(middle - 30, rim - 8);
-      ctx.quadraticCurveTo(middle - 24, FLOOR - 20, middle - 40, FLOOR);
-      ctx.lineTo(middle + 40, FLOOR);
-      ctx.quadraticCurveTo(middle + 24, FLOOR - 20, middle + 30, rim - 8);
+      ctx.moveTo(middle - 30, rim);
+      ctx.quadraticCurveTo(middle - 25, FLOOR - 18, middle - 38, foot);
+      ctx.lineTo(middle + 38, foot);
+      ctx.quadraticCurveTo(middle + 25, FLOOR - 18, middle + 30, rim);
       ctx.fill();
       ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(b.x + 1, rim);
-      for (let i = 1; i < 40; i++) {
-        const x = middle - (b.w / 2) * Math.cos((i / 40) * Math.PI);
-        ctx.lineTo(x, Math.min(rim, bedTop(b, x)));
-      }
-      ctx.lineTo(b.x + b.w - 1, rim);
-      ctx.quadraticCurveTo(middle, rim + 20, b.x + 1, rim);
+      // From where the dome meets the rim on one side to where it does on the other.
+      const reach = (b.w / 2) * (1 - (46 / (FLOOR - b.y)) ** 2.6) ** (1 / 2.6);
+      const cap = () => {
+        ctx.beginPath();
+        for (let i = 0; i <= 48; i++) {
+          const x = middle - reach * Math.cos((i / 48) * Math.PI);
+          ctx.lineTo(x, bedTop(b, x));
+        }
+        ctx.quadraticCurveTo(middle, rim + 20, middle - reach, rim);
+        ctx.closePath();
+      };
+      cap();
       ctx.fillStyle = dark ? p.accent : '#e63946';
       ctx.fill();
-      ctx.stroke();
-      ctx.clip();
       ctx.fillStyle = dark ? p.decor2 : '#ffffff';
-      for (const [dx, dy, r] of [[-58, 42, 13], [-20, 20, 16], [26, 46, 12], [54, 24, 13], [-24, 62, 9], [76, 58, 11]] as const) {
+      for (const [dx, dy, r] of [[-58, 43, 12], [-20, 23, 15], [19, 50, 11], [43, 27, 12], [-24, 62, 8], [62, 54, 10]] as const) {
         circle(ctx, middle + dx, b.y + dy, r);
       }
+      cap();
+      ctx.stroke();
       ctx.restore();
       return;
     }

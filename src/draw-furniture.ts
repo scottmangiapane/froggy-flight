@@ -715,8 +715,8 @@ export function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: bo
       ctx.beginPath();
       ctx.moveTo(s.x + 6, s.y + 14);
       ctx.quadraticCurveTo(s.x + 10, s.y + 52, s.x + 36, s.y + 56);
-      ctx.lineTo(s.x + 30, FLOOR - 4);
-      ctx.lineTo(s.x + 84, FLOOR - 4);
+      ctx.lineTo(s.x + 30, FLOOR - 3);
+      ctx.lineTo(s.x + 84, FLOOR - 3);
       ctx.lineTo(s.x + 84, s.y + 14);
       ctx.closePath();
       ctx.stroke();
@@ -729,7 +729,7 @@ export function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: bo
       ctx.fillStyle = dark ? p.decor2 : '#ffffff';
       ctx.strokeStyle = p.solid;
       ctx.lineWidth = 6;
-      box(ctx, s.x + 4, s.y + 12, s.w - 8, s.h - 16, 6);
+      box(ctx, s.x + 4, s.y + 12, s.w - 8, s.h - 15, 6);
       ctx.stroke();
       ctx.fill();
       ctx.fillStyle = p.solid;
@@ -882,7 +882,7 @@ export function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: bo
         box(ctx, x + 3, y + 3, s.w - inset - 6, 20, 4);
         ctx.fill();
         ctx.fillStyle = dark ? '#3a4270' : '#fff8e6';
-        ctx.fillRect(x + s.w - inset - 14, y + 7, 14, 12);
+        ctx.fillRect(x + s.w - inset - 14, y + 7, 11, 12);
       }
       break;
     }

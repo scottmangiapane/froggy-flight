@@ -33,8 +33,10 @@ export function drawRoomSolid(ctx: Ctx, s: Solid, p: Palette, dark: boolean, tim
       // The cones thump along.
       const thump = Math.max(0, Math.sin(time * 9)) ** 4;
       const middle = s.x + s.w / 2;
-      const big = s.h > 180;
-      const cones = big ? [[s.y + s.h - 62, 42], [s.y + s.h - 148, 34], [s.y + 32, 16]] as const : [[s.y + s.h - 56, 40], [s.y + 22, 12]] as const;
+      // The second fills whatever's left above the first, and only the tallest have room for a third.
+      const left = s.h - 96;
+      const cones = s.h > 232 ? [[s.y + s.h - 62, 42], [s.y + s.h - 148, 34], [s.y + 32, 16]] as const
+        : [[s.y + s.h - 56, 40], [s.y + left / 2 + 2, Math.max(10, Math.min(34, left / 2 - 10))]] as const;
       for (const [y, r] of cones) {
         ctx.fillStyle = p.accent;
         circle(ctx, middle, y, r);
@@ -47,7 +49,7 @@ export function drawRoomSolid(ctx: Ctx, s: Solid, p: Palette, dark: boolean, tim
     }
     case 'basket': {
       // Wicker, heaped with washing that stays below its rim.
-      polygon(ctx, [[s.x, s.y], [s.x + s.w, s.y], [s.x + s.w - 10, FLOOR], [s.x + 10, FLOOR]]);
+      polygon(ctx, [[s.x + 1, s.y + 8], [s.x + s.w - 1, s.y + 8], [s.x + s.w - 10, FLOOR], [s.x + 10, FLOOR]]);
       ctx.save();
       ctx.clip();
       ctx.fillStyle = p.accent;
@@ -55,7 +57,7 @@ export function drawRoomSolid(ctx: Ctx, s: Solid, p: Palette, dark: boolean, tim
       // Woven: strands pass over and under the uprights.
       ctx.strokeStyle = p.solid;
       ctx.lineWidth = 3.5;
-      for (let row = 0; row * 13 < s.h; row++) {
+      for (let row = 0; row * 13 + 34 < s.h; row++) {
         ctx.beginPath();
         for (let i = 0; i <= 32; i++) ctx.lineTo(s.x + (i * s.w) / 32, s.y + 22 + row * 13 + Math.sin((i * Math.PI) / 4 + row * Math.PI) * 3.5);
         ctx.stroke();

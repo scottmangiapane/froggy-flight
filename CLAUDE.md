@@ -56,6 +56,9 @@ Whatever a plane can fly past but is always there, like windows, showers and mou
 
 Art on walls is one thing you'd know at a glance, with two or three small details: usually 10 to 25 shapes. Detail creeps up with each new piece, so compare it with older ones side by side.
 
+Outlines are the same thickness all round. For anything but circles, ovals and boxes, stroke the shape itself with round joins:
+a slightly bigger copy drawn behind comes out thick in some places and thin in others. Details inside stop exactly at the edges.
+
 ## Fading
 
 Something solid only fades if it comes or goes with nothing in the way to hide it, like the sheep, or the cat behind its flap.

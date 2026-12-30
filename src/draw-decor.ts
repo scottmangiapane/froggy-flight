@@ -153,21 +153,21 @@ export function drawDecor(ctx: Ctx, x: number, kind: Decor, p: Palette, dark: bo
         ctx.fillRect(x + tx, 206 + th - 20, tw, 8);
       }
       break;
-    case 'porthole': // Porthole with a little boat.
+    case 'porthole': { // Porthole with a little boat.
       circle(ctx, x + 100, 240, 96);
       ctx.fillStyle = p.decor2;
       circle(ctx, x + 100, 240, 78);
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(x + 100, 240, 78, 0, Math.PI * 2);
-      ctx.clip();
+      // The sea runs just under the frame, or there'd be a crack between them.
+      const shore = Math.asin(28 / 80);
       ctx.fillStyle = p.decor;
-      ctx.fillRect(x, 268, 200, 60);
+      ctx.beginPath();
+      ctx.arc(x + 100, 240, 80, shore, Math.PI - shore);
+      ctx.fill();
       polygon(ctx, [[x + 66, 250], [x + 134, 250], [x + 120, 272], [x + 80, 272]]);
       polygon(ctx, [[x + 98, 188], [x + 98, 244], [x + 68, 244]]);
       polygon(ctx, [[x + 104, 200], [x + 104, 244], [x + 126, 244]]);
-      ctx.restore();
       break;
+    }
     case 'whiteboard': // Whiteboard with a rising chart.
       box(ctx, x, 150, 290, 190, 10);
       ctx.fill();
@@ -640,7 +640,7 @@ export function drawRoomDecor(ctx: Ctx, x: number, kind: Decor, p: Palette, dark
         ctx.fill();
         ctx.fillStyle = p.decor;
         circle(ctx, x + 95, 186, 30);
-        box(ctx, x + 57, 218, 76, 54, [30, 30, 0, 0]);
+        box(ctx, x + 57, 218, 76, 65, [30, 30, 0, 0]);
         ctx.fill();
         box(ctx, x + 68, 146, 54, 20, 10);
         ctx.fill();

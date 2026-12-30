@@ -5,7 +5,7 @@ import {
 } from './gadgets.ts';
 import { mix } from './maths.ts';
 import { blend, moonlit, type Palette } from './palettes.ts';
-import { box, circle, type Ctx, curve, drawGlow, FONT, line, oval, type Point, polygon } from './shapes.ts';
+import { box, circle, type Ctx, curve, drawGlow, FONT, line, outline, oval, type Point, polygon } from './shapes.ts';
 import { type Bed, CEILING, CHILD, type ClutterKind, FLOOR, type Plant, type Solid } from './world.ts';
 
 /** What's in the garage, along with its big door. */
@@ -225,11 +225,15 @@ const drawCar: Artist = (ctx, g, { p, dark, now }) => {
   oval(ctx, x - 10, FLOOR + 1, 62, 5);
   // A long, square body with a cabin that goes right to the back.
   ctx.lineJoin = 'round';
-  for (const [grow, color] of [[5, p.solid], [-1, paint]] as const) {
+  const cabin: Point[] = [at(-89, 96), at(-53, 166), at(175, 166), at(190, 96)];
+  ctx.lineWidth = 12;
+  for (const color of [p.solid, paint]) {
     ctx.fillStyle = ctx.strokeStyle = color;
-    box(ctx, x - 200 - grow, FLOOR - 100 - grow, 398 + grow * 2, 76 + grow * 2, [20, 14, 12, 12]);
+    box(ctx, x - 199, FLOOR - 99, 396, 74, [19, 13, 11, 11]);
+    if (color === p.solid) ctx.stroke();
     ctx.fill();
-    polygon(ctx, [at(-90 - grow, 96), at(-54 - grow, 167 + grow), at(176 + grow, 167 + grow), at(191 + grow, 96)]);
+    if (color === p.solid) outline(ctx, cabin);
+    polygon(ctx, cabin);
   }
   // Windows.
   ctx.fillStyle = p.solid;
@@ -787,7 +791,7 @@ const drawRepair: Artist = (ctx, g, { p, dark, now }) => {
   for (const [grow, color] of [[0, p.solid], [6, paint]] as const) {
     ctx.fillStyle = color;
     polygon(ctx, dome(grow, 80));
-    box(ctx, g.x - 148 + grow, FLOOR - 120 + grow, 296 - grow * 2, 72 - grow * 2, [26, 34, 18, 18]);
+    box(ctx, g.x - 148 + grow, FLOOR - 120 + grow, 296 - grow * 2, 72 - grow * 2, [26 - grow, 34 - grow, 18 - grow, 18 - grow]);
     ctx.fill();
   }
   ctx.fillStyle = p.solid;

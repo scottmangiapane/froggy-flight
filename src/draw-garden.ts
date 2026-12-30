@@ -3,7 +3,7 @@ import { airTime } from './fall.ts';
 import { billow, binPose, type Gadget, hoseCurve, LINE, MOLEHILL, mowerPose, owlPose, SHEET, SPRAY, TUBE_WAIST, tubeMan, waving } from './gadgets.ts';
 import { mix } from './maths.ts';
 import { blend } from './palettes.ts';
-import { box, circle, type Ctx, curve, line, oval, type Point, polygon } from './shapes.ts';
+import { box, circle, type Ctx, curve, line, outline, oval, type Point, polygon } from './shapes.ts';
 import { softAir, softSpray } from './soft.ts';
 import { FLOOR, updraftSpin } from './world.ts';
 
@@ -238,17 +238,24 @@ const drawPinwheel: Artist = (ctx, g, { p, now }) => {
   ctx.save();
   ctx.translate(g.x, y);
   ctx.rotate(updraftSpin(now) + g.phase * 6);
+  // Small enough not to touch the next one along.
+  const blade: Point[] = [[0, 0], [0, -26], [20, -22]];
+  ctx.strokeStyle = p.solid;
+  ctx.lineWidth = 6;
+  ctx.lineJoin = 'round';
   for (let i = 0; i < 4; i++) {
-    ctx.fillStyle = p.solid;
-    polygon(ctx, [[-4, 4], [-4, -35], [31, -31]]);
+    outline(ctx, blade);
+    ctx.rotate(Math.PI / 2);
+  }
+  for (let i = 0; i < 4; i++) {
     ctx.fillStyle = bright(g.look + i);
-    polygon(ctx, [[0, 0], [0, -30], [24, -27]]);
+    polygon(ctx, blade);
     ctx.fillStyle = blend(bright(g.look + i), '#ffffff', 0.45);
-    polygon(ctx, [[0, 0], [0, -30], [10, -15]]);
+    polygon(ctx, [[0, 0], [0, -26], [8, -13]]);
     ctx.rotate(Math.PI / 2);
   }
   ctx.fillStyle = p.solid;
-  circle(ctx, 0, 0, 6);
+  circle(ctx, 0, 0, 5);
   ctx.restore();
 };
 
@@ -355,13 +362,15 @@ const drawOwl: Artist = (ctx, g, { p, plane, now }) => {
   ctx.lineCap = 'round';
   if (flying) {
     for (const side of [-1, 1]) {
-      for (const [ink, grow] of [[p.solid, 5], [feather, 0]] as const) {
-        ctx.fillStyle = ink;
-        polygon(ctx, [
-          [side * 8, -14 - grow], [side * (66 + grow), -24 - flap * 34 - grow], [side * (74 + grow), -6 - flap * 32 + grow],
-          [side * 46, 8 - flap * 12 + grow], [side * 10, 14 + grow],
-        ]);
-      }
+      const wing: Point[] = [
+        [side * 8, -14], [side * 66, -24 - flap * 34], [side * 74, -6 - flap * 32], [side * 46, 8 - flap * 12], [side * 10, 14],
+      ];
+      ctx.strokeStyle = p.solid;
+      ctx.lineWidth = 10;
+      ctx.lineJoin = 'round';
+      outline(ctx, wing);
+      ctx.fillStyle = feather;
+      polygon(ctx, wing);
     }
   }
   ctx.fillStyle = p.solid;
@@ -374,8 +383,10 @@ const drawOwl: Artist = (ctx, g, { p, plane, now }) => {
   for (const [dx, dy] of [[-7, 6], [6, 6], [0, 14], [-6, 22], [6, 22]] as const) ctx.fillRect(dx - 3, dy, 6, 3);
   if (!flying) {
     // Folded wings, and toes round the branch.
-    ctx.fillStyle = blend(feather, INK, 0.3);
-    for (const side of [-1, 1]) oval(ctx, side * 23, 6, 7, 21);
+    for (const [color, grow] of [[p.solid, 4.5], [blend(feather, INK, 0.3), 0]] as const) {
+      ctx.fillStyle = color;
+      for (const side of [-1, 1]) oval(ctx, side * 23, 6, 7 + grow, 21 + grow);
+    }
     ctx.fillStyle = '#ffb703';
     for (const dx of [-13, -5, 5, 13]) circle(ctx, dx, 33, 4);
   } else {
@@ -389,10 +400,14 @@ const drawOwl: Artist = (ctx, g, { p, plane, now }) => {
   ctx.rotate(dx * dy * 0.35);
   ctx.fillStyle = p.solid;
   oval(ctx, 0, 0, 32, 26);
-  for (const side of [-1, 1]) polygon(ctx, [[side * 30, -8], [side * 31, -38], [side * 6, -22]]);
+  ctx.strokeStyle = p.solid;
+  ctx.lineWidth = 10;
+  ctx.lineJoin = 'round';
+  const ears = [-1, 1].map((side): Point[] => [[side * 25, -8], [side * 27, -32], [side * 8, -18]]);
+  for (const ear of ears) outline(ctx, ear);
   ctx.fillStyle = feather;
   oval(ctx, 0, 0, 27, 21);
-  for (const side of [-1, 1]) polygon(ctx, [[side * 25, -8], [side * 27, -30], [side * 9, -18]]);
+  for (const ear of ears) polygon(ctx, ear);
   const wide = 11 + stirring * 3;
   for (const side of [-1, 1]) {
     const ex = side * 12 + dx * 4;

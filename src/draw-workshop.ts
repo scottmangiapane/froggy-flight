@@ -3,7 +3,7 @@ import { drawArm, drawPersonBody, features, figure, skinIn, TROUSERS } from './d
 import { drawCatHead } from './draw-pets.ts';
 import { BENCH, CANOE, canoePose, type Gadget, SAW, sawPose } from './gadgets.ts';
 import { blend } from './palettes.ts';
-import { box, circle, type Ctx, curve, line, oval, type Point, polygon } from './shapes.ts';
+import { box, circle, type Ctx, curve, line, outline, oval, type Point, polygon } from './shapes.ts';
 import { CEILING, FLOOR } from './world.ts';
 
 /** What's being made in the workshop. */
@@ -14,9 +14,26 @@ const WOOD = '#d9a066';
 const DARK_WOOD = '#b57a45';
 const sleeveOf = (look: number, dark: boolean) => (dark ? blend(features(look).shirt, '#0a0d22', 0.84) : features(look).shirt);
 
+/** The right side of a canoe, from its bottom to its tip: how far across, and how high up. */
+const SIDE = Array.from({ length: 33 }, (_, i): Point => {
+  const [u, v] = [i / 32, 1 - i / 32];
+  const curve = (a: number, b: number, c: number, d: number) => a * v ** 3 + 3 * b * v * v * u + 3 * c * v * u * u + d * u ** 3;
+  return [CANOE.half * curve(0.4, 0.7, 1, 1), curve(4, 4, 26, 83)];
+});
+/** Across a canoe from left to right, this far below its rim. */
+function along(below: number): Point[] {
+  const height = (dx: number) => 54 + 29 * (dx / CANOE.half) ** 2 - below;
+  // Where that meets the side.
+  const end = SIDE.filter(([dx, up]) => up <= height(dx) + 0.01).at(-1)!;
+  return Array.from({ length: 25 }, (_, i): Point => {
+    const dx = end[0] * (i / 12 - 1);
+    return [dx, height(dx)];
+  });
+}
+
 /** A wooden canoe, nearly finished. Somebody was letting it down gently, until they saw you. */
 const drawCanoe: Artist = (ctx, g, { p, dark, now, plane }) => {
-  const { half, hangs, tied, person, rope } = CANOE;
+  const { hangs, tied, person, rope } = CANOE;
   const { y, end, tilt, slipped, at } = canoePose(g);
   const tan = night('#ecd2a0', dark);
   const cord = (points: Point[]) => {
@@ -80,32 +97,25 @@ const drawCanoe: Artist = (ctx, g, { p, dark, now, plane }) => {
   ctx.lineWidth = 10;
   ctx.lineCap = 'round';
   const flick = Math.sin(now * (awake ? 6 : 1.6)) * 8;
-  curve(ctx, [g.x + 40 - slid * 2, y - 50], [g.x + 58 - slid * 2.6, y - 92 - (awake ? 12 : 0)], [g.x + 70 - slid * 3 + flick, y - 74 - (awake ? 26 : 0)]);
+  const tail = g.x + 40 - slid * 2;
+  if (awake) curve(ctx, [tail, y - 48], [tail - 10, y - 86], [tail + 8 + flick, y - 108]);
+  else curve(ctx, [tail, y - 48], [tail + 14, y - 88], [tail + 30 + flick * 0.5, y - 74]);
   ctx.save();
-  ctx.translate(g.x - 24 + slid, y - (awake ? 80 : 66 + Math.sin(now * 1.8) * 1.5));
+  ctx.translate(g.x - 24 + slid, y - (awake ? 71 : 57 + Math.sin(now * 1.8) * 1.5));
   drawCatHead(ctx, p, [(plane.x - g.x) / 150, (plane.y - y) / 150], awake ? 1 : 0);
   ctx.restore();
-  const hull = (grow: number) => {
-    ctx.beginPath();
-    ctx.moveTo(g.x - half - grow, y - 82 - grow);
-    ctx.quadraticCurveTo(g.x - half * 0.6, y - 54 - grow, g.x, y - 54 - grow);
-    ctx.quadraticCurveTo(g.x + half * 0.6, y - 54 - grow, g.x + half + grow, y - 82 - grow);
-    ctx.bezierCurveTo(g.x + half + grow, y - 26, g.x + half * 0.7, y - 5 + grow, g.x + half * 0.4, y - 5 + grow);
-    ctx.lineTo(g.x - half * 0.4, y - 5 + grow);
-    ctx.bezierCurveTo(g.x - half * 0.7, y - 5 + grow, g.x - half - grow, y - 26, g.x - half - grow, y - 82 - grow);
-    ctx.fill();
-  };
-  ctx.fillStyle = p.solid;
-  hull(5);
   ctx.fillStyle = night(WOOD, dark);
-  hull(0);
-  // Its planks, and a rail along the top.
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = night(DARK_WOOD, dark);
-  ctx.lineWidth = 4;
-  curve(ctx, [g.x - half + 13, y - 50], [g.x, y - 22], [g.x + half - 13, y - 50]);
-  ctx.lineWidth = 8;
-  curve(ctx, [g.x - half + 7, y - 75], [g.x, y - 27], [g.x + half - 7, y - 75]);
+  const hull = [...along(0), ...[...SIDE].reverse(), ...SIDE.map(([dx, up]): Point => [-dx, up])].map(([dx, up]): Point => [g.x + dx, y - up]);
+  polygon(ctx, hull);
+  // A rail along the top, and a seam between its planks. Both stop exactly at its sides.
+  ctx.fillStyle = night(DARK_WOOD, dark);
+  for (const [from, to] of [[0, 12], [25, 29]] as const) {
+    polygon(ctx, [...along(from), ...along(to).reverse()].map(([dx, up]): Point => [g.x + dx, y - up]));
+  }
+  ctx.strokeStyle = p.solid;
+  ctx.lineWidth = 6;
+  ctx.lineJoin = 'round';
+  outline(ctx, hull);
   ctx.restore();
 };
 
@@ -182,6 +192,21 @@ const drawSawyer: Artist = (ctx, g, { p, dark, now, plane }) => {
   const sleeve = sleeveOf(g.look, dark);
   const gaze = sawing ? 0.9 : Math.atan2(y - 60 - (FLOOR - 262), x + 40 - g.x);
   drawPersonBody(ctx, figure({ x: g.x, y: chest, look: g.look, startledAt: -1 }), dark, plane, now, 7, { gaze, mouth: sawing ? 'focus' : 'grin' });
+  drawArm(ctx, [g.x - 27, chest - 47], [g.x + 37, top - 5], -10, 0, p.solid, sleeve, skin);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = p.solid;
+  polygon(ctx, [[4, -15], [blade + 5, -4], [blade + 5, 9], [4, 18]]);
+  ctx.fillStyle = dark ? '#8f9bd0' : '#e4eaf6';
+  polygon(ctx, [[10, -9], [blade, 0], [blade, 4], [10, 12]]);
+  ctx.fillStyle = p.solid;
+  box(ctx, -19, -19, 36, 38, 11);
+  ctx.fill();
+  ctx.fillStyle = night('#e76f51', dark);
+  box(ctx, -14, -14, 26, 28, 8);
+  ctx.fill();
+  ctx.restore();
   // Boards stacked between two trestles.
   ctx.fillStyle = p.solid;
   ctx.fillRect(g.x + 134, top + 10, 112, plank - 10);
@@ -206,21 +231,6 @@ const drawSawyer: Artist = (ctx, g, { p, dark, now, plane }) => {
       circle(ctx, g.x + cut + Math.sin(i * 5) * (4 + u * 9), top + 14 + u * u * (plank - 20), 2.6);
     }
   }
-  drawArm(ctx, [g.x - 27, chest - 47], [g.x + 37, top - 5], -10, 0, p.solid, sleeve, skin);
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(angle);
-  ctx.fillStyle = p.solid;
-  polygon(ctx, [[4, -15], [blade + 5, -4], [blade + 5, 9], [4, 18]]);
-  ctx.fillStyle = dark ? '#8f9bd0' : '#e4eaf6';
-  polygon(ctx, [[10, -9], [blade, 0], [blade, 4], [10, 12]]);
-  ctx.fillStyle = p.solid;
-  box(ctx, -19, -19, 36, 38, 11);
-  ctx.fill();
-  ctx.fillStyle = night('#e76f51', dark);
-  box(ctx, -14, -14, 26, 28, 8);
-  ctx.fill();
-  ctx.restore();
   // In front of the blade, so that it's cutting through.
   ctx.fillStyle = p.solid;
   box(ctx, g.x + 26, top, 242, 17, 4);
