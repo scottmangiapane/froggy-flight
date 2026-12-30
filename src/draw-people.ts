@@ -1,5 +1,5 @@
 import { FALL } from './fall.ts';
-import { blend, type Palette } from './palettes.ts';
+import { blend, moonlit, type Palette } from './palettes.ts';
 import type { Plane } from './plane.ts';
 import { box, circle, type Ctx, drawGlow, line, type Point } from './shapes.ts';
 import { FLOOR, type Person, personPose, SEAT, type Solid } from './world.ts';
@@ -8,9 +8,8 @@ export const SHIRTS = ['#2a9d8f', '#ef476f', '#7b4fa3', '#3a6ea5', '#f4803c'];
 export const SKINS = ['#f6c9a4', '#c98d5f', '#8a5535', '#ffdcc0', '#a86b43'];
 export const HAIR = ['#2b1d1a', '#7a3e1d', '#e0a030', '#1d2440', '#b7472a'];
 
-/** People by moonlight: dimmer and bluer, but everyone keeps their own skin and hair colour. */
-const MOONLIGHT = '#1c2452';
-export const skinIn = (skin: string, dark: boolean): string => (dark ? blend(skin, MOONLIGHT, 0.45) : skin);
+/** Everyone keeps their own skin and hair colour in the dark. */
+export const skinIn = (skin: string, dark: boolean): string => moonlit(skin, dark, 0.45);
 export const hairIn = (hair: string, dark: boolean): string => (dark ? blend(hair, '#0a0d22', 0.6) : hair);
 
 /** Splits a look into independent features. */

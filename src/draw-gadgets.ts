@@ -13,7 +13,7 @@ import {
   tubaPower, umbrellaPose,
 } from './gadgets.ts';
 import { clamp01 } from './maths.ts';
-import { blend, type Palette } from './palettes.ts';
+import { blend, moonlit, type Palette } from './palettes.ts';
 import { box, circle, type Ctx, curve, drawGlow, FONT, line, outline, oval, type Point, polygon } from './shapes.ts';
 import { DARK_AIR, softSpray } from './soft.ts';
 import { CEILING, CHILD, FLOOR } from './world.ts';
@@ -541,7 +541,6 @@ const drawDisco: Artist = (ctx, g, { p, dark, now }) => {
   ctx.strokeStyle = p.solid;
   ctx.lineWidth = 7;
   line(ctx, [[g.x, CEILING], [g.x, g.y - g.size]]);
-  if (dark) drawGlow(ctx, g.x, g.y, 130, '#c9d2ff');
   ctx.fillStyle = p.solid;
   circle(ctx, g.x, g.y, g.size);
   ctx.save();
@@ -846,14 +845,13 @@ const drawBeehive: Artist = (ctx, g, { p, dark, now }) => {
   }
   ctx.fillStyle = INK;
   circle(ctx, g.x - 6, g.y + 12, 10);
-  if (dark) drawGlow(ctx, g.x - 6, g.y + 12, 44, '#ffb703');
   ctx.restore();
   for (const [i, bee] of beePoses(g, now).entries()) {
     ctx.save();
     ctx.translate(bee.x, bee.y);
-    if (dark) drawGlow(ctx, 0, 0, 34, '#ffe066');
+    // Not for eating, so it doesn't glow like the ones that are.
     ctx.scale(bee.dir < 0 ? 1 : -1, 1);
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = whiteIn(dark);
     ctx.globalAlpha = 0.85;
     const flap = Math.sin(now * 60 + i) * 0.4;
     oval(ctx, 2, -11, 6, 10, 0.3 + flap);
@@ -862,7 +860,7 @@ const drawBeehive: Artist = (ctx, g, { p, dark, now }) => {
     ctx.fillStyle = INK;
     polygon(ctx, [[12, -4], [21, 0], [12, 4]]);
     oval(ctx, 0, 0, 15, 11);
-    ctx.fillStyle = '#ffc300';
+    ctx.fillStyle = moonlit('#ffc300', dark);
     oval(ctx, 0, 0, 12.5, 8.5);
     ctx.fillStyle = INK;
     ctx.fillRect(-1, -8, 4, 16);
@@ -937,10 +935,9 @@ const drawGhost: Artist = (ctx, g, { dark, plane, now }) => {
     }
     ctx.closePath();
   };
-  if (dark) drawGlow(ctx, x, y, 110 * there, '#c9d2ff');
   ctx.globalAlpha = solid ? 1 : 0.1 + there * 0.35;
   shape();
-  ctx.fillStyle = dark ? '#dfe5ff' : '#ffffff';
+  ctx.fillStyle = whiteIn(dark);
   ctx.fill();
   ctx.strokeStyle = dark ? '#8e98d8' : '#4b4f7a';
   ctx.lineWidth = 5;
@@ -1233,14 +1230,14 @@ const drawChef: Artist = (ctx, g, light) => {
   ctx.fill();
   ctx.restore();
   limb(ctx, g, light, [g.x - 27, g.y - 47], [x + 72, panY + 2 + flick * 10], -8);
+  const cakeY = f > 0 && f < 1 ? y : panY - 6;
   ctx.save();
-  ctx.translate(x, f > 0 && f < 1 ? y : panY - 6);
+  ctx.translate(x, cakeY);
   ctx.rotate(f * Math.PI * 4);
-  if (dark) drawGlow(ctx, 0, 0, 44, '#ffb347');
-  ctx.fillStyle = '#8a4b20';
+  ctx.fillStyle = moonlit('#8a4b20', dark);
   box(ctx, -25, -9, 50, 18, 9);
   ctx.fill();
-  ctx.fillStyle = '#f0b768';
+  ctx.fillStyle = moonlit('#f0b768', dark);
   box(ctx, -21, -5.5, 42, 9, 5);
   ctx.fill();
   ctx.restore();
@@ -1262,12 +1259,11 @@ const drawHoops: Artist = (ctx, g, light) => {
   body(ctx, g, light);
   ctx.save();
   ctx.translate(ball.x, ball.y);
-  ctx.rotate(spin);
   ctx.globalAlpha = ball.there;
-  if (dark) drawGlow(ctx, 0, 0, 40, '#ff9f43');
+  ctx.rotate(spin);
   ctx.fillStyle = p.solid;
   circle(ctx, 0, 0, 20);
-  ctx.fillStyle = '#f4803a';
+  ctx.fillStyle = moonlit('#f4803a', dark);
   circle(ctx, 0, 0, 16.5);
   ctx.strokeStyle = p.solid;
   ctx.lineWidth = 2.5;
@@ -1436,12 +1432,11 @@ const drawPool: Artist = (ctx, g, light) => {
   // The cue ball.
   ctx.save();
   ctx.globalAlpha = clamp01((1.3 - f) / 0.1);
-  if (dark) drawGlow(ctx, x, y, 36, '#ffffff');
   ctx.fillStyle = INK;
   circle(ctx, x, y, POOL.ball + 1.5);
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = whiteIn(dark);
   circle(ctx, x, y, POOL.ball - 1.5);
-  ctx.fillStyle = '#e63946';
+  ctx.fillStyle = moonlit('#e63946', dark);
   circle(ctx, x + Math.cos(f * 11) * 5, y + Math.sin(f * 11) * 5, 2.4);
   ctx.restore();
 };
@@ -1468,13 +1463,11 @@ const drawCannon: Artist = (ctx, g, { p, dark, now }) => {
     ctx.globalAlpha = ball.there;
     ctx.translate(ball.x, ball.y);
     ctx.rotate(-ball.f * 9);
-    // As bright as anything else that's thrown, even with the lights off.
-    if (dark) drawGlow(ctx, 0, 0, 44, '#ff5d8f');
     ctx.fillStyle = p.solid;
     circle(ctx, 0, 0, CANNON.ball + 1);
-    ctx.fillStyle = '#ff5d8f';
+    ctx.fillStyle = moonlit('#ff5d8f', dark);
     circle(ctx, 0, 0, CANNON.ball - 3);
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = whiteIn(dark);
     ctx.fillRect(-CANNON.ball + 4, -3.5, CANNON.ball * 2 - 8, 7);
     ctx.restore();
   }
@@ -1672,7 +1665,6 @@ const drawSheep: Artist = (ctx, g, { p, dark, now, plane }) => {
     ctx.save();
     ctx.globalAlpha = s.there;
     ctx.translate(s.x, s.y);
-    if (dark) drawGlow(ctx, 0, 0, 60, '#c9d2ff');
     // They're heading left.
     ctx.scale(-1, 1);
     ctx.rotate(-s.angle);

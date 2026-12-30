@@ -4,7 +4,7 @@ import {
   alarmOn, BICYCLE, bikePose, ENGINE, engineAngle, type Gadget, PING_PONG, pingPong, shutterY, SMALL_BIKE, TYRE, tyrePose, WHEEL,
 } from './gadgets.ts';
 import { mix } from './maths.ts';
-import { blend, type Palette } from './palettes.ts';
+import { blend, moonlit, type Palette } from './palettes.ts';
 import { box, circle, type Ctx, curve, drawGlow, FONT, line, oval, type Point, polygon } from './shapes.ts';
 import { type Bed, CEILING, CHILD, type ClutterKind, FLOOR, type Plant, type Solid } from './world.ts';
 
@@ -687,11 +687,9 @@ const drawPingPong: Artist = (ctx, g, { p, dark, now, plane }) => {
   ctx.fillRect(g.x - half + 5, top + 5, half * 2 - 10, 10);
   ctx.fillStyle = night('#ffffff', dark);
   ctx.fillRect(g.x - half + 5, top + 5, half * 2 - 10, 3.5);
-  // Bright even in the dark, like anything else that's thrown.
-  if (dark) drawGlow(ctx, x, y, 40, '#ffb703');
   ctx.fillStyle = p.solid;
   circle(ctx, x, y, ball + 1);
-  ctx.fillStyle = '#ffb703';
+  ctx.fillStyle = moonlit('#ffb703', dark);
   circle(ctx, x, y, ball - 3);
 };
 

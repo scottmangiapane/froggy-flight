@@ -30,6 +30,11 @@ export function blend(a: string, b: string, t: number): string {
 
 const NIGHT = '#1c2452';
 
+/** Cords and lamp stems when the lights are off: thin, and otherwise near-black, they were easy to forget. */
+export const CORD_IN_DARK = '#6b76b3';
+/** A colour by moonlight: dimmer and bluer, but still easy to see coming. */
+export const moonlit = (color: string, dark: boolean, dim = 0.24): string => (dark ? blend(color, NIGHT, dim) : color);
+
 /** Lights off: near-black silhouettes, with only the bugs still bright. */
 const DARK_PALETTES: Palette[] = PALETTES.map((p) => ({
   wall: blend(p.wall, NIGHT, 0.88),

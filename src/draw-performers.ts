@@ -5,9 +5,9 @@ import {
   type Watched,
 } from './draw-people.ts';
 import { clamp01, scatter } from './maths.ts';
-import { blend, type Palette } from './palettes.ts';
+import { blend, moonlit, type Palette } from './palettes.ts';
 import { STILL } from './scene.ts';
-import { box, circle, type Ctx, drawGlow, line, outline, type Point, polygon } from './shapes.ts';
+import { box, circle, type Ctx, line, outline, type Point, polygon } from './shapes.ts';
 import { DARK_AIR, softSpray } from './soft.ts';
 import {
   BALL_RADIUS, ballPose, BOOK_RADIUS, CASE_WIDTH, catBookPose, CEILING, CHILD, cuckooPose, DISH_RADIUS, dishPose, type Dishwasher,
@@ -76,10 +76,9 @@ export function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean,
         const handY = held + (feet - 214 - held) * up;
         child(x, feet, (a.look + (side + 1) * 56) % LOOKS, [[x - 27 - 19 * up + wave, handY], [x + 27 + 19 * up + wave, handY]]);
       }
-      if (dark) drawGlow(ctx, pillow.x, pillow.y, 44, '#ffffff');
+      const r = PILLOW_RADIUS;
       ctx.translate(pillow.x, pillow.y);
       ctx.rotate(pillow.angle);
-      const r = PILLOW_RADIUS;
       ctx.beginPath();
       ctx.moveTo(-r - 8, -r + 1);
       ctx.quadraticCurveTo(0, -r + 5, r + 8, -r + 1);
@@ -178,7 +177,7 @@ export function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean,
         ctx.fillStyle = p.solid;
         box(ctx, a.x + 34 + (i % 2) * 5, a.y - 17 * (i + 1), 68, 17, 4);
         ctx.fill();
-        ctx.fillStyle = colors[i]!;
+        ctx.fillStyle = moonlit(colors[i]!, dark);
         box(ctx, a.x + 36.5 + (i % 2) * 5, a.y - 17 * (i + 1) + 2.5, 63, 12, 3);
         ctx.fill();
         ctx.fillStyle = dark ? '#3a4270' : '#fff8e6';
@@ -231,18 +230,20 @@ export function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean,
       const length = a.y + 10 - y;
       for (let i = 0; i <= 30; i++) ctx.lineTo(a.x + Math.sin((i / 30) * Math.PI * 9) * 11, a.y + 10 - (length * i) / 30);
       ctx.stroke();
-      if (dark) drawGlow(ctx, a.x, y, 46, p.bright);
       // Facing whoever is coming.
-      for (const [color, grow] of [['#26324a', 3.5], [p.bright, 0]] as const) {
-        ctx.fillStyle = color;
+      const bird = (grow: number) => {
         circle(ctx, a.x, y - 3, 17 + grow);
         ctx.beginPath();
         ctx.ellipse(a.x + 5, y + 9, 21 + grow, 14 + grow, 0, 0, Math.PI * 2);
         ctx.fill();
         polygon(ctx, [[a.x + 18, y - 2 - grow], [a.x + 36 + grow, y - 10 - grow], [a.x + 34 + grow, y + 8 + grow], [a.x + 18, y + 14 + grow]]);
-      }
+      };
+      ctx.fillStyle = '#26324a';
+      bird(3.5);
+      ctx.fillStyle = moonlit(p.bright, dark);
+      bird(0);
       const open = out > 0.9 ? 7 : 2;
-      ctx.fillStyle = '#ff7b00';
+      ctx.fillStyle = moonlit('#ff7b00', dark);
       ctx.strokeStyle = '#26324a';
       ctx.lineWidth = 3;
       for (const side of [-1, 1]) {
@@ -265,17 +266,17 @@ export function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean,
       const hand: Point = [a.x - 38 - raised * 14, a.y - 6 - raised * 92];
       arm(a.look, [a.x - 27, a.y - 47], hand, -14);
       const paper = (x: number, y: number, turn: number) => {
+        const r = BALL_RADIUS;
+        const lumps: Point[] = [[-r, -4], [-5, -r], [7, -r + 2], [r, -2], [r - 5, r - 4], [-2, r], [-r + 3, 7]];
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(turn);
-        const r = BALL_RADIUS;
-        const lumps: Point[] = [[-r, -4], [-5, -r], [7, -r + 2], [r, -2], [r - 5, r - 4], [-2, r], [-r + 3, 7]];
         ctx.strokeStyle = '#26324a';
         ctx.lineWidth = 4;
         outline(ctx, lumps);
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = moonlit('#ffffff', dark);
         polygon(ctx, lumps);
-        ctx.fillStyle = '#c3cee0';
+        ctx.fillStyle = moonlit('#c3cee0', dark);
         polygon(ctx, [[-5, -r], [2, 0], [-r + 3, 7], [-r, -4]]);
         ctx.restore();
       };
@@ -286,7 +287,6 @@ export function drawPerformer(ctx: Ctx, a: Performer, p: Palette, dark: boolean,
         paper(hand[0], hand[1] - 12, 0);
         ctx.globalAlpha = 1;
       } else if (ball.f < 1) {
-        if (dark) drawGlow(ctx, ball.x, ball.y, 34, '#ffffff');
         paper(ball.x, ball.y, -ball.f * 9);
       }
       break;
@@ -489,7 +489,6 @@ export function drawDishwashing(ctx: Ctx, d: Dishwasher, p: Palette, dark: boole
       ctx.restore();
     }
   } else {
-    if (dark) drawGlow(ctx, dish.x, dish.y, 40, '#ffffff');
     plate(dish.x, dish.y, dish.angle);
   }
 
@@ -515,22 +514,24 @@ export function drawDishwashing(ctx: Ctx, d: Dishwasher, p: Palette, dark: boole
 
 /** A book in the air, flapping open. */
 function drawFlyingBook(ctx: Ctx, at: { x: number; y: number; angle: number }, color: string, dark: boolean): void {
-  if (dark) drawGlow(ctx, at.x, at.y, 40, '#ffffff');
   const flap = 0.35 + 0.3 * Math.sin(at.angle * 3);
-  ctx.save();
-  ctx.translate(at.x, at.y);
-  ctx.rotate(at.angle);
   const r = BOOK_RADIUS;
-  ctx.lineJoin = 'round';
-  for (const side of [-1, 1]) {
+  const sides = [-1, 1].map((side) => {
     const tip: Point = [side * r * 1.35, -r * flap - 4];
     const cover: Point[] = [[0, -r + 5], [tip[0], tip[1] - r + 5], [tip[0], tip[1] + r + 3], [0, r + 3]];
+    return { tip, cover };
+  });
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 5;
+  ctx.translate(at.x, at.y);
+  ctx.rotate(at.angle);
+  for (const { tip, cover } of sides) {
     ctx.strokeStyle = '#26324a';
-    ctx.lineWidth = 5;
     outline(ctx, cover);
-    ctx.fillStyle = color;
+    ctx.fillStyle = moonlit(color, dark);
     polygon(ctx, cover);
-    ctx.fillStyle = '#fff8e6';
+    ctx.fillStyle = moonlit('#fff8e6', dark);
     polygon(ctx, [[0, -r + 2], [tip[0] * 0.86, tip[1] - r + 4], [tip[0] * 0.86, tip[1] + r - 3], [0, r - 3]]);
   }
   ctx.restore();

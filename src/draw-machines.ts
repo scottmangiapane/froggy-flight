@@ -1,6 +1,6 @@
 import { DOG, drawPupHead, drawSock, furIn } from './draw-pets.ts';
 import { RISING } from './draw-windows.ts';
-import type { Palette } from './palettes.ts';
+import { moonlit, type Palette } from './palettes.ts';
 import { box, circle, type Ctx, drawGlow, polygon } from './shapes.ts';
 import { DARK_AIR, softAir } from './soft.ts';
 import {
@@ -28,17 +28,16 @@ export function drawSteam(ctx: Ctx, f: Fan, time: number, dark: boolean): void {
 export function drawToast(ctx: Ctx, t: Toaster, worldTime: number, dark: boolean): void {
   for (const pose of toastPoses(t, worldTime)) {
     if (t.kind === 'paper') {
-      if (dark) drawGlow(ctx, pose.x, pose.y, 40, '#ffffff');
       ctx.save();
       ctx.translate(pose.x, pose.y);
       ctx.rotate(pose.angle);
       ctx.fillStyle = '#26324a';
       box(ctx, -18, -23, 36, 46, 4);
       ctx.fill();
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = moonlit('#ffffff', dark);
       box(ctx, -15.5, -20.5, 31, 41, 2);
       ctx.fill();
-      ctx.fillStyle = '#9aa7bf';
+      ctx.fillStyle = moonlit('#9aa7bf', dark);
       for (const y of [-12, -4, 4, 12]) ctx.fillRect(-9, y, y === 12 ? 11 : 18, 3);
       ctx.restore();
       continue;
@@ -51,14 +50,13 @@ export function drawToast(ctx: Ctx, t: Toaster, worldTime: number, dark: boolean
       ctx.restore();
       continue;
     }
-    if (dark) drawGlow(ctx, pose.x, pose.y, 44, '#ffb347');
     ctx.save();
     ctx.translate(pose.x, pose.y);
     ctx.rotate(pose.angle);
-    ctx.fillStyle = '#8a4b20';
+    ctx.fillStyle = moonlit('#8a4b20', dark);
     box(ctx, -19, -20, 38, 40, [14, 14, 6, 6]);
     ctx.fill();
-    ctx.fillStyle = '#f0b768';
+    ctx.fillStyle = moonlit('#f0b768', dark);
     box(ctx, -13, -14, 26, 29, [9, 9, 3, 3]);
     ctx.fill();
     ctx.restore();

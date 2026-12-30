@@ -4,27 +4,22 @@ import { drawBricks } from './draw-outside.ts';
 import { drawOverheadSolid } from './draw-overhead.ts';
 import { drawRoomSolid } from './draw-rooms.ts';
 import { scatter } from './maths.ts';
-import { blend, type Palette } from './palettes.ts';
+import { blend, CORD_IN_DARK, type Palette } from './palettes.ts';
 import type { Wake } from './scene.ts';
 import { box, circle, type Ctx, curve, drawGlow, line, type Point, polygon } from './shapes.ts';
 import { BAG, CEILING, FLOOR, type Plant, type Shower, SHOWER_HEAD, type Solid, type Swing, SWING_RADIUS, swingPose } from './world.ts';
 
 /** Furniture, ornaments and plants. */
 
-/** The edge of a lamp or its stem with the lights off: thin, and otherwise near-black, they were easy to forget. */
-const MOONLIT = '#7f89c4';
+/** Lampshades are paler than other furniture in the dark, as they hang where you fly. */
+const shadeIn = (p: Palette, dark: boolean): string => (dark ? blend(p.accent, CORD_IN_DARK, 0.5) : p.accent);
 
 export function drawSwing(ctx: Ctx, s: Swing, p: Palette, worldTime: number, dark: boolean): void {
   const pose = swingPose(s, worldTime);
   ctx.lineCap = 'butt';
-  ctx.strokeStyle = p.solid;
+  ctx.strokeStyle = dark ? CORD_IN_DARK : p.solid;
   ctx.lineWidth = 6;
   line(ctx, [[s.x, CEILING], [pose.x, pose.y]]);
-  if (dark) {
-    ctx.strokeStyle = MOONLIT;
-    ctx.lineWidth = 2;
-    line(ctx, [[s.x - 4, CEILING], [pose.x - 4, pose.y]]);
-  }
   ctx.save();
   ctx.translate(pose.x, pose.y);
   ctx.rotate(-pose.angle);
@@ -50,17 +45,10 @@ export function drawSwing(ctx: Ctx, s: Swing, p: Palette, worldTime: number, dar
     circle(ctx, 0, r - 18, 17);
   }
   // A dome shade with a rim.
-  ctx.fillStyle = p.accent;
+  ctx.fillStyle = shadeIn(p, dark);
   ctx.beginPath();
   ctx.arc(0, r - 20, r + 3, Math.PI, 0);
   ctx.fill();
-  if (dark) {
-    ctx.strokeStyle = MOONLIT;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(0, r - 20, r + 3, Math.PI, Math.PI * 1.42);
-    ctx.stroke();
-  }
   ctx.fillStyle = p.solid;
   box(ctx, -r - 7, r - 24, r * 2 + 14, 10, 5);
   ctx.fill();
@@ -489,11 +477,8 @@ export function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: bo
   ctx.fillStyle = p.solid;
   switch (s.kind) {
     case 'cord':
+      if (dark) ctx.fillStyle = CORD_IN_DARK;
       ctx.fillRect(s.x, s.y, s.w, s.h);
-      if (dark) {
-        ctx.fillStyle = MOONLIT;
-        ctx.fillRect(s.x - 2, s.y, 2, s.h);
-      }
       break;
     case 'table':
       drawTable(ctx, s, p, dark);
@@ -504,14 +489,8 @@ export function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: bo
         ctx.fillStyle = '#fff3bf';
         circle(ctx, s.x + s.w / 2, s.y + s.h - 6, 17);
       }
-      ctx.fillStyle = p.accent;
+      ctx.fillStyle = shadeIn(p, dark);
       polygon(ctx, [[s.x + 26, s.y], [s.x + s.w - 26, s.y], [s.x + s.w, s.y + s.h - 8], [s.x, s.y + s.h - 8]]);
-      if (dark) {
-        ctx.strokeStyle = MOONLIT;
-        ctx.lineWidth = 3;
-        ctx.lineCap = 'butt';
-        line(ctx, [[s.x + s.w / 2 + 6, s.y + 1], [s.x + 26, s.y + 1], [s.x + 1, s.y + s.h - 9]]);
-      }
       ctx.fillStyle = p.solid;
       box(ctx, s.x, s.y + s.h - 10, s.w, 10, 5);
       ctx.fill();

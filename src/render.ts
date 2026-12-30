@@ -21,7 +21,7 @@ import { drawGust, drawMirror, drawWindow } from './draw-windows.ts';
 import { LAUNCH_SECONDS, LAUNCH_SPEED, SHELF } from './intro.ts';
 import { blend, type Palette, paletteFor } from './palettes.ts';
 import { scaleOf, type Scene, viewOf, type Wake } from './scene.ts';
-import { circle, type Ctx, drawGlow, type Point, oval, polygon } from './shapes.ts';
+import { circle, type Ctx, type Point, oval, polygon } from './shapes.ts';
 import { birdPose, bugPose, CEILING, dominoEnd, fanPower, FLOOR, gustPower, type Room, roomAt, WORLD_HEIGHT, WORLD_TOP } from './world.ts';
 
 /** Draws everything, from the back to the front. */
@@ -181,7 +181,6 @@ export function render(display: Display, scene: Scene): void {
   }
 
   drawTrail(ctx, scene.trail);
-  if (scene.crashTime === null && darkAt(plane.x)) drawGlow(ctx, plane.x, plane.y, 70, '#ffffff');
   if (scene.intro !== null) {
     drawEscape(ctx, scene, paletteAt(0));
   } else if (scene.crashTime === null) {
