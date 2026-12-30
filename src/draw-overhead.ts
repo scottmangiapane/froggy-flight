@@ -1,6 +1,6 @@
 import type { Light } from './draw-gadgets.ts';
 import { drawCatHead } from './draw-pets.ts';
-import { flapPose, type Gadget, LANTERNS, pinataAngle, RING, ringAngle } from './gadgets.ts';
+import { flapPose, type Gadget, LADDER, ladderPose, LANTERNS, pinataAngle, RING, ringAngle, SCREEN, screenY } from './gadgets.ts';
 import { blend, type Palette } from './palettes.ts';
 import { box, circle, type Ctx, curve, drawGlow, line, oval, type Point, polygon } from './shapes.ts';
 import { CEILING, FLOOR, type Solid } from './world.ts';
@@ -329,7 +329,92 @@ const drawCatflap: Artist = (ctx, g, { p, dark, plane, now }) => {
   for (const [dx, dy] of [[-15, -3], [-6, -13], [6, -13], [15, -3]] as const) circle(ctx, g.x + dx, y + dy, 5);
 };
 
+/** A projector's screen, showing a talk on how to catch flies. */
+const drawScreen: Artist = (ctx, g, { p, dark }) => {
+  const { half, case: high } = SCREEN;
+  const bottom = screenY(g);
+  const top = CEILING + high - 6;
+  const paper = night('#fff8e6', dark);
+  ctx.fillStyle = p.solid;
+  ctx.fillRect(g.x - half + 6, top, half * 2 - 12, bottom - top - 6);
+  ctx.fillStyle = paper;
+  ctx.fillRect(g.x - half + 14, top, half * 2 - 28, bottom - top - 12);
+  // Everything on it comes down with it.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(g.x - half + 14, top, half * 2 - 28, bottom - top - 12);
+  ctx.clip();
+  const y = bottom - 44;
+  ctx.fillStyle = night('#4cb963', dark);
+  [34, 56, 84, 122].forEach((h, i) => ctx.fillRect(g.x - 84 + i * 44, y - h, 30, h));
+  ctx.fillStyle = p.solid;
+  ctx.fillRect(g.x - 94, y, 188, 6);
+  ctx.fillStyle = night('#ff7b00', dark);
+  polygon(ctx, [[g.x - 88, y - 74], [g.x + 22, y - 152], [g.x + 14, y - 163], [g.x + 58, y - 172], [g.x + 40, y - 131], [g.x + 31, y - 142], [g.x - 80, y - 64]]);
+  ctx.restore();
+  // The case it rolls out of, and the bar along the bottom.
+  ctx.fillStyle = p.solid;
+  box(ctx, g.x - half, CEILING, half * 2, high, [0, 0, 9, 9]);
+  ctx.fill();
+  box(ctx, g.x - half, bottom - 15, half * 2, 15, 7);
+  ctx.fill();
+  ctx.fillStyle = p.accent;
+  box(ctx, g.x - half + 7, CEILING + 7, half * 2 - 14, high - 14, 5);
+  ctx.fill();
+};
+
+/** A loft ladder. Somebody's up there. */
+const drawLadder: Artist = (ctx, g, { p, dark, now }) => {
+  const { angle, length } = ladderPose(g);
+  const { hatch } = LADDER;
+  const wood = night('#d9a066', dark);
+  // The hatch, and whoever opened it.
+  ctx.fillStyle = p.solid;
+  box(ctx, g.x - 14, CEILING - 40, hatch + 28, 48, 6);
+  ctx.fill();
+  const open = Math.min(1, Math.max(0, angle / 0.5));
+  ctx.fillStyle = dark ? '#05060f' : '#2b2140';
+  ctx.fillRect(g.x - 4, CEILING - 31, hatch + 8, 31);
+  if (open > 0.4 && now % 3.1 > 0.14) {
+    ctx.fillStyle = '#ffe066';
+    for (const dx of [62, 80]) circle(ctx, g.x + dx, CEILING - 9, 6);
+    ctx.fillStyle = INK;
+    for (const dx of [62, 80]) oval(ctx, g.x + dx - 1, CEILING - 8, 2, 4.5);
+  }
+  ctx.save();
+  ctx.translate(g.x, CEILING);
+  ctx.rotate(angle);
+  ctx.lineCap = 'butt';
+  // Its lower half slides out from behind the upper one. Once it's out, the rungs are evenly spaced all the way
+  // down, with the end of the upper half being one of them.
+  const full = (g.y - CEILING) / Math.sin(LADDER.slope);
+  const [margin, rung] = [20, 5];
+  const count = Math.round((full - margin * 2 - rung) / 27);
+  const step = (full - margin * 2 - rung) / count;
+  const upper = margin + Math.ceil(count / 2) * step + rung;
+  const part = (from: number, to: number, first: number) => {
+    ctx.fillStyle = p.solid;
+    box(ctx, from, -13, to - from, 26, 6);
+    ctx.fill();
+    ctx.fillStyle = wood;
+    ctx.fillRect(from + 5, -8, to - from - 10, 16);
+    ctx.fillStyle = p.solid;
+    for (let x = first; x < to - 6; x += step) if (x > from) ctx.fillRect(x, -8, rung, 16);
+  };
+  if (angle > 0) {
+    part(length - full + upper - step, length, length - full + margin);
+    part(0, upper, margin);
+  } else {
+    // Shut, it's just a panel with a ring to pull.
+    ctx.fillStyle = wood;
+    ctx.fillRect(-4, -8, hatch + 8, 12);
+  }
+  ctx.restore();
+};
+
 export const OVERHEAD = {
+  screen: drawScreen,
+  ladder: drawLadder,
   chandelier: drawChandelier,
   lanterns: drawLanterns,
   flowers: drawFlowers,

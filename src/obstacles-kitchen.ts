@@ -52,7 +52,7 @@ export const KITCHEN = {
       w.solids.push({ kind: 'duct', x: x - 12, y: CEILING, w: (count - 1) * 92 + 92, h: 12 });
       for (let i = 0; i < count; i++) {
         const size = 58 + Math.floor(rng() * 3) * 9;
-        const drop = range(54, mix(110, 150, d));
+        const drop = range(mix(54, 80, d), mix(110, 185, d));
         const centre = x + 34 + i * 92;
         w.solids.push({ kind: 'cord', x: centre - 4, y: CEILING, w: 8, h: drop + 6 });
         w.solids.push({ kind: 'pan', x: centre - size / 2, y: CEILING + drop, w: size, h: size, look: i });

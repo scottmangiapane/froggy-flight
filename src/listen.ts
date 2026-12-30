@@ -1,5 +1,5 @@
 import {
-  ALARM_SECONDS, bikePose, engineAngle, shutterY, pingPong, tyrePose, TYRE, axeAngle, CANNON, cannonBall, POOL, poolPose, treePose, kidSpeed, CANOE, sawPose, HOOP, hoopsPose, barksSoFar, beat, billow, binPose, mowerPose, owlPose, fishPose, type Gadget, ghostPose, jackPose, metronomeAngle, pancakePose, sheepPoses, spiderY, trainX, TRAIN,
+  ALARM_SECONDS, bikePose, engineAngle, shutterY, pingPong, tyrePose, TYRE, axeAngle, CANNON, cannonBall, POOL, poolPose, treePose, kidSpeed, CANOE, geesePoses, screenY, sawPose, HOOP, hoopsPose, barksSoFar, beat, billow, binPose, mowerPose, owlPose, fishPose, type Gadget, ghostPose, jackPose, metronomeAngle, pancakePose, sheepPoses, spiderY, trainX, TRAIN,
   trapPoses, tubaPower,
 } from './gadgets.ts';
 import type { Plane } from './plane.ts';
@@ -279,6 +279,21 @@ export class Listener {
         on('jam', g.t > 0.95, 'thud', 0.8);
         on('jam2', g.t > 1.22, 'thud', 1);
         on('woken', g.t > 1.3, 'meow', 0.6);
+        break;
+      case 'screen':
+        if (g.t >= 0 && g.t < 1) each('slat', Math.floor(screenY(g) / 22), 'slat', 0.4);
+        on('down', g.t > 0.95, 'thud', 0.5);
+        break;
+      case 'ladder':
+        on('hatch', g.t > 0.05, 'creak', 0.9);
+        on('slide', g.t > 0.5, 'slideDown', 0.8);
+        on('down', g.t > 0.9, 'clatter', 0.7);
+        break;
+      case 'kite':
+        each('flap', Math.floor(now * 2.2 + g.phase), 'paper', 0.35);
+        break;
+      case 'geese':
+        if (g.t >= 0 && g.t < 4) this.each(g, 'call', Math.floor(g.t * 2.6), 'goose', geesePoses(g, now)[0]!.x, 0.6);
         break;
       case 'sawyer': {
         const { sawing, strokes } = sawPose(g, now);

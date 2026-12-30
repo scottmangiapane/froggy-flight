@@ -40,9 +40,14 @@ Don't put one in front of something that strikes as you approach, like the knigh
 ## Staying high
 
 Most furniture can be passed by hugging the ceiling: 72% of obstacles once could, 2 or 3 in a row. So `choosePattern` allows at
-most `HIGH_RUN` of those running before picking one marked `low`, which must block the way over the top.
+most `highRun` of those running before picking one marked `low`, which must block the way over the top.
+Hugging the ceiling or the middle still scored too well, so what hangs down gets lower with distance, a `weave` goes under one thing and straight over the next,
+and every garden has something from `SKY`. To judge changes to this, see how far a perfect pilot gets when it's not allowed below 300, or outside 285 to 395:
+simply measuring how much of the way is blocked misses anything slanted or moving.
 Each room has something of its own that hangs down (`HANGINGS`), sometimes over furniture (`pairUp`).
 Mark new obstacles `low`, `pairs` or `gentle` if they are (`Obstacle` in `src/obstacle-kit.ts`), and list them under their rooms in `PATTERNS` (`src/level.ts`). Every doorway stands on the floor, and about 1 in 4 between rooms is a cat flap instead.
+A `weave` needs the vent in its gap: without it, one straight after a cat flap couldn't be passed. That only showed up in long checks
+(`npm run check:levels 16 60000`), so run some of those too. Moving its furniture further away made it worse, as slow planes just sink.
 A low way out is always followed by a vent: without one, anything solid and wide just after it can't be passed.
 
 ## Solid things
@@ -122,6 +127,7 @@ One house in every three ends with one (dealt from `garages`, like dark rooms), 
 It always has a car first (`mustHave`). Only the `mattress` on its roof bounces, and touching the car is a crash, because anything that bounces has to look soft or springy.
 Tyres are never bouncy, as the one that's being pumped up is deadly.
 The door starts down as you get near and always stops with room to get under, so being late is only tighter, never impossible.
+It stops low (a gap of 190, down to 160), which needs about 700 between it and the vent before it: any closer and a plane that's still high can't dive in time.
 Whoever lives there used to be a racing driver. Keep the car, number and colours our own.
 
 ## Moving code around

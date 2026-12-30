@@ -23,6 +23,10 @@ export type GadgetKind =
   | 'dog' | 'umbrella' | 'mower' | 'pond' | 'pinwheel' | 'line' | 'bin' | 'owl' | 'hose' | 'tubeman'
   // Hanging from ceilings
   | 'chandelier' | 'lanterns' | 'flowers' | 'pinata' | 'canoe' | 'exitsign' | 'rings'
+  // Coming down from them
+  | 'screen' | 'ladder'
+  // Up in the garden's sky
+  | 'kite' | 'geese'
   // Doorways
   | 'catflap'
   // Elsewhere
@@ -61,7 +65,7 @@ export interface Gadget {
 
 /** Only these wait for the plane, from this far away. */
 const NOTICES: Partial<Record<GadgetKind, number>> = {
-  rollerdoor: 980, canoe: 740, motorbike: 740, pool: 790, jackbox: 400, bat: 520, knight: 330, dog: 620, umbrella: 620, bin: 720, owl: 620, pond: 420, catflap: 820, drone: 420 };
+  rollerdoor: 980, canoe: 740, motorbike: 740, pool: 790, jackbox: 400, bat: 520, knight: 330, dog: 620, umbrella: 620, bin: 720, owl: 620, pond: 420, catflap: 820, drone: 420, screen: 700, ladder: 660, geese: 560 };
 
 /** Harmless: they pop and give the plane a nudge. */
 export const pops = (g: Gadget) => g.kind === 'balloon' || g.kind === 'bubble';
@@ -73,7 +77,7 @@ const SCARY: readonly GadgetKind[] = [
   'train', 'jackbox', 'mobile', 'tuba', 'trombone', 'metronome', 'flytrap', 'beehive', 'ghost', 'bat', 'spider', 'knight',
   'fish', 'chef', 'drone', 'skipper', 'sheep', 'dog', 'umbrella',
   'line', 'hose', 'tubeman', 'owl', 'hoops', 'cannon', 'pool', 'cattree', 'mower', 'bin',
-  'motorbike', 'tyre', 'engine', 'rollerdoor', 'pingpong', 'canoe', 'sawyer',
+  'motorbike', 'tyre', 'engine', 'rollerdoor', 'pingpong', 'canoe', 'sawyer', 'screen', 'ladder', 'kite', 'geese',
 ];
 export const isScary = (g: Gadget) => SCARY.includes(g.kind);
 
@@ -733,6 +737,37 @@ export function canoePose(g: Gadget): { y: number; end: number; tilt: number; sl
   return { y, end: mix(FLOOR - 12, CEILING + 30, u * u), tilt, slipped: u > 0, at };
 }
 
+/** A projector's screen: half its width, and how much of it shows while it's rolled up. */
+export const SCREEN = { half: 122, case: 34, peek: 16 };
+/** The bottom of the screen, which rolls down as the plane gets near, then sways. */
+export const screenY = (g: Gadget): number =>
+  mix(CEILING + SCREEN.case + SCREEN.peek, g.y, ease(clamp01((g.t - 0.15) / 0.8))) + (g.t > 0.95 ? -7 * Math.exp(-5 * (g.t - 0.95)) * Math.abs(Math.sin((g.t - 0.95) * 11)) : 0);
+
+/** A loft ladder: how steep it ends up, and how wide its hatch is. */
+export const LADDER = { slope: 0.95, hatch: 118 };
+/** It swings down from its hinge, then its lower half slides out. */
+export function ladderPose(g: Gadget): { angle: number; length: number; foot: Spot } {
+  const full = (g.y - CEILING) / Math.sin(LADDER.slope);
+  const angle = LADDER.slope * ease(clamp01((g.t - 0.12) / 0.45));
+  const length = full * mix(0.52, 1, ease(clamp01((g.t - 0.5) / 0.4)));
+  return { angle, length, foot: [g.x + Math.cos(angle) * length, CEILING + Math.sin(angle) * length] };
+}
+
+/** A kite that's got away. It swoops up and down on the wind, with its tail streaming out behind. */
+export function kitePose(g: Gadget, time: number): { x: number; y: number; tilt: number; tail: Spot[] } {
+  const a = beat(g, time) * Math.PI * 2;
+  const [x, y] = [g.x + Math.sin(a * 2) * 34, g.y + Math.sin(a) * g.size];
+  const tail = [0, 1, 2, 3, 4, 5].map((i): Spot => [x + 12 + i * 21, y + 42 + Math.sin(time * 7 - i * 0.9) * (2 + i * 2.2) - Math.cos(a) * i * 5]);
+  return { x, y, tilt: Math.cos(a) * 0.3, tail };
+}
+
+/** Geese on their way south, whatever's coming the other way: how far behind the leader each is, and how far above. */
+const FLOCK = [[0, 0], [84, 44], [92, -40], [172, 82]] as const;
+export const geesePoses = (g: Gadget, time: number): { x: number; y: number; flap: number }[] =>
+  FLOCK.map(([behind, up], i) => ({
+    x: g.x + 640 - Math.max(0, g.t) * 250 + behind, y: g.y - up + Math.sin(time * 5 + i * 1.7) * 5, flap: Math.sin(time * 11 + i * 1.3),
+  }));
+
 export const BENCH = { half: 128, tall: 126 };
 
 /** Where someone's cutting a plank, how high up it is, and how long their saw is. */
@@ -915,6 +950,25 @@ export function shapesOf(g: Gadget, time: number): Shape[] {
         [g.x + 34, top + 8, g.x + 260, top + 8, 8], ...[70, 42, 16].map((up): Shape => [g.x + 148, FLOOR - up, g.x + 232, FLOOR - up, 16]),
       ];
     }
+    case 'screen': {
+      const bottom = screenY(g);
+      const rows = Math.ceil((bottom - CEILING) / 34);
+      return Array.from({ length: rows }, (_, i): Shape => {
+        const y = CEILING + 17 + (i * (bottom - CEILING - 34)) / Math.max(1, rows - 1);
+        return [g.x - SCREEN.half + 17, y, g.x + SCREEN.half - 17, y, 17];
+      });
+    }
+    case 'ladder': {
+      if (g.t <= 0.12) return [];
+      const { foot } = ladderPose(g);
+      return [[g.x, CEILING, ...foot, 11]];
+    }
+    case 'kite': {
+      const { x, y, tail } = kitePose(g, time);
+      return [[x, y - 32, x, y + 34, 12], [x - 20, y - 6, x + 20, y - 6, 13], ...tail.slice(1).map((to, i): Shape => [...tail[i]!, ...to, 5])];
+    }
+    case 'geese':
+      return geesePoses(g, time).flatMap(({ x, y }): Shape[] => [[x - 14, y, x + 22, y, 14], [x - 24, y - 6, x - 48, y - 14, 7]]);
     case 'exitsign':
       return [
         ...[-59, 59].map((dx): Shape => [g.x + dx, CEILING, g.x + dx, g.y - 80, 3]),

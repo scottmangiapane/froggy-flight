@@ -1,6 +1,6 @@
 import type { Light } from './draw-gadgets.ts';
 import { airTime } from './fall.ts';
-import { billow, binPose, type Gadget, hoseCurve, LINE, MOLEHILL, mowerPose, owlPose, SHEET, SPRAY, TUBE_WAIST, tubeMan, waving } from './gadgets.ts';
+import { billow, binPose, type Gadget, geesePoses, hoseCurve, kitePose, LINE, MOLEHILL, mowerPose, owlPose, SHEET, SPRAY, TUBE_WAIST, tubeMan, waving } from './gadgets.ts';
 import { mix } from './maths.ts';
 import { blend } from './palettes.ts';
 import { box, circle, type Ctx, curve, line, outline, oval, type Point, polygon } from './shapes.ts';
@@ -525,7 +525,78 @@ const drawTubeMan: Artist = (ctx, g, { p, now }) => {
   ctx.restore();
 };
 
+/** A kite that's got away from somebody. */
+const drawKite: Artist = (ctx, g, { p, now }) => {
+  const { x, y, tilt, tail } = kitePose(g, now);
+  const [a, b] = [bright(g.look), bright(g.look + 2)];
+  ctx.strokeStyle = p.solid;
+  ctx.lineWidth = 5;
+  line(ctx, [[x, y + 40], ...tail]);
+  // Bows along its tail.
+  for (const i of [1, 3, 5]) {
+    const [tx, ty] = tail[i]!;
+    const bow: Point[] = [[tx - 10, ty - 9], [tx + 10, ty + 9], [tx + 10, ty - 9], [tx - 10, ty + 9]];
+    ctx.lineWidth = 6;
+    outline(ctx, bow);
+    ctx.fillStyle = i === 3 ? b : a;
+    polygon(ctx, bow);
+  }
+  ctx.translate(x, y);
+  ctx.rotate(tilt);
+  const [top, right, bottom, left]: Point[] = [[0, -46], [36, -8], [0, 48], [-36, -8]] as Point[];
+  ctx.fillStyle = a;
+  polygon(ctx, [top!, right!, bottom!, left!]);
+  ctx.fillStyle = b;
+  polygon(ctx, [[0, -46], [36, -8], [0, -8]]);
+  polygon(ctx, [[0, 48], [-36, -8], [0, -8]]);
+  ctx.lineWidth = 5;
+  line(ctx, [top!, bottom!]);
+  line(ctx, [left!, right!]);
+  outline(ctx, [top!, right!, bottom!, left!]);
+};
+
+/** Geese, heading left. */
+const drawGeese: Artist = (ctx, g, { p, now }) => {
+  const [feather, wing] = ['#e9edf7', '#b9c4dd'];
+  for (const { x, y, flap } of geesePoses(g, now)) {
+    ctx.save();
+    ctx.translate(x, y);
+    const tail: Point[] = [[20, -6], [44, -12], [38, 6], [18, 9]];
+    const neck: Point[] = [[-16, -2], [-46, -14]];
+    const near: Point[] = [[-8, -4], [16, -4], [26, -4 - flap * 40], [8, -6 - flap * 46]];
+    const beak: Point[] = [[-54, -20], [-70, -13], [-54, -9]];
+    ctx.strokeStyle = p.solid;
+    // The outline of all of it, then all of it.
+    ctx.lineWidth = 7;
+    outline(ctx, beak);
+    outline(ctx, tail);
+    ctx.lineWidth = 19;
+    line(ctx, neck);
+    ctx.fillStyle = p.solid;
+    oval(ctx, 3, 0, 29.5, 17.5);
+    circle(ctx, -48, -15, 13.5);
+    ctx.fillStyle = '#ff9f1c';
+    polygon(ctx, beak);
+    ctx.fillStyle = ctx.strokeStyle = feather;
+    polygon(ctx, tail);
+    ctx.lineWidth = 12;
+    line(ctx, neck);
+    oval(ctx, 3, 0, 26, 14);
+    circle(ctx, -48, -15, 10);
+    ctx.strokeStyle = p.solid;
+    ctx.lineWidth = 7;
+    outline(ctx, near);
+    ctx.fillStyle = wing;
+    polygon(ctx, near);
+    ctx.fillStyle = INK;
+    circle(ctx, -51, -17, 2.8);
+    ctx.restore();
+  }
+};
+
 export const GARDEN = {
+  kite: drawKite,
+  geese: drawGeese,
   mower: drawMower,
   pond: () => {},
   pinwheel: drawPinwheel,

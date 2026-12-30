@@ -347,7 +347,7 @@ export interface World {
   /** Themes still to come, in a random order. */
   upcoming: Theme[];
   /** What's still to come outside, in a random order, before anything comes round again. */
-  garden: { obstacles: GadgetKind[]; treats: Treat[] };
+  garden: { obstacles: GadgetKind[]; treats: Treat[]; sky: GadgetKind[] };
   /** Obstacles in a row that could be passed by staying high. */
   sinceLow: number;
   /** Whether this is a beginner's first room. */

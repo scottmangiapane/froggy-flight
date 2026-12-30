@@ -370,6 +370,7 @@ export const SOUNDS = recipe({
   honk: (v) => {
     for (const f of [415, 523]) v.tone('sawtooth', f, 0.22, 0.17, { attack: 0.012, hold: 0.8, filter: ['bandpass', 1100, 0.9] });
   },
+  goose: (v) => v.tone('sawtooth', [330, 520, 400], 0.17, 0.34, { attack: 0.015, hold: 0.5, filter: ['bandpass', [900, 1500, 1000], 2.2] }),
   rev: (v) => {
     v.tone('sawtooth', [120, 330, 210, 420], 0.75, 0.4, { attack: 0.03, hold: 0.7, filter: ['bandpass', [600, 1500, 900, 1700], 1.2], tremble: 31 });
     v.noise(0.6, 0.12, { attack: 0.05, hold: 0.5, filter: ['bandpass', 1100, 1], tremble: 31 });

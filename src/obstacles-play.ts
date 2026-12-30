@@ -30,7 +30,7 @@ export const PLAY = {
     low: true,
     build({ d, range, bug, vent, gadget, finish }) {
       const x = vent(250, true) + 90;
-      const y = CEILING + mix(112, 160, d);
+      const y = CEILING + mix(112, 185, d);
       gadget('mobile', x, y, 0, mix(6, 4.4, d));
       bug(x, y + range(150, 185));
       finish(x + 150, mix(210, 130, d));
@@ -102,7 +102,7 @@ export const PLAY = {
     low: true,
     build({ d, range, bug, vent, gadget, finish }) {
       const x = vent(230, true) + 40;
-      const y = CEILING + range(120, mix(170, 215, d));
+      const y = CEILING + range(mix(120, 160, d), mix(170, 250, d));
       gadget('disco', x, y, 50);
       bug(x, y + range(125, 155), 'moth');
       finish(x + 60, mix(220, 130, d));
@@ -152,7 +152,7 @@ export const PLAY = {
     low: true,
     build({ d, range, bug, vent, gadget, finish, isNew }) {
       const x = vent(240, true) + 110;
-      const y = CEILING + range(105, mix(125, 150, d));
+      const y = CEILING + range(mix(105, 125, d), mix(125, 185, d));
       gadget('beehive', x, y, 0, mix(4.6, 3.6, d), isNew ? 4 : 5);
       bug(x, y + range(200, 230));
       finish(x + 120, mix(240, 140, d));

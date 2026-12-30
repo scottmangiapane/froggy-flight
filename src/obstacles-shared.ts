@@ -1,6 +1,7 @@
+import { LADDER } from './gadgets.ts';
 import { mix } from './maths.ts';
 import { addBed, addCeilingFan, addHanging, addLamp, addPerson, addTable, type Obstacle, TRINKETS } from './obstacle-kit.ts';
-import { BED_KINDS, CEILING, FLOOR, LOOKS } from './world.ts';
+import { BED_KINDS, CEILING, FLOOR, LOOKS, type Solid, type Theme } from './world.ts';
 
 /** Obstacles found in all sorts of rooms. */
 
@@ -56,18 +57,55 @@ const floating = (pattern: 'balloons' | 'bubbles'): Obstacle['build'] => ({ d, r
   finish(x + count * step, mix(210, 130, d));
 };
 
+/** Something tall for each kind of room, and how wide it is. */
+const TALL: Partial<Record<Theme, readonly [kind: Solid['kind'], width: number]>> = {
+  bedroom: ['wardrobe', 170], kitchen: ['fridge', 136], music: ['speaker', 108], office: ['cooler', 70],
+};
+
 export const SHARED = {
   hanging: {
     low: true,
     gentle: true,
     build({ w, d, rng, range, bug, vent, finish }) {
       // Room to duck after the vent's lift: more than for a lamp, as these are wider.
-      const x = vent(undefined, true) + 175;
-      const bottom = range(mix(290, 325, d), mix(345, 390, d));
+      const bottom = range(mix(290, 365, d), mix(345, 430, d));
+      const x = vent(undefined, true) + 175 + Math.max(0, bottom - 370) * 1.2;
       addHanging(w, x + 95, bottom);
       if (rng() < 0.5) bug(x + 95, bottom + range(75, 105));
       else bug(x + 270, bottom + range(70, 110));
       finish(x + 190, mix(190, 90, d));
+    },
+  },
+  weave: {
+    low: true,
+    build({ w, d, range, bug, vent, finish }) {
+      // Down under one, then straight up over the other, so no height does for both.
+      const bottom = range(mix(350, 370, d), mix(380, 410, d));
+      const x = vent() + 175;
+      addHanging(w, x + 95, bottom);
+      const height = range(mix(225, 255, d), mix(250, 290, d));
+      const { theme } = w.rooms[w.rooms.length - 1]!;
+      const [kind, width] = TALL[theme] ?? ['bookcase', 110];
+      const at = x + 190 + mix(330, 270, d);
+      w.solids.push({ kind, x: at, y: FLOOR - height, w: width, h: height });
+      // Ducking takes most of a slow plane's height, so there's a vent in the gap to climb out on.
+      w.vents.push({ x: at - 170, w: 140, strength: mix(430, 400, d) });
+      bug(x + 215, bottom + range(60, 85));
+      // It's a long way since the first vent.
+      w.hadVent = false;
+      finish(at + width);
+    },
+  },
+  ladder: {
+    low: true,
+    build({ w, d, range, bug, vent, gadget, finish }) {
+      const x = vent(undefined, true) + 210;
+      const foot = range(mix(345, 385, d), mix(385, 435, d));
+      gadget('ladder', x, foot, 0);
+      const end = x + (foot - CEILING) / Math.tan(LADDER.slope);
+      bug(end + 60, foot + range(20, 60));
+      w.hadVent = false;
+      finish(end + 40, mix(190, 110, d));
     },
   },
   swarm: {
@@ -102,8 +140,8 @@ export const SHARED = {
     gentle: true,
     build({ w, d, rng, range, bug, vent, finish, isNew }) {
       // Room to duck after the vent's lift, then a shorter wait for the next one.
-      const x = vent(undefined, true) + 100;
-      const bottom = range(mix(285, 335, d), mix(355, 415, d));
+      const bottom = range(mix(285, 370, d), mix(355, 445, d));
+      const x = vent(undefined, true) + 100 + Math.max(0, bottom - 390) * 1.2;
       addLamp(w, x + 55, bottom);
       // A pull cord for the lights: always on the first lamp, then on most.
       if (isNew || rng() < 0.7) {
@@ -217,7 +255,7 @@ export const SHARED = {
     low: true,
     build({ w, d, rng, range, bug, vent, finish }) {
       const x = vent(230, true);
-      const length = range(190, 245);
+      const length = range(mix(190, 220, d), mix(245, 285, d));
       w.swings.push({ kind: 'lamp', x, length, swing: mix(0.5, 0.75, d), period: mix(3.4, 2.7, d), phase: rng() });
       bug(x, CEILING + length + 95);
       finish(x + 120, 110);

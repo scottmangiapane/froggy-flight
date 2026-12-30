@@ -61,7 +61,7 @@ export function createWorld(seed: number, gentle = false): World {
     chunksLeft: 2 + Math.floor(rng() * 3),
     // The first house is a small one, so it isn't long before the first trip outside.
     roomsLeft: 1 + Math.floor(rng() * 2),
-    garden: { obstacles: [], treats: [] },
+    garden: { obstacles: [], treats: [], sky: [] },
     sinceLow: 0,
     gentle,
     lastPattern: '',
@@ -126,6 +126,8 @@ interface Pattern {
 /** What each kind of room can have in it. */
 const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, Pattern>>> = {
   living: {
+    weave: { weight: 6, from: 0.25 },
+    ladder: { weight: 4, from: 0.1 },
     hanging: { weight: 3, from: 0 },
     table: { weight: 2, from: 0 },
     swarm: { weight: 1, from: 0 },
@@ -151,6 +153,8 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     squeeze: { weight: 1, from: 0.5 },
   },
   bedroom: {
+    weave: { weight: 6, from: 0.25 },
+    ladder: { weight: 4, from: 0.1 },
     hanging: { weight: 3, from: 0 },
     bed: { weight: 3, from: 0 },
     wardrobe: { weight: 3, from: 0 },
@@ -195,6 +199,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     birds: { weight: 1, from: 0.6, after: ['bird'] },
   },
   kitchen: {
+    weave: { weight: 6, from: 0.25 },
     hanging: { weight: 3, from: 0 },
     toaster: { weight: 3, from: 0 },
     pans: { weight: 3, from: 0 },
@@ -228,6 +233,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     person: { weight: 1, from: 0.25 },
   },
   bathroom: {
+    washing: { weight: 4, from: 0.1 },
     hanging: { weight: 3, from: 0 },
     shower: { weight: 4, from: 0 },
     dryer: { weight: 4, from: 0 },
@@ -242,6 +248,8 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     cat: { weight: 1, from: 0.35 },
   },
   office: {
+    weave: { weight: 6, from: 0.25 },
+    screen: { weight: 6, from: 0 },
     hanging: { weight: 3, from: 0 },
     desk: { weight: 4, from: 0 },
     chairs: { weight: 3, from: 0 },
@@ -273,6 +281,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     cat: { weight: 1, from: 0.35 },
   },
   music: {
+    weave: { weight: 6, from: 0.25 },
     storm: { weight: 17, from: 0.1 },
     hanging: { weight: 3, from: 0 },
     drums: { weight: 5, from: 0 },
@@ -285,6 +294,8 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     cat: { weight: 1, from: 0.35 },
   },
   laundry: {
+    lamp: { weight: 2, from: 0 },
+    ladder: { weight: 4, from: 0.1 },
     hanging: { weight: 3, from: 0 },
     washing: { weight: 5, from: 0 },
     washer: { weight: 5, from: 0 },
@@ -308,6 +319,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     person: { weight: 1, from: 0.25 },
   },
   attic: {
+    washing: { weight: 4, from: 0.1 },
     hanging: { weight: 3, from: 0 },
     ghost: { weight: 5, from: 0 },
     bats: { weight: 5, from: 0 },
@@ -321,6 +333,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     storm: { weight: 17, from: 0.1 },
   },
   garage: {
+    ladder: { weight: 4, from: 0.1 },
     car: { weight: 1, from: 0 },
     motorbike: { weight: 5, from: 0 },
     tyre: { weight: 5, from: 0 },
@@ -335,6 +348,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     cat: { weight: 1, from: 0.35 },
   },
   library: {
+    weave: { weight: 6, from: 0.25 },
     storm: { weight: 17, from: 0.1 },
     hanging: { weight: 3, from: 0 },
     dominoes: { weight: 5, from: 0 },
@@ -355,8 +369,8 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
   },
 };
 
-/** No more than this many others in a row. */
-const HIGH_RUN = 2;
+/** No more than this many others in a row, and fewer once things get going. */
+const highRun = (d: number) => (d > 0.35 ? 1 : 2);
 
 /** Hangs something over furniture that was just added, if there's a fair way between them. */
 function pairUp(w: World, d: number, from: { solids: number; gadgets: number; bugs: number }): boolean {
@@ -392,7 +406,7 @@ function choosePattern(w: World, d: number): ObstacleName {
     const still = choices.filter(([name]) => OBSTACLES[name].gentle);
     if (still.length > 0) choices = still;
   }
-  if (w.sinceLow >= HIGH_RUN) {
+  if (w.sinceLow >= highRun(d)) {
     const low = choices.filter(([name]) => OBSTACLES[name].low);
     if (low.length > 0) choices = low;
   }
@@ -415,7 +429,7 @@ function addChunk(w: World): void {
   const before = { solids: w.solids.length, gadgets: w.gadgets.length, bugs: w.bugs.length };
   const cats = w.cats.length;
   obstacle.build(kitFor(w, pattern, isNew, d));
-  const paired = obstacle.pairs && d > 0.12 && w.cats.length === cats && w.rng() < 0.6 && pairUp(w, d, before);
+  const paired = obstacle.pairs && d > 0.12 && w.cats.length === cats && w.rng() < mix(0.6, 0.9, d) && pairUp(w, d, before);
   w.sinceLow = paired || obstacle.low ? 0 : w.sinceLow + 1;
 }
 
@@ -433,6 +447,9 @@ const OBSTACLES_OUTSIDE: readonly GadgetKind[] = ['dog', 'umbrella', 'mower', 'l
 /** Something friendly, for a change. */
 export type Treat = 'pond' | 'trampoline';
 
+/** What's up in the sky, so that it isn't always clear. */
+const SKY: readonly GadgetKind[] = ['kite', 'geese'];
+
 const TREATS: readonly Treat[] = ['pond', 'trampoline'];
 const OUTSIDE_SPACING = 960;
 
@@ -445,8 +462,9 @@ function addOutside(w: World): void {
   let start: number;
   if (house.theme === 'garage') {
     // The big door starts to come down as you get near, but always stops with room to get under.
-    const [open, gap] = [430, mix(262, 222, d)];
-    w.cursor += mix(640, 580, d);
+    const [open, gap] = [430, mix(190, 160, d)];
+    // It's a long way down from the vent's lift, so there's plenty of room to dive.
+    w.cursor += mix(740, 700, d);
     const x = w.cursor;
     start = addDoor(w, 1, FLOOR - open);
     w.gadgets.push({
@@ -500,6 +518,15 @@ function addOutside(w: World): void {
     const gap = x + OUTSIDE_SPACING * 0.54;
     if (rng() < 0.6) for (const k of [0, 1, 2]) gadget('pinwheel', gap + k * 62, FLOOR, mix(48, 82, rng()));
     if (rng() < 0.7) bug(gap + 40, mix(290, 440, rng()));
+  }
+  // Something high up between two of them, or later on, between more.
+  const gaps = shuffle(Array.from({ length: count - 1 }, (_, i) => i), rng).slice(0, d > 0.5 ? 2 : 1);
+  for (const i of gaps) {
+    if (w.garden.sky.length === 0) w.garden.sky = shuffle(SKY, rng);
+    const kind = w.garden.sky.pop()!;
+    const x = start + 960 + (i + 0.5) * OUTSIDE_SPACING;
+    if (kind === 'kite') gadget(kind, x, mix(275, 290, d), mix(62, 80, d), mix(3.4, 2.7, d));
+    else gadget(kind, x, mix(238, 262, d), 0);
   }
   w.cursor = start + 960 + count * OUTSIDE_SPACING;
   const end = addDoor(w, -1);

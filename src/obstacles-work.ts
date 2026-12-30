@@ -96,6 +96,18 @@ export const WORK = {
       finish(x + 130);
     },
   },
+  screen: {
+    low: true,
+    build({ w, d, range, bug, vent, gadget, finish }) {
+      // Somebody's presentation is about to start.
+      const x = vent(undefined, true) + 330;
+      const bottom = range(mix(350, 385, d), mix(385, 435, d));
+      gadget('screen', x, bottom, 0);
+      bug(x + 60, bottom + range(60, 90));
+      w.hadVent = false;
+      finish(x + 125, mix(190, 110, d));
+    },
+  },
   tosser: {
     build({ w, d, range, bug, vent, busy, finish }) {
       const x = vent() + 10;
@@ -132,7 +144,7 @@ export const WORK = {
     low: true,
     build({ w, d, rng, range, bug, vent, finish }) {
       const x = vent(230, true);
-      const length = range(150, 200);
+      const length = range(mix(150, 185, d), mix(200, 245, d));
       w.swings.push({ kind: 'bag', x, length, swing: mix(0.35, 0.6, d), period: mix(3.4, 2.7, d), phase: rng() });
       bug(x, CEILING + length + 130);
       finish(x + 120, 130);
