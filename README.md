@@ -3,7 +3,7 @@
 An endless game about a frog riding a paper plane and catching bugs, drawn on canvas with Vite and TypeScript.
 Hold (touch, mouse, Space, Up or W) to climb; release to dive. Escape, P or the corner button pauses. M mutes everything and N just the music.
 
-**Play it at [scottmangiapane.com/froggy-flight](https://scottmangiapane.com/froggy-flight/).**
+**Play it at [froggyflight.com](https://froggyflight.com/).**
 
 - `npm run dev`: start the dev server
 - `npm run dev:lan`: same, but reachable from a phone on your network
