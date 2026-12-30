@@ -57,13 +57,14 @@ export function drawOverheadSolid(ctx: Ctx, s: Solid, p: Palette, dark: boolean,
   }
 }
 
+/** Its candles stay lit when the lights are off, so the brass near them shows too. */
 const drawChandelier: Artist = (ctx, g, { p, dark, now }) => {
-  const gold = night('#f2b632', dark);
+  const gold = dark ? '#a8782f' : '#f2b632';
   ctx.save();
   ctx.translate(g.x, CEILING);
   ctx.rotate(Math.sin(now * 1.2 + g.phase * 6) * 0.012);
   const y = g.y - CEILING;
-  if (!dark) for (const dx of [-78, 0, 78]) drawGlow(ctx, dx, y - 96, 62, '#fff3bf');
+  for (const dx of [-78, 0, 78]) drawGlow(ctx, dx, y - 96, dark ? 84 : 62, dark ? '#ffcf70' : '#fff3bf');
   ctx.lineCap = 'butt';
   ctx.strokeStyle = p.solid;
   ctx.lineWidth = 8;
@@ -81,9 +82,8 @@ const drawChandelier: Artist = (ctx, g, { p, dark, now }) => {
     ctx.fillStyle = p.solid;
     box(ctx, dx - 15, y - 66, 30, 11, 5);
     ctx.fill();
-    ctx.fillStyle = dark ? p.decor2 : '#fff8e6';
+    ctx.fillStyle = dark ? '#e3c9a0' : '#fff8e6';
     ctx.fillRect(dx - 6, y - 88, 12, 23);
-    if (dark) continue;
     const lick = Math.sin(now * 11 + dx) * 2;
     ctx.fillStyle = '#ff9f1c';
     polygon(ctx, [[dx - 6, y - 90], [dx + lick, y - 111], [dx + 6, y - 90]]);
