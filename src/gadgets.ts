@@ -304,24 +304,41 @@ export const slideEnd = (g: Gadget, time: number) => g.x - 125 - 125 * ease(0.5 
 export const metronomeAngle = (g: Gadget, time: number) => 0.62 * Math.sin(beat(g, time) * Math.PI * 2);
 
 const TRAP_LUNGE = 0.09;
-/** The flytrap's head. Shut is 1 when its jaws are closed. */
-export function trapPose(g: Gadget, time: number): { x: number; y: number; out: number; shut: number; ready: number } {
-  const b = beat(g, time);
+/** Three flytraps in a pot: which way each faces, how far out and how much higher than the first, its size, how far it lunges, and when. */
+const TRAPS = [
+  { side: 1, out: 52, up: 30, scale: 1, reach: 0.9, turn: 0.5 },
+  { side: -1, out: 48, up: 0, scale: 1, reach: 1, turn: 0 },
+  { side: -1, out: 112, up: -58, scale: 0.55, reach: 0.1, turn: 0.7 },
+] as const;
+export interface Trap {
+  side: 1 | -1;
+  x: number;
+  y: number;
+  scale: number;
+  /** How far it's lunged, how shut it is, and how ready it is to go, each from 0 to 1. */
+  out: number;
+  shut: number;
+  ready: number;
+  /** From the pot up to its hinge. */
+  stem: Curve;
+}
+/** Where each flytrap in a pot is. They take turns. */
+export const trapPoses = (g: Gadget, time: number): Trap[] => TRAPS.map(({ side, out: aside, up, scale, reach, turn }) => {
+  const b = (beat(g, time) + turn) % 1;
   let out = 0;
   let shut = 0;
   if (b > 0.5 && b < 0.5 + TRAP_LUNGE) out = ease((b - 0.5) / TRAP_LUNGE);
   else if (b >= 0.5 + TRAP_LUNGE) out = 1 - ease(clamp01((b - 0.68) / 0.25));
   if (b > 0.5 + TRAP_LUNGE * 0.7) shut = 1 - ease(clamp01((b - 0.9) / 0.1));
   const ready = b < 0.5 ? clamp01((b - 0.3) / 0.2) : 0;
-  const sway = Math.sin(time * 1.7 + g.phase * 9) * 8 * (1 - out);
-  return { x: g.x + sway - 70 * out, y: g.y + ready * 14 - g.size * out, out, shut, ready };
-}
-
-/** A curve from the pot up to its head. */
-export function trapStem(g: Gadget, time: number): Curve {
-  const { x, y, out } = trapPose(g, time);
-  return [[g.x, FLOOR - 40], [g.x + 46 * (1 - out), FLOOR - 95], [x + 40, y + 72], [x + 8, y + 24]];
-}
+  const sway = Math.sin(time * 1.7 + (g.phase + turn) * 9) * 6 * (1 - out) * scale;
+  const x = g.x + side * (aside + 62 * out * reach - 8 * ready * scale) + sway;
+  const y = g.y - up + ready * 14 * scale - g.size * out * reach;
+  return {
+    side, x, y, scale, out, shut, ready,
+    stem: [[g.x + side * 10, FLOOR - 40], [g.x + side * 4, FLOOR - 95], [x - side * 48 * scale, y + 66 * scale], [x - side * 30 * scale, y + 5]],
+  };
+});
 
 /** Which way the sprinkler points: 0 is straight up. */
 export const sprinklerAim = (g: Gadget, time: number) => 0.95 * Math.sin(beat(g, time) * Math.PI * 2);
@@ -923,8 +940,7 @@ export function shapesOf(g: Gadget, time: number): Shape[] {
     case 'washer':
       return [[g.x - 22, FLOOR - 88, g.x + 22, FLOOR - 88, 34], [g.x - 22, FLOOR - 34, g.x + 22, FLOOR - 34, 34]];
     case 'flytrap': {
-      const { x, y } = trapPose(g, time);
-      return [circle(x, y, 38), ...along(trapStem(g, time), 0, 1, 7), [g.x - 12, FLOOR - 24, g.x + 12, FLOOR - 24, 26]];
+      return [...trapPoses(g, time).flatMap(({ x, y, scale, stem }) => [circle(x, y, 38 * scale), ...along(stem, 0, 1, 4 + 3 * scale)]), [g.x - 12, FLOOR - 24, g.x + 12, FLOOR - 24, 26]];
     }
     case 'sprinkler':
       return [circle(g.x, FLOOR - 14, 16)];

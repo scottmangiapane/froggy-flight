@@ -8,7 +8,7 @@ import { DOG, drawCatHead } from './draw-pets.ts';
 import {
   AXE, axeAngle, axeGrip, balloonPose, BARK, barkPower, barkWaves, batPose, beePoses, BOWL, CANNON, cannonAim, cannonBall, cannonFuse, dronePose,
   fishPose, type Gadget, ghostPose, HOOP, hoopsPose, jackPose, KID, kidSpeed, metronomeAngle, mobilePoses, pancakePose, POOL, poolPose,
-  rimY, sheepPoses, skipPose, skipRope, slideEnd, spiderY, SPRAY, sprinklerAim, TRAIN, trainX, trapPose, trapStem, TREE, treePose, tubaBell,
+  rimY, sheepPoses, skipPose, skipRope, slideEnd, spiderY, SPRAY, sprinklerAim, TRAIN, trainX, type Trap, trapPoses, TREE, treePose, tubaBell,
   tubaPower, umbrellaPose,
 } from './gadgets.ts';
 import { clamp01 } from './maths.ts';
@@ -694,22 +694,92 @@ const drawWasher: Artist = (ctx, g, { p, dark, now }) => {
   ctx.restore();
 };
 
-const drawFlytrap: Artist = (ctx, g, { p, dark, plane, now }) => {
-  const { x, y, out, shut, ready } = trapPose(g, now);
-  const green = night('#3f9b57', dark);
-  const deep = night('#1f5c36', dark);
-  for (const [color, w] of [[p.solid, 18], [green, 11]] as const) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = w;
+/** Two leaves hinged like a clam, pink inside, with stubby lashes that lock together as they shut. */
+function drawTrap(ctx: Ctx, trap: Trap, p: Palette, dark: boolean, now: number): void {
+  const { side, x, y, scale, out, shut, ready } = trap;
+  ctx.save();
+  ctx.translate(x, y);
+  // As if it faced left.
+  ctx.scale(-side * scale, scale);
+  ctx.translate(32, 0);
+  ctx.lineCap = 'round';
+  ctx.rotate(0.28 + out * 0.4 + ready * 0.12 + Math.sin(now * 40) * 0.02 * ready);
+  const gape = 0.07 + (0.42 + Math.sin(now * 2.2 + side) * 0.04) * (1 - shut) + ready * 0.14;
+  const leaf = () => {
     ctx.beginPath();
-    const [from, c0, c1, to] = trapStem(g, now);
-    ctx.moveTo(...from);
-    ctx.bezierCurveTo(...c0, ...c1, ...to);
-    ctx.stroke();
+    ctx.moveTo(2, 0);
+    ctx.bezierCurveTo(-4, -32, -62, -40, -76, 0);
+    ctx.closePath();
+  };
+  const each = (draw: (half: number) => void) => {
+    for (const half of [1, -1]) {
+      ctx.save();
+      ctx.scale(1, half);
+      ctx.rotate(gape);
+      draw(half);
+      ctx.restore();
+    }
+  };
+  each(() => {
+    // Rounded at the tips.
+    ctx.lineJoin = 'round';
+    leaf();
+    for (const [color, w] of [[p.solid, 13], [night('#7cc95a', dark), 4]] as const) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = w;
+      ctx.stroke();
+    }
+    ctx.fillStyle = night('#7cc95a', dark);
+    ctx.fill();
+    // Its pink lining, showing along the edge.
+    ctx.fillStyle = night('#ff8fa3', dark);
+    ctx.beginPath();
+    ctx.moveTo(-4, 0);
+    ctx.quadraticCurveTo(-38, -20 + shut * 15, -72, 0);
+    ctx.fill();
+    // Freckles.
+    ctx.fillStyle = night('#58a63f', dark);
+    circle(ctx, -25, -18, 3);
+    circle(ctx, -38, -22, 2.2);
+    circle(ctx, -51, -19, 2.7);
+  });
+  each((half) => {
+    for (let i = 0; i < 6; i++) {
+      const at = -15 - i * 10.5 - (half > 0 ? 0 : 5.2);
+      // They tuck in as it shuts.
+      const long = (8 + i * 0.8) * (1 - shut * 0.6);
+      for (const [color, w] of [[p.solid, 7.5], [dark ? '#aab4dd' : '#eef8c4', 4]] as const) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = w;
+        curve(ctx, [at, -1], [at - 1, long * 0.6], [at - 3, long]);
+      }
+    }
+  });
+  ctx.restore();
+}
+
+const drawFlytrap: Artist = (ctx, g, { p, dark, now }) => {
+  const green = night('#3f9b57', dark);
+  const traps = trapPoses(g, now);
+  for (const trap of traps) {
+    const [from, c0, c1, to] = trap.stem;
+    for (const [color, w] of [[p.solid, 9 + 8 * trap.scale], [green, 4 + 6 * trap.scale]] as const) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(...from);
+      ctx.bezierCurveTo(...c0, ...c1, ...to);
+      ctx.stroke();
+    }
+    drawTrap(ctx, trap, p, dark, now);
   }
-  ctx.fillStyle = green;
-  oval(ctx, g.x - 34, FLOOR - 66, 32, 11, 0.45);
-  oval(ctx, g.x + 34, FLOOR - 66, 32, 11, -0.45);
+  // Leaves spilling over the pot.
+  for (const [dx, up, long, tilt] of [[-30, 60, 31, 0.5], [32, 60, 31, -0.5], [2, 60, 20, 0.05]] as const) {
+    ctx.fillStyle = p.solid;
+    oval(ctx, g.x + dx, FLOOR - up, long + 4, 13, tilt);
+    ctx.fillStyle = green;
+    oval(ctx, g.x + dx, FLOOR - up, long, 9, tilt);
+  }
   // Pot.
   ctx.fillStyle = p.solid;
   polygon(ctx, [[g.x - 38, FLOOR - 50], [g.x + 38, FLOOR - 50], [g.x + 28, FLOOR], [g.x - 28, FLOOR]]);
@@ -718,35 +788,6 @@ const drawFlytrap: Artist = (ctx, g, { p, dark, plane, now }) => {
   ctx.fillStyle = p.solid;
   box(ctx, g.x - 42, FLOOR - 54, 84, 13, 5);
   ctx.fill();
-  // Two jaws, hinged at the back, that face you.
-  const gape = 0.55 * (1 - shut) + ready * 0.15 + Math.sin(now * 2.2) * 0.04 * (1 - shut);
-  ctx.translate(x + 22, y);
-  ctx.rotate(0.35 - out * 0.5 + ready * 0.12 + Math.sin(now * 40) * 0.02 * ready);
-  for (const side of [-1, 1]) {
-    ctx.save();
-    ctx.scale(1, side);
-    ctx.rotate(gape);
-    ctx.fillStyle = dark ? '#aab4dd' : '#fff8e6';
-    for (let i = 0; i < 5; i++) polygon(ctx, [[-18 - i * 11, 3], [-9 - i * 11, 3], [-14 - i * 11, shut > 0.5 ? 4 : 15]]);
-    ctx.fillStyle = p.solid;
-    ctx.beginPath();
-    ctx.ellipse(-32, 4, 41, 35, 0, Math.PI, 0);
-    ctx.fill();
-    ctx.fillStyle = green;
-    ctx.beginPath();
-    ctx.ellipse(-32, 0, 36, 28, 0, Math.PI, 0);
-    ctx.fill();
-    ctx.fillStyle = night('#ef476f', dark);
-    ctx.fillRect(-66, -3, 68, 6);
-    ctx.fillStyle = deep;
-    if (side === 1) {
-      circle(ctx, -44, -16, 3.5);
-      circle(ctx, -14, -13, 3);
-    }
-    ctx.restore();
-  }
-  ctx.rotate(gape);
-  eyes(ctx, -25, -24, 8, 7, Math.atan2(plane.y - y, plane.x - x));
 };
 
 const drawSprinkler: Artist = (ctx, g, { p, dark, now }) => {

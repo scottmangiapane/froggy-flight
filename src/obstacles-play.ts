@@ -127,13 +127,13 @@ export const PLAY = {
   },
   flytrap: {
     build({ d, range, bug, vent, gadget, finish }) {
-      const x = vent(undefined, true) + 120;
+      const x = vent(undefined, true) + 160;
       const size = range(130, mix(150, 185, d));
       const y = FLOOR - 165;
       gadget('flytrap', x, y, size, mix(2.9, 2.3, d));
-      // It's after the same fly.
-      bug(x - 70, y - size - 10);
-      finish(x + 50);
+      // They're after the same fly.
+      bug(x, y - size - 25);
+      finish(x + 100);
     },
   },
   sprinkler: {

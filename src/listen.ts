@@ -1,6 +1,6 @@
 import {
   ALARM_SECONDS, bikePose, engineAngle, shutterY, pingPong, tyrePose, TYRE, axeAngle, CANNON, cannonBall, POOL, poolPose, treePose, kidSpeed, HOOP, hoopsPose, barksSoFar, beat, billow, binPose, mowerPose, owlPose, fishPose, type Gadget, ghostPose, jackPose, metronomeAngle, pancakePose, sheepPoses, spiderY, trainX, TRAIN,
-  trapPose, tubaPower,
+  trapPoses, tubaPower,
 } from './gadgets.ts';
 import type { Plane } from './plane.ts';
 import type { HumName, SoundName } from './synth.ts';
@@ -152,12 +152,12 @@ export class Listener {
       case 'metronome':
         each('tick', Math.sign(metronomeAngle(g, now)), metronomeAngle(g, now) > 0 ? 'tick' : 'tock', 1.6);
         break;
-      case 'flytrap': {
-        const { ready, shut } = trapPose(g, now);
-        on('ready', ready > 0, 'creak');
-        on('shut', shut > 0.5, 'chomp');
+      case 'flytrap':
+        trapPoses(g, now).forEach(({ ready, shut, scale, x }, i) => {
+          on(`ready${i}`, ready > 0 && scale === 1, 'creak', 1, x);
+          on(`shut${i}`, shut > 0.5, 'chomp', scale, x);
+        });
         break;
-      }
       case 'ghost':
         on('there', ghostPose(g, now).there > 0.75, 'boo', 0.8);
         break;
