@@ -186,6 +186,7 @@ export class Game {
   }
 
   render(): void {
+    this.input.showPointer(this.canPause);
     render(this.display, {
       run: this.run,
       time: this.time,

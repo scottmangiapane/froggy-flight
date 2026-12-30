@@ -34,6 +34,11 @@ function padKeys(): Set<string> {
   return held;
 }
 
+/** How far a mouse has to go, in pixels and without its button held, before it's more than a nudge. */
+const NUDGE = 30;
+/** How long its pointer then shows for in a flight, long enough to reach the pause button. In milliseconds. */
+const POINTER_SHOWS = 1500;
+
 /** The game's single control: held or not, by touch, mouse, pen, keyboard or game controller. */
 export class Input {
   private pointers = new Set<number>();
@@ -43,6 +48,8 @@ export class Input {
   private pressed = false;
   /** Touches at the edge that will only count if they turn out to be taps, and where they began. */
   private maybes = new Map<number, [x: number, y: number]>();
+  /** How far the mouse has gone lately, when it last moved, and when that was last more than a nudge. */
+  private mouse = { gone: 0, at: -Infinity, meantAt: -Infinity };
   /** Whether nothing needs an instant response, so a touch at the edge can wait to see if it's a swipe. */
   canWait: () => boolean = () => false;
   /** Offered each touch or click first, as a place on the page; returns whether it took it, e.g. for a button. */
@@ -59,7 +66,7 @@ export class Input {
   /** Anything on a controller, as pages aren't told about those like they are about keys. */
   onPad: () => void = () => {};
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(private readonly canvas: HTMLCanvasElement) {
     canvas.addEventListener('pointerdown', (e) => {
       if (atEdge(e) && this.canWait()) {
         canvas.setPointerCapture(e.pointerId);
@@ -82,6 +89,12 @@ export class Input {
     canvas.addEventListener('pointercancel', (e) => {
       this.pointers.delete(e.pointerId);
       this.maybes.delete(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || e.buttons !== 0) return;
+      const now = performance.now();
+      const gone = (now - this.mouse.at > 300 ? 0 : this.mouse.gone) + Math.hypot(e.movementX, e.movementY);
+      this.mouse = { gone, at: now, meantAt: gone > NUDGE ? now : this.mouse.meantAt };
     });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     // Stops iPhones from treating a long hold as the start of a text selection.
@@ -120,6 +133,12 @@ export class Input {
     this.pad = now;
     if (fresh.length > 0) this.onPad();
     for (const code of fresh) this.press(code, 'pad ');
+  }
+
+  /** Call every frame. The mouse pointer's in the way during a flight, so it only shows once the mouse is really moved. */
+  showPointer(flying: boolean): void {
+    const cursor = flying && performance.now() - this.mouse.meantAt > POINTER_SHOWS ? 'none' : '';
+    if (this.canvas.style.cursor !== cursor) this.canvas.style.cursor = cursor;
   }
 
   get down(): boolean {

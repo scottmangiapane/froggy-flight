@@ -762,7 +762,7 @@ export function kitePose(g: Gadget, time: number): { x: number; y: number; tilt:
 }
 
 /** Geese on their way south, whatever's coming the other way: how far behind the leader each is, and how far above. */
-const FLOCK = [[0, 0], [84, 44], [92, -40], [172, 82]] as const;
+const FLOCK = [[0, 0], [84, 44], [92, -40], [172, 58]] as const;
 export const geesePoses = (g: Gadget, time: number): { x: number; y: number; flap: number }[] =>
   FLOCK.map(([behind, up], i) => ({
     x: g.x + 640 - Math.max(0, g.t) * 250 + behind, y: g.y - up + Math.sin(time * 5 + i * 1.7) * 5, flap: Math.sin(time * 11 + i * 1.3),

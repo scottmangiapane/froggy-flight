@@ -70,7 +70,8 @@ export const LOUNGE = {
       gadget('cattree', x, FLOOR - size, size);
       // Tempting, but best reached from well above.
       bug(x + 95, FLOOR - size - range(45, 75));
-      finish(x + 60);
+      // Room to come down again: a lamp swinging close behind it couldn't be got under from high up.
+      finish(x + 140);
     },
   },
   pool: {

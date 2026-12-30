@@ -48,6 +48,7 @@ Each room has something of its own that hangs down (`HANGINGS`), sometimes over 
 Mark new obstacles `low`, `pairs` or `gentle` if they are (`Obstacle` in `src/obstacle-kit.ts`), and list them under their rooms in `PATTERNS` (`src/level.ts`). Every doorway stands on the floor, and about 1 in 4 between rooms is a cat flap instead.
 A `weave` needs the vent in its gap: without it, one straight after a cat flap couldn't be passed. That only showed up in long checks
 (`npm run check:levels 16 60000`), so run some of those too. Moving its furniture further away made it worse, as slow planes just sink.
+Something tall needs room after it (`finish`) before anything that hangs low. A vent in between makes that worse, as it holds the plane up.
 A low way out is always followed by a vent: without one, anything solid and wide just after it can't be passed.
 
 ## Solid things
@@ -120,6 +121,8 @@ Every few rooms, `addOutside` in `src/level.ts` puts a garden between two front 
 It has no vents. An updraft across the whole garden every 4 seconds keeps the plane up instead.
 It must fade near the next house (`SHELTER`), or it throws planes at the wall above the door.
 Someone it leaves low down can't always get over what's next (about 1 in 5 tries from mid-height or lower for the dog, umbrella and tube man). That's accepted: staying high is up to the player.
+Geese fly just low enough to stop anyone hugging the top. 65 lower, about 1 in 5 planes couldn't get past them and then a clothes line.
+The kite swoops 64 at most: at 80, about 1 in 15 planes had no way past it.
 When changing what's out there, check that there's always a way past from high up, at many wind timings, and that starting low is no worse than those. Don't fix it with rising air that has no visible cause.
 Moving air is strongest where it comes from and weakens with distance (`rush`, `jet`), apart from storm windows, which blow through the whole window.
 What's out there is dealt from two shuffled decks, `garden.obstacles` and `garden.treats`, so everything comes up before anything repeats.
