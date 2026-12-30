@@ -11,10 +11,35 @@ const atEdge = (e: PointerEvent): boolean =>
 /** TV remotes don't all fill in which physical key it was, only what it means. */
 const codeOf = (e: KeyboardEvent): string => e.code || e.key;
 
-/** The game's single control: held or not, by touch, mouse, pen or keyboard. */
+/** What a game controller's buttons do, as the keys that do the same. B is left out, as some devices take it to mean back. */
+const PAD: Readonly<Record<number, string>> = {
+  0: 'Enter', 2: 'Space', 3: 'Space', 4: 'Space', 5: 'Space', 6: 'Space', 7: 'Space', 9: 'Escape',
+  12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight',
+};
+/** How far a stick has to be pushed to count. */
+const PUSHED = 0.5;
+
+/** The keys that everything held on any controller stands for. */
+function padKeys(): Set<string> {
+  const held = new Set<string>();
+  for (const pad of navigator.getGamepads?.() ?? []) {
+    if (!pad) continue;
+    pad.buttons.forEach((button, i) => {
+      if (button.pressed && PAD[i]) held.add(PAD[i]);
+    });
+    const [x = 0, y = 0] = pad.axes;
+    if (Math.abs(x) > PUSHED && Math.abs(x) > Math.abs(y)) held.add(x < 0 ? 'ArrowLeft' : 'ArrowRight');
+    else if (Math.abs(y) > PUSHED) held.add(y < 0 ? 'ArrowUp' : 'ArrowDown');
+  }
+  return held;
+}
+
+/** The game's single control: held or not, by touch, mouse, pen, keyboard or game controller. */
 export class Input {
   private pointers = new Set<number>();
   private keys = new Set<string>();
+  /** What was held on a controller last time we looked. */
+  private pad = new Set<string>();
   private pressed = false;
   /** Touches at the edge that will only count if they turn out to be taps, and where they began. */
   private maybes = new Map<number, [x: number, y: number]>();
@@ -31,6 +56,8 @@ export class Input {
   onDownKey: () => void = () => {};
   /** Offered each press of Enter or space first; returns whether it took it, e.g. for a chosen button. */
   onPressKey: () => boolean = () => false;
+  /** Anything on a controller, as pages aren't told about those like they are about keys. */
+  onPad: () => void = () => {};
 
   constructor(canvas: HTMLCanvasElement) {
     canvas.addEventListener('pointerdown', (e) => {
@@ -63,23 +90,36 @@ export class Input {
     window.addEventListener('keydown', (e) => {
       const code = codeOf(e);
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (!e.repeat) {
-        if (PAUSE_KEYS.has(code)) this.onPauseKey();
-        if (code === 'KeyM') this.onSoundKey();
-        if (code === 'KeyN') this.onMusicKey();
-        if (code === 'ArrowDown') this.onDownKey();
-        if (code === 'ArrowLeft' && this.onSideKey(-1)) e.preventDefault();
-        if (code === 'ArrowRight' && this.onSideKey(1)) e.preventDefault();
-      }
-      if (!KEYS.has(code)) return;
-      e.preventDefault();
-      if (e.repeat || ((code === 'Enter' || code === 'Space') && this.onPressKey())) return;
-      this.keys.add(code);
-      this.pressed = true;
+      if ((!e.repeat && this.press(code)) || KEYS.has(code)) e.preventDefault();
     });
     window.addEventListener('keyup', (e) => this.keys.delete(codeOf(e)));
     // Key-up events are lost while another window has focus.
     window.addEventListener('blur', () => this.release());
+  }
+
+  /** Returns whether the key did anything that a page might also do something with. */
+  private press(code: string, source = ''): boolean {
+    if (PAUSE_KEYS.has(code)) this.onPauseKey();
+    if (code === 'KeyM') this.onSoundKey();
+    if (code === 'KeyN') this.onMusicKey();
+    if (code === 'ArrowDown') this.onDownKey();
+    if (code === 'ArrowLeft') return this.onSideKey(-1);
+    if (code === 'ArrowRight') return this.onSideKey(1);
+    if (!KEYS.has(code)) return false;
+    if ((code === 'Enter' || code === 'Space') && this.onPressKey()) return true;
+    this.keys.add(source + code);
+    this.pressed = true;
+    return true;
+  }
+
+  /** Call every frame, as controllers have to be asked. */
+  poll(): void {
+    const now = padKeys();
+    for (const code of this.pad) if (!now.has(code)) this.keys.delete(`pad ${code}`);
+    const fresh = [...now].filter((code) => !this.pad.has(code));
+    this.pad = now;
+    if (fresh.length > 0) this.onPad();
+    for (const code of fresh) this.press(code, 'pad ');
   }
 
   get down(): boolean {

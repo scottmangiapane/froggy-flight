@@ -111,7 +111,8 @@ export class Sound {
     return !this.ctx || (this.asleep && performance.now() - this.asleepAt > 700);
   }
 
-  private wake(): void {
+  /** Call for any press, as sound can't start before one. */
+  wake(): void {
     if (!this.ctx) this.connect(new AudioContext({ latencyHint: 'interactive' }));
     if (this.ctx instanceof AudioContext && this.ctx.state !== 'running' && !this.asleep) void this.ctx.resume();
   }

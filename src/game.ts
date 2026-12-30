@@ -95,6 +95,7 @@ export class Game {
       else this.toggleSound();
       return true;
     };
+    input.onPad = () => sound.wake();
     input.onSoundKey = () => this.toggleSound();
     input.onMusicKey = () => this.toggleMusic();
     input.onPauseKey = () => {
@@ -150,6 +151,7 @@ export class Game {
 
   /** dt is the time since the last frame, in seconds. */
   update(dt: number): void {
+    this.input.poll();
     if (this.paused) {
       if (!this.input.consumePress()) return;
       this.paused = false;
