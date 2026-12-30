@@ -16,7 +16,7 @@ const BUG_POINTS = 10;
 /** Bugs in a row multiply their points, up to this. */
 export const MAX_STREAK = 5;
 /** Time itself speeds up by this much as difficulty approaches 1. */
-const SPEED_UP = 0.35;
+const SPEED_UP = 0.6;
 const BUG_BOOST = 70;
 const UNITS_PER_POINT = 50;
 const HIT_RADIUS = 6;
