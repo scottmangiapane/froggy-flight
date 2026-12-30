@@ -503,6 +503,9 @@ function addOutside(w: World): void {
   }
   w.cursor = start + 960 + count * OUTSIDE_SPACING;
   const end = addDoor(w, -1);
+  // Something tasty by the doorway, to show the way in.
+  const { x, y } = w.doors[w.doors.length - 1]!;
+  w.bugs.push({ kind: 'fly', x: x - 50, y: y + 125, phase: 0, reach: TONGUE, state: 'free' });
   // Including the one behind this door, three to five rooms before the next garden.
   w.roomsLeft = 2 + Math.floor(rng() * 3);
   w.hadVent = false;

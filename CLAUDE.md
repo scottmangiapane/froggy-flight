@@ -113,6 +113,9 @@ Arriving gently on the pond's lily pad (`isGentle`) lands there instead of bounc
 It's always a stormy night out there, so anything that looks like a window must show that too (`drawView`, `drawGlasshouse`).
 Paintings hang from a nail (`drawFrame`) so they aren't taken for windows.
 
+People fly at whatever's brightest. A lamp over the way back in had them hitting the bricks beside it, so the light comes from the doorway itself,
+with a bug just outside. Doors always swing away from the plane: swung towards it, they looked shut.
+
 ## The garage
 
 One house in every three ends with one (dealt from `garages`, like dark rooms), and it's never found anywhere else, as its big door leads outside.

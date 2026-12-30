@@ -166,11 +166,18 @@ export function drawDoor(ctx: Ctx, o: Door, world: World): void {
   /** So far away from the wall, on the outside. */
   const at = (away: number) => edge + out * away;
   ctx.save();
-  // Light spills out onto the grass.
+  // Light pours out of it and onto the grass. It's the brightest thing in view, as that's where everyone flies.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(Math.min(edge, at(420)), o.y, 420, FLOOR - o.y);
+  ctx.clip();
+  drawGlow(ctx, edge, (o.y + FLOOR) / 2, (FLOOR - o.y) / 2, '#ffe6a3');
   ctx.fillStyle = '#ffe6a3';
-  ctx.globalAlpha = 0.2;
-  polygon(ctx, [[edge, o.y], [at(300), FLOOR], [edge, FLOOR]]);
-  ctx.globalAlpha = 1;
+  for (const [reach, alpha] of [[340, 0.2], [190, 0.22]] as const) {
+    ctx.globalAlpha = alpha;
+    polygon(ctx, [[edge, o.y], [at(reach), FLOOR], [edge, FLOOR]]);
+  }
+  ctx.restore();
 
   // The opening, as deep as the wall. It's lit up, and has no bricks, so it can't be taken for more wall.
   ctx.fillStyle = blend('#ffe6a3', '#ffffff', 0.25);
@@ -182,29 +189,32 @@ export function drawDoor(ctx: Ctx, o: Door, world: World): void {
   box(ctx, Math.min(at(-WALL_WIDTH), at(142)), FLOOR - 4, WALL_WIDTH + 142, 14, 3);
   ctx.fill();
 
-  /** The door itself, swung right back. */
+  /** The door itself. It always opens away from the plane: swung towards it, it looked shut. */
   const drawSwungDoor = () => {
+    const hinge = o.x + WALL_WIDTH;
+    const beyond = roomAt(world, hinge + 60);
+    const { wall } = paletteFor(beyond.palette, beyond.dark);
     const slab = (from: number, to: number, top: number, bottom: number): Point[] => {
       const slope = (away: number) => (away / 128) * 12;
-      return [[at(from), top + slope(from)], [at(to), top + slope(to)], [at(to), bottom - slope(to)], [at(from), bottom - slope(from)]];
+      return [[hinge + from, top + slope(from)], [hinge + to, top + slope(to)], [hinge + to, bottom - slope(to)], [hinge + from, bottom - slope(from)]];
     };
-    ctx.fillStyle = blend(house.accent, p.wall, 0.5);
+    ctx.fillStyle = blend(house.accent, wall, 0.5);
     polygon(ctx, slab(0, 128, o.y + 2, FLOOR));
-    ctx.fillStyle = blend(house.accent, p.wall, 0.72);
+    ctx.fillStyle = blend(house.accent, wall, 0.72);
     polygon(ctx, slab(20, 108, o.y + 178, FLOOR - 28));
-    ctx.fillStyle = blend('#ffe6a3', p.wall, 0.35);
+    ctx.fillStyle = blend('#ffe6a3', wall, 0.35);
     for (const from of [22, 68]) polygon(ctx, slab(from, from + 38, o.y + 26, o.y + 108));
-    ctx.fillStyle = blend('#ffd43b', p.wall, 0.4);
-    box(ctx, Math.min(at(44), at(84)), o.y + 138, 40, 10, 4);
+    ctx.fillStyle = blend('#ffd43b', wall, 0.4);
+    box(ctx, hinge + 44, o.y + 138, 40, 10, 4);
     ctx.fill();
-    circle(ctx, at(116), o.y + 172, 7);
+    circle(ctx, hinge + 116, o.y + 172, 7);
 
     // Its frame, and the hinges that hold it there.
     ctx.fillStyle = blend('#fff8e6', p.wall, 0.3);
     ctx.fillRect(Math.min(at(-7), at(5)), o.y, 12, FLOOR - o.y);
     ctx.fillStyle = p.solid;
     for (const y of [o.y + 34, o.y + 165, FLOOR - 50]) {
-      box(ctx, Math.min(at(-5), at(19)), y, 24, 11, 4);
+      box(ctx, hinge - 5, y, 24, 11, 4);
       ctx.fill();
     }
 
@@ -226,18 +236,9 @@ export function drawDoor(ctx: Ctx, o: Door, world: World): void {
   if (roomAt(world, o.x + WALL_WIDTH / 2 - out * 60).theme === 'garage') drawDrive();
   else drawSwungDoor();
 
-  // Roof, and a lamp over the door.
+  // Roof. There's no lamp over the door, as people flew at that instead.
   ctx.fillStyle = house.floor;
   polygon(ctx, [[at(-WALL_WIDTH), CEILING - 54], [at(96), CEILING + 14], [at(96), CEILING + 28], [at(-WALL_WIDTH), CEILING + 28]]);
-  const lamp = o.y - 40;
-  drawGlow(ctx, at(20), lamp + 8, 105, '#ffe6a3');
-  ctx.strokeStyle = p.solid;
-  ctx.lineWidth = 5;
-  line(ctx, [[edge, lamp - 12], [at(20), lamp - 12]]);
-  ctx.fillStyle = '#ffe08a';
-  circle(ctx, at(20), lamp + 6, 9);
-  ctx.fillStyle = p.solid;
-  polygon(ctx, [[at(7), lamp + 1], [at(20), lamp - 14], [at(33), lamp + 1]]);
   ctx.restore();
 }
 

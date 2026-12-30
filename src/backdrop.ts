@@ -1,6 +1,6 @@
 import { SHELF } from './intro.ts';
 import { hitsAt, type Run } from './run.ts';
-import { CEILING, FLOOR, type Mirror, type Plant, type PlantKind, type Room, type Theme, type World } from './world.ts';
+import { CEILING, FLOOR, type Mirror, type Plant, type PlantKind, type Room, type Theme, WALL_WIDTH, type World } from './world.ts';
 
 /**
  * Everything pale behind the action, and where it fits. Nothing in the background overlaps anything else.
@@ -126,6 +126,8 @@ function areaOf(o: Ornament): Area {
 function fixtures(w: World): Area[] {
   return [
     [SHELF.x, CEILING, SHELF.x + SHELF.w, FLOOR],
+    // Front doors open into the room.
+    ...w.doors.filter((o) => o.out < 0).map((o): Area => [o.x, o.y, o.x + WALL_WIDTH + 134, FLOOR]),
     // A gust blows the curtains well past the window.
     ...w.storms.map((s): Area => [s.x, CEILING, s.x + s.w + 140, FLOOR]),
     ...w.showers.map((s): Area => [s.x - 12, CEILING, s.x + s.w + 12, FLOOR]),
