@@ -54,6 +54,10 @@ The other way round too: whatever looks solid can be hit, apart from the backgro
 Nothing in the background overlaps anything else (`src/backdrop.ts`). Obstacles come first (`obstacles` asks `hitsAt`, so new ones need nothing extra), then mirrors and plants, which are left out if there's no room (`hasRoom`), then wall art, which moves along to fit. Only things that roam or get thrown, and moving air, may cross it.
 Whatever a plane can fly past but is always there, like windows, showers and mouse holes, is listed in `fixtures` there. New plants need their size in `REACH`.
 
+Everything on or against a wall goes by slightly slower than what's in front of it (`DEPTH`), so it slides behind things. `backdrop.ts` leaves room for that,
+so a bigger `DEPTH` means barer rooms: at 0.08, about 1 in 11 pieces of wall art and 1 in 4 plants and mirrors no longer fit.
+Anything that can be hit, or that pushes the plane like a storm window, has to stay where it really is.
+
 Art on walls is one thing you'd know at a glance, with two or three small details: usually 10 to 25 shapes. Detail creeps up with each new piece, so compare it with older ones side by side.
 
 Outlines are the same thickness all round. For anything but circles, ovals and boxes, stroke the shape itself with round joins:

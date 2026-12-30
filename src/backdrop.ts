@@ -8,6 +8,18 @@ import { CEILING, FLOOR, type Mirror, type Plant, type PlantKind, type Room, typ
  * and then the shapes on the walls, which move along to wherever there's room.
  */
 
+/** How much slower the background goes by than whatever's in front of it, so it looks further away. */
+export const DEPTH = 0.08;
+
+/** How far that moves something at this spot, when the middle of the view is here. Only things in the middle are where they really are. */
+export const drift = (x: number, middle: number): number => (middle - x) * DEPTH;
+
+/** The most it moves anything on a wide screen, and the most that brings two neighbours together. */
+const DRIFT = DEPTH * 700;
+const CLOSING = DEPTH * 330;
+
+const widen = ([x0, y0, x1, y1]: Area, by: number): Area => [x0 - by, y0, x1 + by, y1];
+
 type Area = readonly [left: number, top: number, right: number, bottom: number];
 
 /** The space each shape takes up. */
@@ -153,7 +165,7 @@ const fits = new WeakMap<Ornament, boolean>();
 export function hasRoom(w: World, o: Ornament): boolean {
   let has = fits.get(o);
   if (has === undefined) {
-    const area = areaOf(o);
+    const area = widen(areaOf(o), DRIFT);
     has = !fixtures(w).some((f) => overlap(area, f)) && obstacles(w, area).length === 0;
     fits.set(o, has);
   }
@@ -198,7 +210,10 @@ export function backdrop(w: World, room: Room, from: number, to: number): Placed
       const [x0, , x1] = areaOf(o);
       return x1 > left - GAP && x0 < right + GAP && hasRoom(w, o);
     });
-    const inWay = [...fixtures(w), ...near.map(areaOf), ...obstacles(w, [left, CEILING, right, FLOOR])];
+    const inWay = [
+      ...near.map((o) => widen(areaOf(o), CLOSING)),
+      ...[...fixtures(w), ...obstacles(w, [left - DRIFT, CEILING, right + DRIFT, FLOOR])].map((f) => widen(f, DRIFT)),
+    ];
     const spot = (kind: Decor): Placed | null => {
       const [x0, y0, x1, y1] = AREAS[kind];
       const drop = ON_FLOOR.includes(kind) ? 0 : DROP;

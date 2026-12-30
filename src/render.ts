@@ -1,5 +1,5 @@
 import { drawClutter, isClutter } from './draw-garage.ts';
-import { backdrop, hasRoom } from './backdrop.ts';
+import { backdrop, DEPTH, drift, hasRoom } from './backdrop.ts';
 import type { Display } from './display.ts';
 import { bugNear, drawBird, drawBug, drawCat, drawMouse } from './draw-animals.ts';
 import { drawBed } from './draw-beds.ts';
@@ -45,6 +45,7 @@ export function render(display: Display, scene: Scene): void {
     left -= back * (1 - u * u);
   }
   const right = left + viewW;
+  const middle = (left + right) / 2;
   // The whole room is always in view. Any height to spare becomes more floor and ceiling.
   const top = WORLD_TOP - (viewH - WORLD_HEIGHT) / 2;
   const visible = (x0: number, x1: number) => x1 > left - 80 && x0 < right + 80;
@@ -83,12 +84,15 @@ export function render(display: Display, scene: Scene): void {
     if (a.kind === 'painter' && visible(a.x - 60, a.x + 260)) drawFreshPaint(ctx, a, paletteAt(a.x));
   }
   for (const m of world.mirrors) {
-    if (visible(m.x, m.x + m.w) && hasRoom(world, m)) drawMirror(ctx, m, paletteAt(m.x), scene);
+    if (visible(m.x, m.x + m.w) && hasRoom(world, m)) drawMirror(ctx, { ...m, x: m.x + drift(m.x + m.w / 2, middle) }, paletteAt(m.x), scene);
   }
   for (const p of world.plants) {
-    if (!visible(p.x, p.x) || !hasRoom(world, p)) continue;
+    if (!visible(p.x - 120, p.x + 120) || !hasRoom(world, p)) continue;
+    ctx.save();
+    ctx.translate(drift(p.x, middle), 0);
     if (isClutter(p)) drawClutter(ctx, p, paletteAt(p.x), darkAt(p.x));
     else drawPlant(ctx, p, paletteAt(p.x), darkAt(p.x), time, wake);
+    ctx.restore();
   }
   for (const v of world.vents) {
     if (visible(v.x, v.x + v.w)) drawVent(ctx, v, paletteAt(v.x), time, darkAt(v.x));
@@ -258,7 +262,17 @@ function drawRoom(ctx: Ctx, scene: Scene, room: Room, left: number, right: numbe
   ctx.fillStyle = p.wall;
   ctx.fillRect(x0, y0, x1 - x0 + 1, y1 - y0);
 
-  if (room.theme === 'kitchen' || room.theme === 'bathroom' || room.theme === 'laundry') {
+  // Whatever's on the wall is squeezed towards the middle of the view, which makes it go by slower.
+  const middle = (left + right) / 2;
+  const behind = (draw: (x0: number, x1: number) => void) => {
+    ctx.save();
+    ctx.translate(middle * DEPTH, 0);
+    ctx.scale(1 - DEPTH, 1);
+    draw((x0 - middle * DEPTH) / (1 - DEPTH), (x1 - middle * DEPTH) / (1 - DEPTH));
+    ctx.restore();
+  };
+
+  if (room.theme === 'kitchen' || room.theme === 'bathroom' || room.theme === 'laundry') behind((x0, x1) => {
     // Tiles along the lower wall.
     const rows = room.theme === 'kitchen' ? 4 : room.theme === 'laundry' ? 3 : 6;
     const tile = 44;
@@ -273,15 +287,17 @@ function drawRoom(ctx: Ctx, scene: Scene, room: Room, left: number, right: numbe
     }
     ctx.fillStyle = p.decor;
     ctx.fillRect(x0, from - 10, x1 - x0 + 1, 10);
-  }
+  });
 
   if (room.theme === 'greenhouse') {
     // Glass from floor to ceiling, with the same storm beyond it as everywhere else.
     drawGlasshouse(ctx, p, [x0, x1, y0], left, right, dark, time, world.time);
     ctx.fillStyle = glassFrame(p, dark);
-    for (let i = Math.floor(x0 / 215); i * 215 < x1; i++) ctx.fillRect(i * 215, y0, 13, FLOOR - y0);
+    behind((x0, x1) => {
+      for (let i = Math.floor(x0 / 215); i * 215 < x1; i++) ctx.fillRect(i * 215, y0, 13, FLOOR - y0);
+    });
     for (const y of [CEILING + 120, FLOOR - 150]) ctx.fillRect(x0, y, x1 - x0 + 1, 11);
-  } else if (room.theme === 'attic') {
+  } else if (room.theme === 'attic') behind((x0, x1) => {
     // Boards along the walls, and rafters.
     ctx.fillStyle = blend(p.wall, p.decor, 0.45);
     for (let y = CEILING + 62; y < FLOOR; y += 74) ctx.fillRect(x0, y, x1 - x0 + 1, 4);
@@ -292,7 +308,7 @@ function drawRoom(ctx: Ctx, scene: Scene, room: Room, left: number, right: numbe
       polygon(ctx, [[x, CEILING + 128], [x, CEILING + 98], [x - 92, CEILING], [x - 128, CEILING]].map(([a, b]): Point => [a!, b!]));
       polygon(ctx, [[x, CEILING + 128], [x, CEILING + 98], [x + 92, CEILING], [x + 128, CEILING]].map(([a, b]): Point => [a!, b!]));
     }
-  }
+  });
 
   if (!['kitchen', 'bathroom', 'laundry', 'greenhouse', 'attic'].includes(room.theme)) {
     // Skirting board, behind everything.
@@ -309,20 +325,25 @@ function drawRoom(ctx: Ctx, scene: Scene, room: Room, left: number, right: numbe
     ctx.fillStyle = p.decor2;
     ctx.fillRect(x0, FLOOR - 172, x1 - x0 + 1, 24);
     ctx.fillStyle = p.decor;
-    for (let i = Math.floor(x0 / 12); i * 12 < x1; i++) ctx.fillRect(i * 12, FLOOR - 172 + (((i % 2) + 2) % 2) * 12, 12, 12);
+    behind((x0, x1) => {
+      for (let i = Math.floor(x0 / 12); i * 12 < x1; i++) ctx.fillRect(i * 12, FLOOR - 172 + (((i % 2) + 2) % 2) * 12, 12, 12);
+    });
   }
 
   // Against the night, a room's own colours would look solid enough to hit.
   const sky = glassSky(p, dark);
   const faded = room.theme === 'greenhouse' && !dark ? { ...p, decor: blend(p.decor, sky, 0.5), decor2: blend(p.decor2, sky, 0.5) } : p;
-  for (const { kind, x, drop } of backdrop(world, room, x0, x1)) {
+  for (const { kind, x, drop, area } of backdrop(world, room, x0 - 120, x1 + 120)) {
+    const by = drift((area[0] + area[2]) / 2, middle);
+    // A mirror has to know where it really is.
+    const mirror = kind === 'gymMirror';
     ctx.save();
-    ctx.translate(0, drop);
-    drawDecor(ctx, x, kind, faded, dark, scene);
+    ctx.translate(mirror ? 0 : by, drop);
+    drawDecor(ctx, mirror ? x + by : x, kind, faded, dark, scene);
     ctx.restore();
   }
 
-  drawCeiling(ctx, room, p, dark, x0, x1, y0);
+  behind((x0, x1) => drawCeiling(ctx, room, p, dark, x0, x1, y0));
   drawFloor(ctx, room, p, x0, x1, y1);
   ctx.restore();
 }
