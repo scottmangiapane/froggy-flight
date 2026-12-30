@@ -31,6 +31,7 @@ const fanOnTable = (pattern: 'headwind' | 'tailwind'): Obstacle['build'] => ({ w
 export const WORK = {
   canoe: {
     low: true,
+    middle: true,
     build({ w, d, range, bug, vent, gadget, finish }) {
       // Over whoever's holding the rope, then under what they've let go of.
       const x = vent() + 80 + CANOE.person;
@@ -61,6 +62,7 @@ export const WORK = {
   },
   chinups: {
     low: true,
+    middle: true,
     build({ w, d, rng, range, bug, vent, finish, isNew }) {
       // You have to dive under it, which takes about 500 along if you've just climbed over something or ridden a vent.
       const last = w.vents.at(-1);
@@ -98,6 +100,7 @@ export const WORK = {
   },
   screen: {
     low: true,
+    middle: true,
     build({ w, d, range, bug, vent, gadget, finish }) {
       // Somebody's presentation is about to start.
       const x = vent(undefined, true) + 330;
@@ -142,9 +145,10 @@ export const WORK = {
   },
   bag: {
     low: true,
+    middle: true,
     build({ w, d, rng, range, bug, vent, finish }) {
       const x = vent(230, true);
-      const length = range(mix(150, 185, d), mix(200, 245, d));
+      const length = range(mix(180, 205, d), mix(215, 250, d));
       w.swings.push({ kind: 'bag', x, length, swing: mix(0.35, 0.6, d), period: mix(3.4, 2.7, d), phase: rng() });
       bug(x, CEILING + length + 130);
       finish(x + 120, 130);

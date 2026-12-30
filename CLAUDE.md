@@ -40,16 +40,26 @@ Don't put one in front of something that strikes as you approach, like the knigh
 ## Staying high
 
 Most furniture can be passed by hugging the ceiling: 72% of obstacles once could, 2 or 3 in a row. So `choosePattern` allows at
-most `highRun` of those running before picking one marked `low`, which must block the way over the top.
+most `openRun` of those running before picking one marked `low`, which must block the way over the top.
 Hugging the ceiling or the middle still scored too well, so what hangs down gets lower with distance, a `weave` goes under one thing and straight over the next,
 and every garden has something from `SKY`. To judge changes to this, see how far a perfect pilot gets when it's not allowed below 300, or outside 285 to 395:
 simply measuring how much of the way is blocked misses anything slanted or moving.
 Each room has something of its own that hangs down (`HANGINGS`), sometimes over furniture (`pairUp`).
-Mark new obstacles `low`, `pairs` or `gentle` if they are (`Obstacle` in `src/obstacle-kit.ts`), and list them under their rooms in `PATTERNS` (`src/level.ts`). Every doorway stands on the floor, and about 1 in 4 between rooms is a cat flap instead.
+Mark new obstacles `low`, `middle`, `pairs` or `gentle` if they are (`Obstacle` in `src/obstacle-kit.ts`), and list them under their rooms in `PATTERNS` (`src/level.ts`). Every doorway stands on the floor, and about 1 in 4 between rooms is a cat flap instead.
 A `weave` needs the vent in its gap: without it, one straight after a cat flap couldn't be passed. That only showed up in long checks
 (`npm run check:levels 16 60000`), so run some of those too. Moving its furniture further away made it worse, as slow planes just sink.
 Something tall needs room after it (`finish`) before anything that hangs low. A vent in between makes that worse, as it holds the plane up.
+A swinging lamp is at least 360 past whatever came before: any closer without a vent, and only 1 in 10 to 4 in 10 planes just past that got by. At 420 it's too easy.
 A low way out is always followed by a vent: without one, anything solid and wide just after it can't be passed.
+
+## Staying in the middle
+
+Nobody can hug the ceiling for long, as they run out of lift. Halfway to two thirds of the way up (313 to 403) is where people really stay,
+and about 60 of 85 obstacles can nearly always be passed there. So `openRun` limits those running too, before one marked `middle`.
+Three or more in a row that leave it open went from 13% of the time to 3%. Mark one `middle` only if it really blocks that strip more than half the time:
+spiders, tubas and flytraps look as if they do, but don't. Whatever hangs uses `lowEnough`, so it reaches the middle when that's its job.
+Measure this over hundreds of levels: 40 gave a completely wrong answer. Clothes lines start lower early on, as higher ones left no way past just after the vent.
+Every room needs a few of them, or the same one keeps coming back. Balloons and bubbles don't count, as they only bounce.
 
 ## Solid things
 

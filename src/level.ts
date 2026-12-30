@@ -63,6 +63,8 @@ export function createWorld(seed: number, gentle = false): World {
     roomsLeft: 1 + Math.floor(rng() * 2),
     garden: { obstacles: [], treats: [], sky: [] },
     sinceLow: 0,
+    sinceMiddle: 0,
+    lastEnd: 0,
     gentle,
     lastPattern: '',
     garages: [],
@@ -233,6 +235,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     person: { weight: 1, from: 0.25 },
   },
   bathroom: {
+    weave: { weight: 6, from: 0.25 },
     washing: { weight: 4, from: 0.1 },
     hanging: { weight: 3, from: 0 },
     shower: { weight: 4, from: 0 },
@@ -265,6 +268,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     squeeze: { weight: 1, from: 0.5 },
   },
   playroom: {
+    weave: { weight: 6, from: 0.25 },
     storm: { weight: 17, from: 0.1 },
     hanging: { weight: 3, from: 0 },
     train: { weight: 5, from: 0 },
@@ -307,6 +311,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     cat: { weight: 2, from: 0.3 },
   },
   greenhouse: {
+    weave: { weight: 6, from: 0.25 },
     hanging: { weight: 3, from: 0 },
     flytrap: { weight: 5, from: 0 },
     sprinkler: { weight: 4, from: 0 },
@@ -369,8 +374,8 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
   },
 };
 
-/** No more than this many others in a row, and fewer once things get going. */
-const highRun = (d: number) => (d > 0.35 ? 1 : 2);
+/** No more than this many in a row that leave the top open, or the middle, and fewer once things get going. */
+const openRun = (d: number) => (d > 0.35 ? 1 : 2);
 
 /** Hangs something over furniture that was just added, if there's a fair way between them. */
 function pairUp(w: World, d: number, from: { solids: number; gadgets: number; bugs: number }): boolean {
@@ -406,9 +411,10 @@ function choosePattern(w: World, d: number): ObstacleName {
     const still = choices.filter(([name]) => OBSTACLES[name].gentle);
     if (still.length > 0) choices = still;
   }
-  if (w.sinceLow >= highRun(d)) {
-    const low = choices.filter(([name]) => OBSTACLES[name].low);
-    if (low.length > 0) choices = low;
+  for (const [since, blocks] of [[w.sinceMiddle, 'middle'], [w.sinceLow, 'low']] as const) {
+    if (since < openRun(d)) continue;
+    const blocking = choices.filter(([name]) => OBSTACLES[name][blocks]);
+    if (blocking.length > 0) choices = blocking;
   }
   const weigh = (name: string, p: Pattern) => p.weight * (w.seen.has(name) ? 1 : UNSEEN_BONUS);
   let pick = w.rng() * choices.reduce((sum, [name, p]) => sum + weigh(name, p), 0);
@@ -431,6 +437,7 @@ function addChunk(w: World): void {
   obstacle.build(kitFor(w, pattern, isNew, d));
   const paired = obstacle.pairs && d > 0.12 && w.cats.length === cats && w.rng() < mix(0.6, 0.9, d) && pairUp(w, d, before);
   w.sinceLow = paired || obstacle.low ? 0 : w.sinceLow + 1;
+  w.sinceMiddle = obstacle.middle ? 0 : w.sinceMiddle + 1;
 }
 
 /** The wall of a house, with its front door open. */

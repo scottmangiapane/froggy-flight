@@ -60,15 +60,17 @@ const floating = (pattern: 'balloons' | 'bubbles'): Obstacle['build'] => ({ d, r
 /** Something tall for each kind of room, and how wide it is. */
 const TALL: Partial<Record<Theme, readonly [kind: Solid['kind'], width: number]>> = {
   bedroom: ['wardrobe', 170], kitchen: ['fridge', 136], music: ['speaker', 108], office: ['cooler', 70],
+  bathroom: ['cabinet', 170], greenhouse: ['planter', 104],
 };
 
 export const SHARED = {
   hanging: {
     low: true,
     gentle: true,
-    build({ w, d, rng, range, bug, vent, finish }) {
+    middle: true,
+    build({ w, d, rng, range, bug, vent, finish, lowEnough }) {
       // Room to duck after the vent's lift: more than for a lamp, as these are wider.
-      const bottom = range(mix(290, 365, d), mix(345, 430, d));
+      const bottom = lowEnough(range(mix(290, 365, d), mix(345, 430, d)));
       const x = vent(undefined, true) + 175 + Math.max(0, bottom - 370) * 1.2;
       addHanging(w, x + 95, bottom);
       if (rng() < 0.5) bug(x + 95, bottom + range(75, 105));
@@ -78,6 +80,7 @@ export const SHARED = {
   },
   weave: {
     low: true,
+    middle: true,
     build({ w, d, range, bug, vent, finish }) {
       // Down under one, then straight up over the other, so no height does for both.
       const bottom = range(mix(350, 370, d), mix(380, 410, d));
@@ -98,6 +101,7 @@ export const SHARED = {
   },
   ladder: {
     low: true,
+    middle: true,
     build({ w, d, range, bug, vent, gadget, finish }) {
       const x = vent(undefined, true) + 210;
       const foot = range(mix(345, 385, d), mix(385, 435, d));
@@ -138,9 +142,10 @@ export const SHARED = {
   lamp: {
     low: true,
     gentle: true,
-    build({ w, d, rng, range, bug, vent, finish, isNew }) {
+    middle: true,
+    build({ w, d, rng, range, bug, vent, finish, isNew, lowEnough }) {
       // Room to duck after the vent's lift, then a shorter wait for the next one.
-      const bottom = range(mix(285, 370, d), mix(355, 445, d));
+      const bottom = lowEnough(range(mix(285, 370, d), mix(355, 445, d)));
       const x = vent(undefined, true) + 100 + Math.max(0, bottom - 390) * 1.2;
       addLamp(w, x + 55, bottom);
       // A pull cord for the lights: always on the first lamp, then on most.
@@ -230,6 +235,7 @@ export const SHARED = {
     },
   },
   jumper: {
+    middle: true,
     build({ w, d, range, bug, vent, busy, finish }) {
       // Over them, or bounce off the free end.
       const x = vent() + 20;
@@ -253,8 +259,10 @@ export const SHARED = {
   },
   swing: {
     low: true,
+    middle: true,
     build({ w, d, rng, range, bug, vent, finish }) {
-      const x = vent(230, true);
+      // Time to see which way it's swinging, whatever it comes after.
+      const x = Math.max(vent(230, true), w.lastEnd + 360);
       const length = range(mix(190, 220, d), mix(245, 285, d));
       w.swings.push({ kind: 'lamp', x, length, swing: mix(0.5, 0.75, d), period: mix(3.4, 2.7, d), phase: rng() });
       bug(x, CEILING + length + 95);

@@ -42,6 +42,7 @@ export const GARAGE = {
   },
   engine: {
     low: true,
+    middle: true,
     build({ w, d, range, bug, vent, gadget, finish }) {
       // With no vent there's more of a run-up, to come down from bouncing off the car.
       const start = vent(290, true);

@@ -350,6 +350,10 @@ export interface World {
   garden: { obstacles: GadgetKind[]; treats: Treat[]; sky: GadgetKind[] };
   /** Obstacles in a row that could be passed by staying high. */
   sinceLow: number;
+  /** Obstacles in a row that could be passed by staying in the middle. */
+  sinceMiddle: number;
+  /** Where the last obstacle ended. */
+  lastEnd: number;
   /** Whether this is a beginner's first room. */
   gentle: boolean;
   /** Rooms still to come before going outside. */

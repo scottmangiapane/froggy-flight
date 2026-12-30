@@ -100,6 +100,8 @@ export type Kit = ReturnType<typeof kitFor>;
 export interface Obstacle {
   /** Blocks the way over the top, so it can't be passed by staying high. */
   low?: boolean;
+  /** Blocks the middle, where it's easiest to stay. */
+  middle?: boolean;
   /** Nothing here moves by itself, or comes after you. */
   gentle?: boolean;
   /** Low, still furniture, with room to hang something over it. */
@@ -111,6 +113,8 @@ export interface Obstacle {
 export function kitFor(w: World, pattern: string, isNew: boolean, d: number) {
   const { rng } = w;
   const range = (a: number, b: number) => mix(a, b, rng());
+  /** Makes sure whatever hangs down to y reaches the middle, if the last thing left that open. */
+  const lowEnough = (y: number) => (w.sinceMiddle > 0 ? Math.max(y, mix(345, 385, d)) : y);
   const { hadVent } = w;
   w.hadVent = false;
 
@@ -163,7 +167,8 @@ export function kitFor(w: World, pattern: string, isNew: boolean, d: number) {
       const at = end + space * 0.5 + 60;
       w.mice.push({ x: at, kind: Math.floor(at) % 2 ? 'nibbler' : 'dreamer', ranAt: -1 });
     }
+    w.lastEnd = end;
     w.cursor = end + space;
   };
-  return { w, d, rng, range, bug, bookcase, vent, maybeCat, counter, busy, gadget, finish, isNew };
+  return { w, d, rng, range, bug, bookcase, vent, maybeCat, counter, busy, gadget, finish, isNew, lowEnough };
 }

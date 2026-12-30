@@ -28,6 +28,7 @@ export const PLAY = {
   },
   mobile: {
     low: true,
+    middle: true,
     build({ d, range, bug, vent, gadget, finish }) {
       const x = vent(250, true) + 90;
       const y = CEILING + mix(112, 185, d);
@@ -100,9 +101,10 @@ export const PLAY = {
   },
   disco: {
     low: true,
-    build({ d, range, bug, vent, gadget, finish }) {
+    middle: true,
+    build({ d, range, bug, vent, gadget, finish, lowEnough }) {
       const x = vent(230, true) + 40;
-      const y = CEILING + range(mix(120, 160, d), mix(170, 250, d));
+      const y = lowEnough(CEILING + range(mix(120, 160, d), mix(170, 250, d)) + 50) - 50;
       gadget('disco', x, y, 50);
       bug(x, y + range(125, 155), 'moth');
       finish(x + 60, mix(220, 130, d));
@@ -150,6 +152,7 @@ export const PLAY = {
   },
   beehive: {
     low: true,
+    middle: true,
     build({ d, range, bug, vent, gadget, finish, isNew }) {
       const x = vent(240, true) + 110;
       const y = CEILING + range(mix(105, 125, d), mix(125, 185, d));
@@ -217,17 +220,22 @@ export const PLAY = {
     },
   },
   spider: {
-    build({ d, rng, range, bug, vent, gadget, finish, isNew }) {
+    build({ w, d, rng, range, bug, vent, gadget, finish, isNew }) {
       const x = vent(230, true) + 40;
-      const count = !isNew && d > 0.3 && rng() < 0.55 ? 2 : 1;
+      const count = !isNew && d > 0.25 ? 2 : 1;
+      const period = mix(4, 3, d);
+      const first = rng();
       for (let i = 0; i < count; i++) {
-        gadget('spider', x + i * 200, CEILING + 46, range(170, mix(210, 260, d)), mix(4, 3, d));
+        gadget('spider', x + i * 200, CEILING + 46, range(185, mix(215, 260, d)), period);
+        // They take turns, so one's always on its way down.
+        w.gadgets[w.gadgets.length - 1]!.phase = (first + i / 2) % 1;
       }
       bug(x + (count - 1) * 100, range(520, 570));
       finish(x + (count - 1) * 200 + 40, mix(230, 140, d));
     },
   },
   knight: {
+    middle: true,
     build({ range, bug, vent, gadget, finish }) {
       const x = vent() + 190;
       gadget('knight', x, FLOOR, 0);
