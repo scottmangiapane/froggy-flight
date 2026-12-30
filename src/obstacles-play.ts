@@ -259,10 +259,10 @@ export const PLAY = {
       const x = vent() + CANNON.reach - 60;
       // That's too far back by the end for whatever comes next to go without.
       w.hadVent = false;
-      gadget('cannon', x, FLOOR, range(225, mix(260, 300, d)), mix(3.1, 2.5, d));
+      gadget('cannon', x, FLOOR, range(245, mix(280, 320, d)), mix(3.1, 2.5, d));
       // Behind it, for diving to once the shot's gone over.
       bug(x + 160, range(350, 420));
-      finish(x + 70);
+      finish(x + CANNON.prop + 10);
     },
   },
 } satisfies Record<string, Obstacle>;

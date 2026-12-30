@@ -6,7 +6,7 @@ import {
 } from './draw-people.ts';
 import { DOG, drawCatHead } from './draw-pets.ts';
 import {
-  AXE, axeAngle, axeGrip, balloonPose, BARK, barkPower, barkWaves, batPose, beePoses, BOWL, CANNON, cannonBall, cannonFuse, dronePose,
+  AXE, axeAngle, axeGrip, balloonPose, BARK, barkPower, barkWaves, batPose, beePoses, BOWL, CANNON, cannonAim, cannonBall, cannonFuse, dronePose,
   fishPose, type Gadget, ghostPose, HOOP, hoopsPose, jackPose, KID, kidSpeed, metronomeAngle, mobilePoses, pancakePose, POOL, poolPose,
   rimY, sheepPoses, skipPose, skipRope, slideEnd, spiderY, SPRAY, sprinklerAim, TRAIN, trainX, trapPose, trapStem, TREE, treePose, tubaBell,
   tubaPower, umbrellaPose,
@@ -589,21 +589,24 @@ const drawWashing: Artist = (ctx, g, { p, dark, plane, now }) => {
   const sway = Math.sin(now * 1.6 + g.phase * 6) * 2 + breeze;
   const color = [p.accent, night(p.bright, dark), whiteIn(dark), night('#3a86ff', dark), night('#ff8fab', dark)][g.look % 5]!;
   const [x, y, h] = [g.x, g.y, g.size];
-  const hem = (dx: number): Point => [x + dx + sway, y + h];
   const kind = g.look % 5;
-  const shapes: Point[][] = [
-    // T-shirt.
-    [[x - 24, y], [x + 24, y], [x + 34, y + 34], [x + 23, y + 40], hem(23), hem(-23), [x - 23, y + 40], [x - 34, y + 34]],
-    // Trousers.
-    [[x - 25, y], [x + 25, y], hem(29), hem(6), [x, y + h * 0.42], hem(-6), hem(-29)],
-    // Towel.
-    [[x - 29, y], [x + 29, y], hem(29), hem(-29)],
-    // Long johns.
-    [[x - 24, y], [x + 24, y], hem(25), hem(5), [x, y + h * 0.5], hem(-5), hem(-25)],
-    // Dress.
-    [[x - 17, y], [x + 17, y], [x + 15, y + h * 0.4], hem(33), hem(-33), [x - 15, y + h * 0.4]],
-  ];
-  const shape = shapes[kind]!;
+  const shapeAt = (sway: number): Point[] => {
+    const hem = (dx: number): Point => [x + dx + sway, y + h];
+    const garments: Point[][] = [
+      // T-shirt.
+      [[x - 24, y], [x + 24, y], [x + 34, y + 34], [x + 23, y + 40], hem(23), hem(-23), [x - 23, y + 40], [x - 34, y + 34]],
+      // Trousers.
+      [[x - 25, y], [x + 25, y], hem(29), hem(6), [x, y + h * 0.42], hem(-6), hem(-29)],
+      // Towel.
+      [[x - 29, y], [x + 29, y], hem(29), hem(-29)],
+      // Long johns.
+      [[x - 24, y], [x + 24, y], hem(25), hem(5), [x, y + h * 0.5], hem(-5), hem(-25)],
+      // Dress.
+      [[x - 17, y], [x + 17, y], [x + 15, y + h * 0.4], hem(33), hem(-33), [x - 15, y + h * 0.4]],
+    ];
+    return garments[kind]!;
+  };
+  const shape = shapeAt(sway);
   ctx.fillStyle = color;
   ctx.strokeStyle = p.solid;
   ctx.lineWidth = 6;
@@ -623,11 +626,15 @@ const drawWashing: Artist = (ctx, g, { p, dark, plane, now }) => {
     }
   }
   else if (kind === 4 || kind === 3) {
+    const still = shapeAt(0);
     for (let r = 0; r < 9; r++) for (let k = -2; k <= 2; k++) {
-      const dx = x + (k + (r % 2) / 2) * 20 + sway * 0.5;
+      const dx = x + (k + (r % 2) / 2) * 20;
       const dy = y + 14 + r * 21;
-      // Only whole dots, as cutting them off at the edges is slow to draw.
-      if ([-7, 7].every((side) => within(shape, dx + side, dy) && within(shape, dx, dy + side))) circle(ctx, dx, dy, 3.6);
+      // Only whole dots, as cutting them off at the edges is slow to draw. Chosen as it hangs still, or they'd blink as it sways.
+      if (![-7, 7].every((side) => within(still, dx + side, dy) && within(still, dx, dy + side))) continue;
+      // The further down, the more they swing. A dress only does below its waist.
+      const down = (dy - y) / h;
+      circle(ctx, dx + sway * (kind === 4 ? Math.max(0, (down - 0.4) / 0.6) : down), dy, 3.6);
     }
   }
   ctx.fillStyle = night('#e0a860', dark);
@@ -1401,13 +1408,18 @@ const drawCannon: Artist = (ctx, g, { p, dark, now }) => {
   const ball = cannonBall(g, now);
   const fuse = cannonFuse(g, now);
   const kick = ball ? Math.max(0, 1 - ball.f * 5) : 0;
+  const aim = cannonAim(g);
+  const hinge: Point = [g.x + CANNON.hinge.x, FLOOR - CANNON.hinge.up];
   if (ball) {
     // A puff of smoke, then the ball: soft foam, with a stripe.
     ctx.fillStyle = whiteIn(dark);
     const u = ball.f * 1.8;
     if (u < 1) {
       ctx.globalAlpha = 0.8 * (1 - u);
-      for (const [dx, dy, r] of [[-62, -96, 15], [-84, -104, 11], [-76, -80, 10], [-50, -112, 9]] as const) circle(ctx, g.x + dx - u * 26, FLOOR + dy - u * 24, r * (0.7 + u));
+      const out = 100 + u * 35;
+      for (const [dx, dy, r] of [[0, 0, 15], [-18, -12, 11], [-16, 13, 10], [13, -14, 9]] as const) {
+        circle(ctx, hinge[0] - Math.cos(aim) * out + dx * (1 + u), hinge[1] - Math.sin(aim) * out + dy * (1 + u), r * (0.7 + u));
+      }
       ctx.globalAlpha = 1;
     }
     ctx.save();
@@ -1424,24 +1436,30 @@ const drawCannon: Artist = (ctx, g, { p, dark, now }) => {
     ctx.fillRect(-CANNON.ball + 4, -3.5, CANNON.ball * 2 - 8, 7);
     ctx.restore();
   }
-  // The barrel swells just before it goes.
+  // A wooden prop behind it, holding it up.
+  ctx.lineCap = 'round';
+  for (const [color, w] of [[p.solid, 15], [night('#c98a4b', dark), 7]] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = w;
+    line(ctx, [hinge, [g.x + CANNON.prop - 4, FLOOR - 8]]);
+  }
+  // The barrel narrows towards its end, and swells just before it goes.
   ctx.save();
-  ctx.translate(g.x + 10, FLOOR - 42);
-  ctx.rotate(0.57);
+  ctx.translate(...hinge);
+  ctx.rotate(aim);
   const swell = !ball && fuse > 0.8 ? 1 + Math.sin(now * 45) * 0.03 + (fuse - 0.8) * 0.5 : 1;
   ctx.translate(kick * 10, 0);
   ctx.scale(1, swell);
+  for (const [color, inset] of [[p.solid, 0], [p.accent, 6]] as const) {
+    ctx.fillStyle = color;
+    circle(ctx, 4, 0, 26 - inset);
+    polygon(ctx, [[4, inset - 26], [inset - 84, inset - 20], [inset - 84, 20 - inset], [4, 26 - inset]]);
+  }
   ctx.fillStyle = p.solid;
-  box(ctx, -64, -24, 92, 48, [6, 24, 24, 6]);
-  ctx.fill();
-  ctx.fillStyle = p.accent;
-  box(ctx, -52, -18, 72, 36, [3, 18, 18, 3]);
-  ctx.fill();
-  ctx.fillStyle = p.solid;
-  box(ctx, -72, -27, 18, 54, 5);
+  box(ctx, -91, -25, 17, 50, 5);
   ctx.fill();
   ctx.fillStyle = whiteIn(dark);
-  star(ctx, -16, 0, 12);
+  star(ctx, -38, 0, 12);
   ctx.restore();
   // A sparkling fuse, burning down.
   if (!ball) {
@@ -1453,13 +1471,12 @@ const drawCannon: Artist = (ctx, g, { p, dark, now }) => {
     ctx.fillStyle = '#ffd43b';
     star(ctx, fx, fy, 10 + Math.sin(now * 30) * 3, now * 6);
   }
-  // A big toy wheel.
-  ctx.fillStyle = p.solid;
-  circle(ctx, g.x + 6, FLOOR - 27, 27);
-  ctx.fillStyle = night(p.bright, dark);
-  circle(ctx, g.x + 6, FLOOR - 27, 19);
-  ctx.fillStyle = p.solid;
-  circle(ctx, g.x + 6, FLOOR - 27, 6);
+  // A toy wheel.
+  const { wheel } = CANNON;
+  for (const [color, r] of [[p.solid, wheel], [night(p.bright, dark), wheel - 7], [p.solid, 5]] as const) {
+    ctx.fillStyle = color;
+    circle(ctx, g.x + 4, FLOOR - wheel, r);
+  }
 };
 
 /** The child flying it: happy, until a frog turns up. Then they jump out of their skin and run. */

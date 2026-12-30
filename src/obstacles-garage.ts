@@ -1,6 +1,6 @@
-import { RAMP, skateTime, SMALL_BIKE, TYRE } from './gadgets.ts';
+import { PING_PONG, rallyTime, SMALL_BIKE, TYRE } from './gadgets.ts';
 import { mix } from './maths.ts';
-import { addBed, type Obstacle } from './obstacle-kit.ts';
+import { addBed, addLamp, type Obstacle } from './obstacle-kit.ts';
 import { FLOOR } from './world.ts';
 
 /** Obstacles for the garage. */
@@ -17,11 +17,16 @@ export const GARAGE = {
     },
   },
   motorbike: {
-    build({ d, range, bug, vent, gadget, finish }) {
-      const x = vent() + 90;
-      gadget('motorbike', x, FLOOR, 0, mix(3.8, 3, d));
-      bug(x + 270, range(330, 410));
-      finish(x + 200);
+    low: true,
+    build({ w, d, range, bug, vent, gadget, finish }) {
+      // Room for it to ride back towards the plane, under a lamp.
+      const x = vent() + 440;
+      gadget('motorbike', x, FLOOR, 0);
+      addLamp(w, x - 210, range(mix(205, 225, d), mix(225, 255, d)));
+      bug(x + 180, range(330, 410));
+      // It's a long way since the last vent.
+      w.hadVent = false;
+      finish(x + 90);
     },
   },
   tyre: {
@@ -67,13 +72,18 @@ export const GARAGE = {
       finish(x + 240);
     },
   },
-  skater: {
-    build({ d, range, bug, vent, gadget, finish }) {
-      const x = vent() + RAMP.half + 90;
-      const height = mix(70, 105, d);
-      gadget('skater', x, FLOOR, height, skateTime(height));
-      bug(x + RAMP.half + 150, range(350, 430));
-      finish(x + RAMP.half + 50);
+  pingpong: {
+    build({ w, d, range, bug, vent, gadget, finish }) {
+      const x = vent() + PING_PONG.player + 210;
+      // Lobbed nearly to the ceiling, so there's no hiding up there.
+      const height = range(mix(440, 460, d), mix(465, 500, d));
+      gadget('pingpong', x, FLOOR, height, rallyTime(height));
+      // Another vent, to climb over the first player with.
+      w.vents.push({ x: x - PING_PONG.player - 215, w: 160, strength: mix(430, 400, d) });
+      bug(x + PING_PONG.player + 130, range(340, 420));
+      // It's a long way since the last vent.
+      w.hadVent = false;
+      finish(x + PING_PONG.player + 40);
     },
   },
   boxes: {

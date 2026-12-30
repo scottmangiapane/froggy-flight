@@ -36,13 +36,13 @@ export function drawBed(ctx: Ctx, b: Bed, p: Palette, worldTime: number, dark: b
     ctx.scale(1 + squash / 260, 1 - squash / 130);
     ctx.fillStyle = p.accent;
     circle(ctx, 0, -r, r);
-    // Ribs around it, and a shine.
+    // Its edge, ribs around it, and a shine.
     ctx.strokeStyle = p.solid;
     ctx.lineWidth = 4;
     ctx.globalAlpha = 0.45;
-    for (const rx of [0.94, 0.68, 0.3]) {
+    for (const rx of [1, 0.68, 0.3]) {
       ctx.beginPath();
-      ctx.ellipse(0, -r, r * rx, r - 2, Math.PI / 2, 0, Math.PI * 2);
+      ctx.ellipse(0, -r, (r - 2) * rx, r - 2, Math.PI / 2, 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.globalAlpha = dark ? 0.15 : 0.7;

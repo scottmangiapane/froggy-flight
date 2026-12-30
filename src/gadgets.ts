@@ -30,7 +30,7 @@ export type GadgetKind =
   // Things that throw things
   | 'hoops' | 'cannon' | 'pool'
   // Garage
-  | 'car' | 'motorbike' | 'tyre' | 'engine' | 'bicycle' | 'rollerdoor' | 'bikes' | 'skater' | 'repair'
+  | 'car' | 'motorbike' | 'tyre' | 'engine' | 'bicycle' | 'rollerdoor' | 'bikes' | 'pingpong' | 'repair'
   // Somewhere to hide
   | 'cattree';
 
@@ -61,7 +61,7 @@ export interface Gadget {
 
 /** Only these wait for the plane, from this far away. */
 const NOTICES: Partial<Record<GadgetKind, number>> = {
-  rollerdoor: 980, pool: 790, jackbox: 400, bat: 520, knight: 330, dog: 620, umbrella: 620, bin: 720, owl: 620, pond: 420, catflap: 820, drone: 420 };
+  rollerdoor: 980, motorbike: 740, pool: 790, jackbox: 400, bat: 520, knight: 330, dog: 620, umbrella: 620, bin: 720, owl: 620, pond: 420, catflap: 820, drone: 420 };
 
 /** Harmless: they pop and give the plane a nudge. */
 export const pops = (g: Gadget) => g.kind === 'balloon' || g.kind === 'bubble';
@@ -73,7 +73,7 @@ const SCARY: readonly GadgetKind[] = [
   'train', 'jackbox', 'mobile', 'tuba', 'trombone', 'metronome', 'flytrap', 'beehive', 'ghost', 'bat', 'spider', 'knight',
   'fish', 'chef', 'drone', 'skipper', 'sheep', 'dog', 'umbrella',
   'line', 'hose', 'tubeman', 'owl', 'hoops', 'cannon', 'pool', 'cattree', 'mower', 'bin',
-  'motorbike', 'tyre', 'engine', 'rollerdoor', 'skater',
+  'motorbike', 'tyre', 'engine', 'rollerdoor', 'pingpong',
 ];
 export const isScary = (g: Gadget) => SCARY.includes(g.kind);
 
@@ -428,14 +428,18 @@ export function hoopsPose(g: Gadget, time: number): { x: number; y: number; f: n
   return { x: g.x - HOOP, y: Math.min(FLOOR - 20, rimY() - 12 + (FALL / 2) * ((f - 1) * flight) ** 2 + 120 * (f - 1)), f, there };
 }
 
-export const CANNON = { reach: 470, ball: 17 };
+export const CANNON = { reach: 470, ball: 17, hinge: { x: 10, up: 42 }, wheel: 21, prop: 78 };
+/** How far its barrel's tipped up from level: exactly the way its ball sets off. */
+export const cannonAim = (g: Gadget): number => Math.atan2(g.size * 4 + CANNON.ball - CANNON.hinge.up, CANNON.reach + CANNON.hinge.x);
 /** The ball, in the air or bouncing off across the floor, or null while it's loading. there fades as it goes. */
 export function cannonBall(g: Gadget, time: number): { x: number; y: number; f: number; there: number } | null {
   const flight = airTime(g.size * 4);
   const c = beat(g, time) * g.period - (g.period - flight - 0.5);
   if (c < 0) return null;
   const f = c / flight;
-  if (f <= 1) return { x: g.x - 52 - (CANNON.reach - 52) * f, y: mix(FLOOR - 82, FLOOR - CANNON.ball, f) - g.size * 4 * f * (1 - f), f, there: 1 };
+  const { hinge } = CANNON;
+  // From the barrel's hinge, so it's hidden until it's out of the end.
+  if (f <= 1) return { x: mix(g.x + hinge.x, g.x - CANNON.reach, f), y: mix(FLOOR - hinge.up, FLOOR - CANNON.ball, f) - g.size * 4 * f * (1 - f), f, there: 1 };
   const u = c - flight;
   return { x: g.x - CANNON.reach - u * 250, y: FLOOR - CANNON.ball - Math.max(0, 300 * u - (FALL / 2) * u * u), f, there: clamp01((0.5 - u) / 0.15) };
 }
@@ -572,23 +576,31 @@ export const alarmOn = (g: Gadget, time: number): boolean =>
 
 type Spot = [x: number, y: number];
 export const WHEEL = 36;
-/** Someone on a motorbike: tucked down as it ticks over, then hanging back off the bars as they pull a wheelie. */
+/** Seconds a motorbike revs for as you come near, and rides at you for, and how fast. */
+const RIDE = { rev: 0.5, seconds: 1.25, speed: 250 };
+/**
+ * Someone on a motorbike: tucked down as it ticks over, then hanging back off the bars as they pull a wheelie.
+ * Everything's as if it faced right, though it's really turned to face you.
+ */
 export function bikePose(g: Gadget, time: number) {
-  const b = beat(g, time);
   // Revving first, so it's no surprise.
-  const revving = b > 0.3 && b < 0.46;
-  const up = b < 0.46 ? 0 : b < 0.58 ? ease((b - 0.46) / 0.12) : b < 0.84 ? 1 : ease(1 - (b - 0.84) / 0.16);
-  const angle = up * (0.64 + Math.sin(time * 5) * 0.04);
+  const revving = g.t >= 0 && g.t < RIDE.rev;
+  const t = Math.max(0, g.t - RIDE.rev);
+  const [riding, slowing] = [Math.min(t, RIDE.seconds), Math.min(0.5, Math.max(0, t - RIDE.seconds))];
+  const up = ease(clamp01(riding / 0.3)) * (1 - ease(clamp01(slowing / 0.35)));
+  /** How far it's ridden, getting up to speed and then braking. */
+  const along = RIDE.speed * ((riding < 0.3 ? (riding * riding) / 0.6 : riding - 0.15) + slowing - slowing * slowing);
+  const angle = up * (1.02 + Math.sin(time * 5) * 0.05);
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   const shake = Math.sin(time * 60) * (revving ? 2 : 0.8);
   /** A point on the bike, so far ahead of its back wheel and above it. */
   const on = (ahead: number, above: number): Spot =>
-    [g.x + ahead * cos - above * sin, FLOOR - WHEEL - ahead * sin - above * cos + (above > 0 ? shake : 0)];
+    [g.x + along + ahead * cos - above * sin, FLOOR - WHEEL - ahead * sin - above * cos + (above > 0 ? shake : 0)];
   const from = ([x, y]: Spot, dx: number, dy: number): Spot => [x + dx, y - dy];
-  const hip = from(on(28, 66), -4 * up, 38 * up);
-  const shoulder = from(hip, mix(48, -8, up), mix(52, 74, up));
+  const hip = from(on(28, 66), 4 * up, 24 * up);
+  const shoulder = from(hip, mix(48, -24, up), mix(52, 71, up));
   const head = from(shoulder, mix(22, 5, up), mix(30, 37, up));
-  return { up, revving, angle, on, hip, shoulder, head, front: on(158, 0), bar: on(112, 78), peg: on(58, 6) };
+  return { up, revving, along, angle, on, hip, shoulder, head, front: on(158, 0), bar: on(112, 78), peg: on(58, 6) };
 }
 
 /** A tyre being pumped up until it gets away. */
@@ -634,38 +646,49 @@ const bicycleShapes = (x: number, hub: number, size = 1): Shape[] => {
   const { apart, radius } = BICYCLE;
   return [
     circle(...at(-apart, 0), radius * size), circle(...at(apart, 0), radius * size), [...at(-30, -22), ...at(34, -22), 22 * size],
+    // Its pedals.
+    [...at(-20, 24), ...at(12, 24), 4 * size],
     [...at(-38, -60), ...at(-20, -60), 6 * size], [...at(38, -62), ...at(38, -40), 6 * size],
   ];
 };
 /** Where the child's bike is, next to the grown-up's, and how much smaller. */
 export const SMALL_BIKE = { along: 172, size: 0.7 };
 
-/** A homemade ramp: half its width, and the radius of its curved ends, which is also how high they are. */
-export const RAMP = { half: 190, radius: 92, speed: 470 };
-const rampLength = 2 * (RAMP.half - RAMP.radius) + Math.PI * RAMP.radius;
-/** Seconds for a cat to go there and back, leaping this high off each end. */
-export const skateTime = (height: number): number => 2 * (rampLength / RAMP.speed + airTime(height * 4));
-/** Where the middle of the skateboard is, which way is up from it, and how high off the ramp, from 0 to 1. */
-export function skatePose(g: Gadget, time: number): { x: number; y: number; angle: number; air: number; way: 1 | -1 } {
-  const t = beat(g, time) * g.period;
-  const half = g.period / 2;
-  const way = t < half ? 1 : -1;
-  const u = t % half;
-  const across = rampLength / RAMP.speed;
-  const { half: end, radius } = RAMP;
-  const flat = end - radius;
-  if (u >= across) {
-    // Straight up off the end, turning round at the top.
-    const f = (u - across) / (half - across);
-    return { x: g.x + way * end, y: FLOOR - radius - g.size * 4 * f * (1 - f), angle: -way * (Math.PI / 2) * (1 - 2 * f * (1 - f)), air: 4 * f * (1 - f), way };
-  }
-  // Down one curve, over the flat, and up the other.
-  const along = u * RAMP.speed - rampLength / 2;
-  const bend = Math.max(-1, Math.min(1, (Math.abs(along) - flat) / (Math.PI * radius / 2)));
-  const a = bend > 0 ? (bend * Math.PI) / 2 : 0;
-  const side = Math.sign(along) * way;
-  const x = bend > 0 ? side * (flat + Math.sin(a) * radius) : along * way;
-  return { x: g.x + x, y: FLOOR - radius + Math.cos(a) * radius, angle: -side * a, air: 0, way };
+/** A game of ping pong: half the table and how high it is, where the players stand, and where they hit the ball. */
+export const PING_PONG = { half: 156, table: 112, player: 230, hitX: 168, hitUp: 272, ball: 11, paddle: 21 };
+/** Seconds for each part of a lob this high above the floor: up, down to the table, then up again to be hit. */
+function lobTimes(size: number): [up: number, down: number, again: number] {
+  const { table, hitUp, ball } = PING_PONG;
+  const drop = (height: number) => airTime(height * 4) / 2;
+  return [drop(size - hitUp), drop(size - table - ball), drop(hitUp - table - ball)];
+}
+/** Seconds for the ball to go there and back. */
+export const rallyTime = (size: number): number => 2 * lobTimes(size).reduce((a, b) => a + b);
+/** Where the ball is, how many times it's been hit or bounced, and each player's paddle, left then right. */
+export function pingPong(g: Gadget, time: number): { x: number; y: number; knocks: number; paddles: [Spot, Spot] } {
+  const { half, table, hitX, hitUp, ball } = PING_PONG;
+  const [up, down, again] = lobTimes(g.size);
+  const lob = g.period / 2;
+  const at = (time / g.period + g.phase) * 2;
+  const way = Math.floor(at) % 2 ? -1 : 1;
+  const t = (at % 1) * lob;
+  const bounced = t > up + down;
+  const land = half * 0.6;
+  // Highest at the top of the lob, and again just as it's hit.
+  const fallen = bounced ? t - lob : t - up;
+  const x = bounced ? mix(land, hitX, (t - up - down) / again) : mix(-hitX, land, t / (up + down));
+  const y = FLOOR - (bounced ? hitUp : g.size) + (FALL / 2) * fallen * fallen;
+  const paddle = (side: 1 | -1): Spot => {
+    const since = way === -side ? t : t + lob;
+    const until = g.period - since;
+    const [ready, hit, high] = [[hitX - 18, 208], [hitX, hitUp], [hitX - 6, 326]] as const;
+    const between = (a: readonly [number, number], b: readonly [number, number], u: number): Spot =>
+      [g.x + side * mix(a[0], b[0], u), FLOOR - mix(a[1], b[1], u)];
+    if (until < 0.18) return between(ready, hit, ease(1 - until / 0.18));
+    if (since < 0.12) return between(hit, high, since / 0.12);
+    return between(high, ready, ease(clamp01((since - 0.35) / 0.4)));
+  };
+  return { x: g.x + way * x, y: Math.min(y, FLOOR - table - ball), knocks: Math.floor(at) * 2 + (bounced ? 1 : 0), paddles: [paddle(-1), paddle(1)] };
 }
 
 /** The bottom edge of a door as it rolls down. */
@@ -741,7 +764,7 @@ export function shapesOf(g: Gadget, time: number): Shape[] {
         [...hip, ...shoulder, 22], circle(...head, 27),
         // Their legs, down to the pegs, and the silencer.
         [...hip, ...on(58, 6), 13], [...on(48, 2), ...on(-26, 10), 7],
-      ];
+      ].map(([x0, y0, x1, y1, r]): Shape => [2 * g.x - x0!, y0!, 2 * g.x - x1!, y1!, r!]);
     }
     case 'tyre': {
       const { x, y, r, there } = tyrePose(g, time);
@@ -768,22 +791,19 @@ export function shapesOf(g: Gadget, time: number): Shape[] {
         ...bicycleShapes(g.x, FLOOR - BICYCLE.radius),
         ...bicycleShapes(g.x + SMALL_BIKE.along, FLOOR - BICYCLE.radius * SMALL_BIKE.size, SMALL_BIKE.size),
       ];
-    case 'skater': {
-      const { x, y, angle } = skatePose(g, time);
-      const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
-      const at = (along: number, up: number): Spot => [x + cos * along + sin * up, y + sin * along - cos * up];
-      const { half, radius } = RAMP;
+    case 'pingpong': {
+      const { half, table, player, ball, paddle } = PING_PONG;
+      const { x, y, paddles } = pingPong(g, time);
       return [
-        [...at(-24, 13), ...at(24, 13), 5], circle(...at(0, 40), 23), circle(...at(0, 74), 19),
-        ...([-1, 1] as const).flatMap((side): Shape[] => [
-          [g.x + side * (half + 22), FLOOR - radius + 18, g.x + side * (half + 22), FLOOR, 18],
-          // Along the curve.
-          ...[0, 1, 2, 3].map((k): Shape => {
-            const [a, b] = [(k / 4) * Math.PI / 2, ((k + 1) / 4) * Math.PI / 2];
-            const on = (q: number): Spot => [g.x + side * (half - radius + Math.sin(q) * (radius + 5)), FLOOR - radius + Math.cos(q) * (radius + 5)];
-            return [...on(a), ...on(b), 6];
-          }),
-        ]),
+        circle(x, y, ball), [g.x - half + 10, FLOOR - table + 10, g.x + half - 10, FLOOR - table + 10, 10], [g.x, FLOOR - table, g.x, FLOOR - table - 20, 4],
+        ...[74, 44, 16].map((up): Shape => [g.x - half + 34, FLOOR - up, g.x + half - 34, FLOOR - up, 16]),
+        ...([-1, 1] as const).flatMap((side, i): Shape[] => {
+          const px = g.x + side * player;
+          return [
+            circle(px, FLOOR - 262, 31), [px, FLOOR - 200, px, FLOOR - 118, 33], [px, FLOOR - 105, px, FLOOR - 28, 26],
+            circle(...paddles[i]!, paddle), [px - side * 27, FLOOR - 214, ...paddles[i]!, 8],
+          ];
+        }),
       ];
     }
     case 'repair':
@@ -986,7 +1006,12 @@ export function shapesOf(g: Gadget, time: number): Shape[] {
     }
     case 'cannon': {
       const ball = cannonBall(g, time);
-      return [[g.x - 40, FLOOR - 74, g.x + 22, FLOOR - 34, 23], ...(ball && ball.there > 0.5 ? [circle(ball.x, ball.y, CANNON.ball)] : [])];
+      const [x, y, aim] = [g.x + CANNON.hinge.x, FLOOR - CANNON.hinge.up, cannonAim(g)];
+      return [
+        [x - Math.cos(aim) * 68, y - Math.sin(aim) * 68, x, y, 23], circle(g.x + 4, FLOOR - CANNON.wheel, CANNON.wheel),
+        [x, y, g.x + CANNON.prop, FLOOR - 6, 6],
+        ...(ball && ball.there > 0.5 ? [circle(ball.x, ball.y, CANNON.ball)] : []),
+      ];
     }
     case 'sheep':
       return sheepPoses(g, time).flatMap((s): Shape[] => (s.there > 0.7 ? [[s.x - 14, s.y, s.x + 14, s.y, 21]] : []));

@@ -1,6 +1,7 @@
 import type { Light } from './draw-gadgets.ts';
 import { airTime } from './fall.ts';
 import { billow, binPose, type Gadget, hoseCurve, LINE, MOLEHILL, mowerPose, owlPose, SHEET, SPRAY, TUBE_WAIST, tubeMan, waving } from './gadgets.ts';
+import { mix } from './maths.ts';
 import { blend } from './palettes.ts';
 import { box, circle, type Ctx, curve, line, oval, type Point, polygon } from './shapes.ts';
 import { softAir, softSpray } from './soft.ts';
@@ -121,7 +122,7 @@ export function drawPond(ctx: Ctx, g: Gadget, { p, now, plane }: Light): void {
     oval(ctx, x, FLOOR - 4 + bob, 37, 9);
     ctx.fillStyle = '#4cb963';
     oval(ctx, x, FLOOR - 5 + bob, 33, 5.5);
-    drawLocal(ctx, x, FLOOR - 8 + bob, now + side * 0.4, party >= 0 ? 'party' : waving(g) ? 'wave' : 'sit', plane.x > x ? 1 : -1, side < 0 ? '#57b368' : '#8cc152');
+    drawLocal(ctx, x, FLOOR - 8 + bob, now + side * 0.4, party >= 0 ? 'party' : waving(g) ? 'wave' : 'sit', -side, plane.x > x ? 1 : -1, side < 0 ? '#57b368' : '#8cc152');
   }
 }
 
@@ -158,20 +159,38 @@ function drawTadpole(ctx: Ctx, middle: number, t: number, i: number): void {
   ctx.restore();
 }
 
-/** A frog on its lily pad. It waves to a fellow frog, and leaps for joy if one drops in. */
-function drawLocal(ctx: Ctx, x: number, y: number, now: number, mood: 'sit' | 'wave' | 'party', facing: number, color: string): void {
+/** A frog on its lily pad, sitting just as the one in the plane does. It waves to a fellow frog, and leaps for joy if one drops in. */
+function drawLocal(ctx: Ctx, x: number, y: number, now: number, mood: 'sit' | 'wave' | 'party', facing: number, look: number, color: string): void {
   const wave = mood !== 'sit';
   const party = mood === 'party';
   const dark = '#1f5a3a';
   ctx.save();
-  ctx.translate(x, y - (party ? Math.abs(Math.sin(now * 5.5)) * 34 : wave ? Math.abs(Math.sin(now * 9)) * 7 : 0));
+  const hop = party ? Math.abs(Math.sin(now * 5.5)) * 34 : wave ? Math.abs(Math.sin(now * 9)) * 7 : 0;
+  ctx.translate(x, y - hop);
   ctx.scale(facing, 1);
   ctx.lineCap = 'round';
-  const hand: Point = wave ? [27 + Math.sin(now * 16) * 8, -52] : [16, -2];
+  // Its feet stay put until its legs are straight.
+  const stretch = Math.min(1, hop / 18);
+  const leg = (far: boolean) => {
+    const at = (sit: Point, leap: Point): Point => [mix(sit[0], leap[0], stretch) + (far ? 10 * stretch : 0), mix(sit[1], leap[1], stretch)];
+    const [hip, knee, heel] = [at([-16, -6], [-9, -8]), at([-7, -11], [-2, 5]), at([-17, -1], [-10, 17])];
+    for (const [ink, grow] of [[dark, 6], [far ? blend(color, dark, 0.35) : color, 0]] as const) {
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = mix(15, 8, stretch) + grow;
+      line(ctx, [hip, knee]);
+      ctx.lineWidth = 7 + grow;
+      line(ctx, [knee, heel]);
+      ctx.lineWidth = 5 + grow;
+      line(ctx, [heel, [heel[0] + mix(24, 15, stretch), heel[1]]]);
+    }
+  };
+  const hand: Point = [27 + Math.sin(now * 16) * 8, -52];
+  // Hidden behind the other one until it jumps.
+  if (stretch > 0) leg(true);
   for (const [ink, grow, w] of [[dark, 3, 12], [color, 0, 6]] as const) {
     ctx.strokeStyle = ctx.fillStyle = ink;
     ctx.lineWidth = w;
-    line(ctx, [[10, -18], hand]);
+    if (wave) line(ctx, [[10, -18], hand]);
     // Both arms up.
     if (party) line(ctx, [[-12, -18], [-27 + Math.sin(now * 16) * 8, -52]]);
     oval(ctx, 0, -14, 20 + grow, 14 + grow);
@@ -180,6 +199,15 @@ function drawLocal(ctx: Ctx, x: number, y: number, now: number, mood: 'sit' | 'w
   }
   ctx.fillStyle = '#e4f5c8';
   oval(ctx, 6, -17, 11, 9);
+  leg(false);
+  if (!wave) {
+    // An arm down in front, on the pad.
+    for (const [ink, w] of [[dark, 12], [color, 6]] as const) {
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = w;
+      line(ctx, [[8, -17], [18, -2]]);
+    }
+  }
   for (const ex of [-6, 10]) {
     if (party) {
       ctx.strokeStyle = dark;
@@ -190,7 +218,7 @@ function drawLocal(ctx: Ctx, x: number, y: number, now: number, mood: 'sit' | 'w
     ctx.fillStyle = '#ffffff';
     circle(ctx, ex, -42, 6);
     ctx.fillStyle = INK;
-    circle(ctx, ex + 1.5, -43, 3.2);
+    circle(ctx, ex + 1.5 * look * facing, -43, 3.2);
   }
   ctx.strokeStyle = dark;
   ctx.lineWidth = 2.5;

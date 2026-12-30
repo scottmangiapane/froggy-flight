@@ -1,5 +1,5 @@
 import {
-  ALARM_SECONDS, bikePose, engineAngle, shutterY, skatePose, tyrePose, TYRE, axeAngle, CANNON, cannonBall, POOL, poolPose, treePose, kidSpeed, HOOP, hoopsPose, barksSoFar, beat, billow, binPose, mowerPose, owlPose, fishPose, type Gadget, ghostPose, jackPose, metronomeAngle, pancakePose, sheepPoses, spiderY, trainX, TRAIN,
+  ALARM_SECONDS, bikePose, engineAngle, shutterY, pingPong, tyrePose, TYRE, axeAngle, CANNON, cannonBall, POOL, poolPose, treePose, kidSpeed, HOOP, hoopsPose, barksSoFar, beat, billow, binPose, mowerPose, owlPose, fishPose, type Gadget, ghostPose, jackPose, metronomeAngle, pancakePose, sheepPoses, spiderY, trainX, TRAIN,
   trapPose, tubaPower,
 } from './gadgets.ts';
 import type { Plane } from './plane.ts';
@@ -251,9 +251,9 @@ export class Listener {
         if (now - g.startledAt < ALARM_SECONDS) each('honk', Math.floor((now - g.startledAt) * 2.4), 'honk', 0.8);
         break;
       case 'motorbike': {
-        const { revving, up } = bikePose(g, now);
+        const { revving, up, along } = bikePose(g, now);
         on('rev', revving, 'rev');
-        on('land', up === 0, 'thud', 0.6, g.x + 150);
+        on('land', along > 0 && up === 0, 'thud', 0.6, g.x - along - 150);
         break;
       }
       case 'tyre': {
@@ -266,12 +266,9 @@ export class Listener {
       case 'engine':
         each('way', Math.sign(engineAngle(g, now)), 'creak', 0.5);
         break;
-      case 'skater': {
-        const { x, air } = skatePose(g, now);
-        on('leap', air > 0, 'flick', 0.6, x);
-        on('land', air === 0, 'clatter', 0.45, x);
+      case 'pingpong':
+        each('knock', pingPong(g, now).knocks, 'pock', 0.7);
         break;
-      }
       case 'repair':
         each('tap', Math.floor(now * 1.3 + g.phase), 'clink', 0.35);
         break;

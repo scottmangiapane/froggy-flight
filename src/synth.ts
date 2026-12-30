@@ -274,6 +274,12 @@ export const SOUNDS = recipe({
 
   // Animals.
   meow: (v) => v.tone('sawtooth', [480, 760, 690, 430], 0.4, 0.6, { attack: 0.05, hold: 0.5, filter: ['bandpass', [800, 1900, 1500, 800], 3] }),
+  /** A ping pong ball: on a paddle, then a little higher on the table. */
+  pock: (v, step) => {
+    const f = step % 2 ? 1500 : 1080;
+    v.tone('sine', [f, f * 0.86], 0.07, 0.42);
+    v.noise(0.025, 0.4, { filter: ['bandpass', f * 1.7, 1.4] });
+  },
   chirp: (v) => {
     for (const at of [0, 0.09, 0.2]) v.tone('sine', [2300, 3300, 2700], 0.07, 0.16, { at });
   },

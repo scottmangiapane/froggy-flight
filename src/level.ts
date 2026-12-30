@@ -327,7 +327,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     boxes: { weight: 3, from: 0 },
     bikes: { weight: 4, from: 0 },
     repair: { weight: 4, from: 0 },
-    skater: { weight: 5, from: 0 },
+    pingpong: { weight: 5, from: 0 },
     headwind: { weight: 1, from: 0 },
     lamp: { weight: 1, from: 0 },
     cat: { weight: 1, from: 0.35 },

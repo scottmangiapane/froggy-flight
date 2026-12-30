@@ -177,7 +177,7 @@ const drawPinata: Artist = (ctx, g, { p, dark, now }) => {
     polygon(ctx, [[-40 - grow, 6], [-20, -22 - grow], [-36, -48 - grow], [-56 - grow, -44 - grow]]);
     box(ctx, -76 - grow, -56 - grow, 44 + grow * 2, 25 + grow * 2, 8 + grow);
     ctx.fill();
-    for (const x of [-46, -36]) polygon(ctx, [[x - 5 - grow, -50], [x - 1, -78 - grow * 2], [x + 6 + grow, -50]]);
+    for (const x of [-59, -47]) polygon(ctx, [[x - 5 - grow, -50], [x - 1, -78 - grow * 2], [x + 6 + grow, -50]]);
   };
   ctx.fillStyle = p.solid;
   parts(5);
