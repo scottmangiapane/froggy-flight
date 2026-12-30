@@ -35,8 +35,8 @@ export class Sound {
   private asleep = false;
   private asleepAt = 0;
   private musicOn: boolean;
-  /** Whether the music button's been pressed since the game was opened. */
-  private picked = false;
+  /** Whether the player had their own music on, last time we looked. */
+  private othersPlaying = false;
 
   /** WantsMusic is what the player last chose. */
   constructor(private on: boolean, private wantsMusic = true) {
@@ -63,14 +63,17 @@ export class Sound {
   toggleMusic(): void {
     this.musicOn = !this.musicOn;
     this.wantsMusic = this.musicOn;
-    this.picked = true;
     if (this.musicOn) this.play('musicBox', { step: 1, volume: 1.6 });
     else this.fadeMusic();
   }
 
-  /** Switches our music off if the player has their own on, and back if not. Once they've pressed the button, that's what goes. */
+  /**
+   * Switches our music off when the player's own starts, and back when it stops. In between, the button has the last word.
+   * It can't have it until the game's next opened, as Android may keep the game going for days.
+   */
   makeWay(othersPlaying: boolean): void {
-    if (this.picked) return;
+    if (othersPlaying === this.othersPlaying) return;
+    this.othersPlaying = othersPlaying;
     this.musicOn = this.wantsMusic && !othersPlaying;
     if (!this.musicOn) this.fadeMusic();
   }
