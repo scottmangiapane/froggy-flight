@@ -1,7 +1,12 @@
+import { SHELF } from './intro.ts';
 import { hitsAt, type Run } from './run.ts';
-import { CEILING, FLOOR, type Mirror, type Plant, type Room, type Theme, type World } from './world.ts';
+import { CEILING, FLOOR, type Mirror, type Plant, type PlantKind, type Room, type Theme, type World } from './world.ts';
 
-/** The pale shapes on each room's walls, and where they fit. */
+/**
+ * Everything pale behind the action, and where it fits. Nothing in the background overlaps anything else.
+ * Obstacles come first, then mirrors and plants, which are left out if they'd be in the way,
+ * and then the shapes on the walls, which move along to wherever there's room.
+ */
 
 type Area = readonly [left: number, top: number, right: number, bottom: number];
 
@@ -92,18 +97,31 @@ const ON_FLOOR: readonly Decor[] = ['arch', 'bookshelves', 'fireplace', 'giraffe
 /** Whatever hangs on the wall was drawn for a taller one, so it's moved down by this. */
 export const DROP = 66;
 
-/** Everything else on a wall that a plane can fly past, between two places. */
-export function fixtures(w: World, from: number, to: number): Area[] {
-  const areas: Area[] = [];
-  const add = (left: number, top: number, right: number, bottom: number) => {
-    if (right > from && left < to) areas.push([left, top, right, bottom]);
-  };
-  for (const s of w.storms) add(s.x, CEILING, s.x + s.w, FLOOR);
-  for (const m of w.mirrors) if (isHung(w, m)) add(m.x - 10, m.y - 10, m.x + m.w + 10, m.y + m.h + 10);
-  for (const s of w.showers) add(s.x - 12, CEILING, s.x + s.w + 12, FLOOR);
-  for (const a of w.performers) if (a.kind === 'painter') add(a.x - 50, 160, a.x + 238, 275);
-  for (const p of w.plants) if (p.kind === 'hanging' && isHung(w, p)) add(p.x - 62 * p.size, CEILING, p.x + 62 * p.size, CEILING + 325 * p.size);
-  return areas;
+/** How far each plant, or whatever a garage has instead, reaches: left, right, and up or down. */
+const REACH: Record<PlantKind, readonly [left: number, right: number, tall: number]> = {
+  fern: [92, 92, 182], snake: [62, 62, 226], rubber: [80, 80, 308], hanging: [62, 62, 325],
+  broom: [62, 64, 214], tins: [66, 62, 118], cones: [58, 72, 126], can: [78, 64, 108], scooter: [70, 62, 138], skateboard: [24, 40, 142],
+};
+
+type Ornament = Mirror | Plant;
+function areaOf(o: Ornament): Area {
+  if (!('kind' in o)) return [o.x, o.y, o.x + o.w, o.y + o.h];
+  const [left, right, tall] = REACH[o.kind].map((reach) => reach * o.size) as [number, number, number];
+  return o.kind === 'hanging' ? [o.x - left, CEILING, o.x + right, CEILING + tall] : [o.x - left, FLOOR - tall, o.x + right, FLOOR];
+}
+
+/** Whatever a plane can fly past but is always there. */
+function fixtures(w: World): Area[] {
+  return [
+    [SHELF.x, CEILING, SHELF.x + SHELF.w, FLOOR],
+    // A gust blows the curtains well past the window.
+    ...w.storms.map((s): Area => [s.x, CEILING, s.x + s.w + 140, FLOOR]),
+    ...w.showers.map((s): Area => [s.x - 12, CEILING, s.x + s.w + 12, FLOOR]),
+    ...w.performers.filter((a) => a.kind === 'painter').map((a): Area => [a.x - 50, 160, a.x + 238, 275]),
+    ...w.cords.map((c): Area => [c.x - 12, c.top, c.x + 12, c.bottom]),
+    ...w.birds.map((b): Area => [b.x - 40, CEILING, b.x + 40, b.y + 24]),
+    ...w.mice.map((m): Area => (m.kind === 'dreamer' ? [m.x - 21, FLOOR - 75, m.x + 66, FLOOR] : [m.x - 162, FLOOR - 45, m.x + 21, FLOOR])),
+  ];
 }
 
 /** Size of the squares that a wall's checked in. */
@@ -114,28 +132,31 @@ function obstacles(w: World, [from, top, to, bottom]: Area): Area[] {
   // Long enough to see how far most things swing.
   const near = { ...w, solids: w.solids.filter((s) => s.x < to + CELL && s.x + s.w > from - CELL) };
   const moments = [0, 0.7, 1.4, 2.1, 2.8].map((later) => ({ world: { ...near, time: w.time + later }, caught: false }) as Run);
+  // Touching the floor counts as a hit, so stop just short of it.
+  const lowest = Math.min(bottom, FLOOR - 1) - CELL / 2;
   for (let x = from + CELL / 2; x < to; x += CELL) {
-    for (let y = top + CELL / 2; y + CELL / 2 < bottom; y += CELL) {
+    for (let y = top + CELL / 2; y < lowest; y += CELL) {
       if (moments.some((run) => hitsAt(run, x, y, CELL / 2))) areas.push([x - CELL / 2, y - CELL / 2, x + CELL / 2, y + CELL / 2]);
     }
   }
   return areas;
 }
 
-const hung = new WeakMap<Mirror | Plant, boolean>();
-/** Whether a mirror or a hanging plant is there at all: not if something's in front of it. Settled when it's first seen. */
-export function isHung(w: World, o: Mirror | Plant): boolean {
-  let is = hung.get(o);
-  if (is === undefined) {
-    const area: Area = 'kind' in o ? [o.x - 50 * o.size, CEILING, o.x + 50 * o.size, CEILING + 300 * o.size] : [o.x, o.y, o.x + o.w, o.y + o.h];
-    hung.set(o, (is = obstacles(w, area).length === 0));
-  }
-  return is;
-}
-
 const GAP = 12;
 const overlap = (a: Area, b: Area) =>
   a[0] < b[2] + GAP && a[2] > b[0] - GAP && a[1] < b[3] + GAP && a[3] > b[1] - GAP;
+
+const fits = new WeakMap<Ornament, boolean>();
+/** Whether there's room for a mirror or a plant. If not, it's left out. Settled when it's first seen. */
+export function hasRoom(w: World, o: Ornament): boolean {
+  let has = fits.get(o);
+  if (has === undefined) {
+    const area = areaOf(o);
+    has = !fixtures(w).some((f) => overlap(area, f)) && obstacles(w, area).length === 0;
+    fits.set(o, has);
+  }
+  return has;
+}
 
 export interface Placed {
   kind: Decor;
@@ -171,9 +192,11 @@ export function backdrop(w: World, room: Room, from: number, to: number): Placed
     if (known !== undefined) continue;
     const left = Math.max(i * stretch + margin, room.x0 + 34);
     const right = Math.min((i + 1) * stretch - margin, room.x1 - 34);
-    const fixed = [...fixtures(w, left, right), ...obstacles(w, [left, CEILING, right, FLOOR - CELL / 2])];
-    const inFront = w.plants.filter((p) => p.kind !== 'hanging' && p.x > left - 60 && p.x < right + 60)
-      .map((p): Area => [p.x - 55 * p.size, FLOOR - 230, p.x + 55 * p.size, FLOOR]);
+    const near = [...w.mirrors, ...w.plants].filter((o) => {
+      const [x0, , x1] = areaOf(o);
+      return x1 > left - GAP && x0 < right + GAP && hasRoom(w, o);
+    });
+    const inWay = [...fixtures(w), ...near.map(areaOf), ...obstacles(w, [left, CEILING, right, FLOOR])];
     const spot = (kind: Decor): Placed | null => {
       const [x0, y0, x1, y1] = AREAS[kind];
       const drop = ON_FLOOR.includes(kind) ? 0 : DROP;
@@ -183,7 +206,6 @@ export function backdrop(w: World, room: Room, from: number, to: number): Placed
         for (const side of step === 0 ? [1] : [1, -1]) {
           const x = left + slack / 2 + side * step * 12 - x0;
           const area: Area = [x + x0, y0 + drop, x + x1, y1 + drop];
-          const inWay = kind === 'fireplace' || kind === 'oldRacer' ? [...fixed, ...inFront] : fixed;
           if (!inWay.some((f) => overlap(area, f))) return { kind, x, drop, area };
         }
       }

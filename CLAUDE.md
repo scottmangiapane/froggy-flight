@@ -51,8 +51,8 @@ Anything that can be hit must look solid down to whatever holds it up. Tables on
 but they looked like floating shelves. Moving air shows in dark rooms as faint streaks (`DARK_AIR`), with no pale block behind.
 The other way round too: whatever looks solid can be hit, apart from the background, which is paler. So the ghost is see-through exactly when it can't be.
 
-Wall art, mirrors and hanging plants keep clear of every obstacle (`obstacles` in `src/backdrop.ts` asks `hitsAt`), so new ones need nothing extra. Only things that roam or get thrown may cross it.
-Things on a wall that a plane can fly past, like windows and mirrors, are listed in `fixtures` there instead.
+Nothing in the background overlaps anything else (`src/backdrop.ts`). Obstacles come first (`obstacles` asks `hitsAt`, so new ones need nothing extra), then mirrors and plants, which are left out if there's no room (`hasRoom`), then wall art, which moves along to fit. Only things that roam or get thrown, and moving air, may cross it.
+Whatever a plane can fly past but is always there, like windows, showers and mouse holes, is listed in `fixtures` there. New plants need their size in `REACH`.
 
 Art on walls is one thing you'd know at a glance, with two or three small details: usually 10 to 25 shapes. Detail creeps up with each new piece, so compare it with older ones side by side.
 

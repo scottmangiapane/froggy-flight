@@ -1,5 +1,5 @@
 import { drawClutter, isClutter } from './draw-garage.ts';
-import { backdrop, isHung } from './backdrop.ts';
+import { backdrop, hasRoom } from './backdrop.ts';
 import type { Display } from './display.ts';
 import { bugNear, drawBird, drawBug, drawCat, drawMouse } from './draw-animals.ts';
 import { drawBed } from './draw-beds.ts';
@@ -83,10 +83,10 @@ export function render(display: Display, scene: Scene): void {
     if (a.kind === 'painter' && visible(a.x - 60, a.x + 260)) drawFreshPaint(ctx, a, paletteAt(a.x));
   }
   for (const m of world.mirrors) {
-    if (visible(m.x, m.x + m.w) && isHung(world, m)) drawMirror(ctx, m, paletteAt(m.x), scene);
+    if (visible(m.x, m.x + m.w) && hasRoom(world, m)) drawMirror(ctx, m, paletteAt(m.x), scene);
   }
   for (const p of world.plants) {
-    if (!visible(p.x, p.x) || (p.kind === 'hanging' && !isHung(world, p))) continue;
+    if (!visible(p.x, p.x) || !hasRoom(world, p)) continue;
     if (isClutter(p)) drawClutter(ctx, p, paletteAt(p.x), darkAt(p.x));
     else drawPlant(ctx, p, paletteAt(p.x), darkAt(p.x), time, wake);
   }
