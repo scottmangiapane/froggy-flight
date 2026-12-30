@@ -72,7 +72,7 @@ function body(ctx: Ctx, g: Gadget, light: Light, lift = 0): void {
 }
 
 /** Whatever stands behind the furniture. */
-export function drawGadgetBehind(ctx: Ctx, g: Gadget, light: Light): void {
+export function drawGadgetBehind(ctx: Ctx, g: Gadget, light: Light, shift = 0): void {
   const { p, dark } = light;
   if (g.kind === 'chef') {
     body(ctx, g, light);
@@ -86,7 +86,7 @@ export function drawGadgetBehind(ctx: Ctx, g: Gadget, light: Light): void {
     ctx.fillRect(g.x - 25, g.y - 126, 50, 5);
   } else if (g.kind === 'pond') drawPond(ctx, g, light);
   else if (g.kind === 'owl') drawOwlTree(ctx, g, light);
-  else if (g.kind === 'screen') drawProjection(ctx, g, light);
+  else if (g.kind === 'screen') drawProjection(ctx, g, light, shift);
   else if (g.kind === 'disco') {
     // Spots of light wander over the wall. In the dark they stay faint and flat, so they aren't taken for bugs.
     ctx.fillStyle = p.decor2;

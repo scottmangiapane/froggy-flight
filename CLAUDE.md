@@ -77,7 +77,8 @@ Light switches are instant.
 Lightning never changes a room's own colours, as that looks like faulty lights. It glows from a window that's well in view, and only thunders if it's seen (`lightningSeen`).
 In the dark, only bugs and real lights glow (`drawGlow`), so whatever shines is worth flying to or is a lamp. Bees don't, as they aren't for eating. Lights can be hazards (chandelier, lanterns, stove), as long as they're plainly what they are.
 Anything lit is either big or not bug-coloured, and disco lights on the wall have no glow. Ceiling lamps stay off, as they're what the switch turns off.
-The projector's picture stays put on the wall, faint as it can be flown past, and only the screen that catches it is bright and solid. Light cords do, as real ones often do and they need finding.
+The projector's picture stays put on the wall, faint as it can be flown past, and only the screen that catches it is bright and solid.
+The screen takes over the picture bit by bit, so none of it is left on the wall behind. Light cords do, as real ones often do and they need finding.
 Anything else that moves gets night-time colours (`moonlit`), or pale lilac if it's white. Keep those flat: edges lit by the moon were tried, and looked like shading, which nothing else has. Small, quick things need to stay brighter than people do.
 The tyre has a child's head torch on it.
 
@@ -141,3 +142,4 @@ Freeze `Date` first, as the grandfather clock shows the real time.
 
 Levels come from one seeded sequence, so an extra or missing `rng()` call changes every level after it.
 Run `npm run check:levels` after changing anything about how levels are made.
+A new flight never opens in the same kind of room as the last (`newRun`), so a test version with only one kind of room hangs after the first crash.

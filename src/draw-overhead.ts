@@ -341,18 +341,26 @@ function drawSlide(ctx: Ctx, g: Gadget, ink: string): void {
   polygon(ctx, [[g.x - 88, y - 74], [g.x + 22, y - 152], [g.x + 14, y - 163], [g.x + 58, y - 172], [g.x + 40, y - 131], [g.x + 31, y - 142], [g.x - 80, y - 64]]);
 }
 
-/** A projector's beam, and its picture on the wall, faint until there's a screen in the way. */
-export function drawProjection(ctx: Ctx, g: Gadget, { dark }: Light): void {
-  const [left, top] = [g.x - SCREEN.half + 14, CEILING + SCREEN.case - 6];
-  const [across, down] = [SCREEN.half * 2 - 28, g.y - 12 - top];
+/** A projector's beam, and whatever of its picture still gets past the screen to the wall, which is further away. */
+export function drawProjection(ctx: Ctx, g: Gadget, { dark }: Light, shift: number): void {
+  const screen = g.x - SCREEN.half + 14;
+  const wall = screen + shift;
+  const [top, end] = [CEILING + SCREEN.case - 6, g.y - 12];
+  const caught = Math.min(end, screenY(g) - 12);
   ctx.save();
   ctx.fillStyle = '#fff8e6';
   ctx.globalAlpha = dark ? 0.1 : 0.3;
-  polygon(ctx, [[g.x - SCREEN.projector + 26, CEILING + 34], [left, top], [left, top + down]]);
-  ctx.globalAlpha = dark ? 0.2 : 0.45;
-  ctx.fillRect(left, top, across, down);
-  ctx.globalAlpha = dark ? 0.3 : 0.25;
-  drawSlide(ctx, g, INK);
+  polygon(ctx, [[g.x - SCREEN.projector + 26, CEILING + 34], [screen, top], [screen, caught], [wall, caught], [wall, end]]);
+  if (caught < end) {
+    ctx.beginPath();
+    ctx.rect(wall, caught, SCREEN.half * 2 - 28, end - caught);
+    ctx.clip();
+    ctx.globalAlpha = dark ? 0.2 : 0.45;
+    ctx.fillRect(wall, caught, SCREEN.half * 2 - 28, end - caught);
+    ctx.globalAlpha = dark ? 0.3 : 0.25;
+    ctx.translate(shift, 0);
+    drawSlide(ctx, g, INK);
+  }
   ctx.restore();
 }
 

@@ -119,7 +119,7 @@ export function render(display: Display, scene: Scene): void {
   }
   const lightAt = (x: number) => ({ p: paletteAt(x), dark: darkAt(x), plane: watched, now: world.time });
   for (const g of world.gadgets) {
-    if (visible(g.x - 320, g.x + 320)) drawGadgetBehind(ctx, g, lightAt(g.x));
+    if (visible(g.x - 320, g.x + 320)) drawGadgetBehind(ctx, g, lightAt(g.x), drift(g.x, middle));
   }
   for (const m of world.mice) {
     if (visible(m.x - 150, m.x + 60)) drawMouse(ctx, m, paletteAt(m.x), world.time, watched.x);
