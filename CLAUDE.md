@@ -87,6 +87,13 @@ The tyre has a child's head torch on it.
 Until someone has scored 100, their first room is gentle (obstacles marked `gentle`): a row of bugs, then only things that keep still.
 The plane also flies level until the first press, as otherwise it's on the floor within two seconds.
 
+## When a flight ends
+
+It has to be plain that it's over: a friend wasn't sure, when all that changed was a slightly bigger score. So the room dims a little (but not the frog), the score grows,
+and a button to go again pops up (`drawOver`, `drawAgain`) exactly when presses start to work (`RESTART_DELAY`).
+A spotlight on the frog and a huge score in the middle were tried, and drowned out the frog getting over it.
+Pressing anywhere works, and there's no trip back to the title, so having another go stays quick.
+
 ## What people really crash into
 
 `src/tally.ts` counts what's met and what ends each flight. It's saved under `tally` on the device and never sent anywhere.

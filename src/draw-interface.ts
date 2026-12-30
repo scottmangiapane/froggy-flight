@@ -1,13 +1,17 @@
 import type { Display } from './display.ts';
 import { FROG, FROG_DARK } from './draw-frog.ts';
 import type { Palette } from './palettes.ts';
+import { clamp01, mix } from './maths.ts';
 import { MAX_STREAK } from './run.ts';
-import { CHEER_SECONDS, type Scene } from './scene.ts';
+import { CHEER_SECONDS, OVER_AT, RESTART_DELAY, type Scene } from './scene.ts';
 import { box, circle, type Ctx, FONT, line, outline, type Point, polygon } from './shapes.ts';
 
 /** The score, the buttons, and whatever pops up in front. */
 
-export function drawConfetti(ctx: Ctx, x: number, since: number): void {
+/** It drifts along with the plane, so it's not left behind at once. */
+export const drawConfetti = (ctx: Ctx, x: number, since: number): void => burst(ctx, x + 60 + since * 300, 330, since);
+
+function burst(ctx: Ctx, x: number, y: number, since: number): void {
   if (since > CHEER_SECONDS) return;
   ctx.save();
   for (let i = 0; i < 34; i++) {
@@ -17,8 +21,7 @@ export function drawConfetti(ctx: Ctx, x: number, since: number): void {
     ctx.globalAlpha = Math.min(1, (CHEER_SECONDS - since) * 2);
     ctx.fillStyle = ['#ffd43b', '#ff6b9d', '#4cc9f0', '#7ed67f', '#ffffff'][i % 5]!;
     ctx.save();
-    // Drifts along with the plane, so it's not left behind at once.
-    ctx.translate(x + 60 + since * 300 + Math.cos(a) * reach * out, 330 + Math.sin(a) * reach * 0.7 * out + since * since * 130);
+    ctx.translate(x + Math.cos(a) * reach * out, y + Math.sin(a) * reach * 0.7 * out + since * since * 130);
     ctx.rotate(since * 7 + i);
     ctx.fillRect(-7, -4, 14, 8);
     ctx.restore();
@@ -155,14 +158,13 @@ export function drawPauseButton(display: Display, p: Palette): void {
   ctx.restore();
 }
 
-export function drawPaused({ ctx, width, height }: Display): void {
-  ctx.save();
-  ctx.fillStyle = '#14161f';
-  ctx.globalAlpha = 0.5;
-  ctx.fillRect(0, 0, width, height);
-  ctx.globalAlpha = 1;
-  const r = Math.min(58, height * 0.15);
-  ctx.translate(width / 2, height / 2);
+/** Over whatever's behind while nothing's happening. */
+const SHADE = '#14161f';
+
+const bigButton = (height: number) => Math.min(58, height * 0.15);
+
+/** A big green button, ready for something white in the middle. */
+function drawBigButton(ctx: Ctx, r: number): void {
   ctx.fillStyle = FROG_DARK;
   circle(ctx, 0, 0, r + 6);
   ctx.fillStyle = FROG;
@@ -170,7 +172,60 @@ export function drawPaused({ ctx, width, height }: Display): void {
   ctx.fillStyle = '#ffffff';
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = r * 0.16;
-  ctx.lineJoin = 'round';
+  ctx.lineCap = ctx.lineJoin = 'round';
+}
+
+/** From 0 to 1 as the end of a flight takes over the screen. */
+const overness = ({ crashTime }: Scene): number => {
+  const u = crashTime === null ? 0 : clamp01((crashTime - OVER_AT) / (RESTART_DELAY - OVER_AT));
+  return u * u * (3 - 2 * u);
+};
+
+/** Dims the room a little once a flight's over. The frog, which has more to do yet, is drawn again on top. */
+export function drawOver({ ctx, width, height }: Display, scene: Scene): void {
+  const over = overness(scene);
+  if (over === 0) return;
+  ctx.save();
+  ctx.fillStyle = SHADE;
+  ctx.globalAlpha = 0.28 * over;
+  ctx.fillRect(0, 0, width, height);
+  ctx.restore();
+}
+
+/** An arrow going round, to go again. It appears just when a press would work. */
+export function drawAgain({ ctx, width, height }: Display, scene: Scene): void {
+  const t = (scene.crashTime ?? 0) - RESTART_DELAY;
+  if (t < 0) return;
+  if (scene.cheer) burst(ctx, width / 2, height * 0.25, t);
+  const r = bigButton(height) * 0.68;
+  ctx.save();
+  ctx.translate(width / 2, height * 0.54);
+  // Pops up, then breathes gently.
+  const size = 1 - Math.exp(-t * 14) * Math.cos(t * 20) + 0.03 * Math.sin(t * 3.2) * clamp01(t - 0.5);
+  ctx.scale(size, size);
+  drawBigButton(ctx, r);
+  const [reach, end] = [r * 0.43, -0.5];
+  ctx.beginPath();
+  ctx.arc(0, 0, reach, end + 1.15, end + Math.PI * 2 - 0.1);
+  ctx.stroke();
+  // Its head, at the end of the arc and pointing along it.
+  ctx.rotate(end);
+  const head: Point[] = [[reach - r * 0.2, -r * 0.06], [reach + r * 0.2, -r * 0.06], [reach - r * 0.03, r * 0.2]];
+  ctx.lineWidth = r * 0.08;
+  polygon(ctx, head);
+  outline(ctx, head);
+  ctx.restore();
+}
+
+export function drawPaused({ ctx, width, height }: Display): void {
+  ctx.save();
+  ctx.fillStyle = SHADE;
+  ctx.globalAlpha = 0.5;
+  ctx.fillRect(0, 0, width, height);
+  ctx.globalAlpha = 1;
+  const r = bigButton(height);
+  ctx.translate(width / 2, height / 2);
+  drawBigButton(ctx, r);
   const play: Point[] = [[-r * 0.24, -r * 0.38], [r * 0.42, 0], [-r * 0.24, r * 0.38]];
   polygon(ctx, play);
   outline(ctx, play);
@@ -179,6 +234,9 @@ export function drawPaused({ ctx, width, height }: Display): void {
 
 export function drawScore({ ctx, width, safe }: Display, scene: Scene, p: Palette): void {
   const x = width / 2;
+  // It grows once it's over.
+  const over = overness(scene);
+  const size = mix(40, 76, over);
   const y = safe.top + 18;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
@@ -191,8 +249,8 @@ export function drawScore({ ctx, width, safe }: Display, scene: Scene, p: Palett
   const ended = scene.crashTime !== null;
   const waiting = scene.intro !== null;
   if (!waiting) {
-    ctx.font = `800 ${ended ? 60 : 40 + hop}px ${FONT}`;
-    ctx.lineWidth = 8;
+    ctx.font = `800 ${ended ? size : 40 + hop}px ${FONT}`;
+    ctx.lineWidth = mix(8, 10, over);
     ctx.strokeText(String(scene.score), x, y);
     ctx.fillText(String(scene.score), x, y);
   }
@@ -214,8 +272,10 @@ export function drawScore({ ctx, width, safe }: Display, scene: Scene, p: Palett
     }
     ctx.strokeStyle = p.solid;
   }
-  if ((ended || scene.intro === 0) && scene.best > 0) {
-    const by = y + (ended ? 72 : 0);
+  if ((over > 0 || scene.intro === 0) && scene.best > 0) {
+    ctx.save();
+    if (ended) ctx.globalAlpha = over;
+    const by = y + (ended ? size * 1.12 : 0);
     ctx.font = `700 24px ${FONT}`;
     ctx.lineWidth = 6;
     const text = String(scene.best);
@@ -227,5 +287,6 @@ export function drawScore({ ctx, width, safe }: Display, scene: Scene, p: Palett
     outline(ctx, crown);
     ctx.fillStyle = '#ffd43b';
     polygon(ctx, crown);
+    ctx.restore();
   }
 }

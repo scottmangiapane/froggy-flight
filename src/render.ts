@@ -8,8 +8,7 @@ import { drawCrumple, drawPlane, drawTongue, drawTrail } from './draw-frog.ts';
 import { drawGlobe, drawPlant, drawShower, drawSolid, drawSwing } from './draw-furniture.ts';
 import { drawGadget, drawGadgetBehind } from './draw-gadgets.ts';
 import {
-  drawChosen, drawConfetti, drawMusicButton, drawPauseButton, drawPaused, drawPopups, drawScore, drawSoundButton, musicButton, soundButton,
-} from './draw-interface.ts';
+  drawAgain, drawChosen, drawConfetti, drawMusicButton, drawPauseButton, drawOver, drawPaused, drawPopups, drawScore, drawSoundButton, musicButton, soundButton } from './draw-interface.ts';
 import {
   drawAir, drawPullCord, drawSockPup, drawSockPupPaws, drawSteam, drawStove, drawToast, drawToasterGlow, drawVacuum, drawVent,
 } from './draw-machines.ts';
@@ -220,7 +219,17 @@ export function render(display: Display, scene: Scene): void {
     ctx.fillRect(0, 0, width, height);
     ctx.globalAlpha = 1;
   }
+  drawOver(display, scene);
+  if (scene.crashTime !== null) {
+    // The frog keeps its colours.
+    ctx.save();
+    ctx.scale(scale, scale);
+    ctx.translate(-left + Math.sin(time * 90) * shake, -top + Math.cos(time * 77) * shake);
+    drawCrumple(ctx, scene.crashPose, time);
+    ctx.restore();
+  }
   drawScore(display, scene, palette);
+  drawAgain(display, scene);
   if (scene.intro !== null) {
     const shelfEnd = (SHELF.x + SHELF.w - left) * scale;
     drawTitle(display, shelfEnd, time, Math.max(0, 1 - scene.intro / 0.3));

@@ -8,7 +8,7 @@ import { platform } from './platform.ts';
 import { HOP_OUT, HOP_REACH } from './recovery.ts';
 import { render } from './render.ts';
 import { type Catch, createRun, FLIGHT_Y, hitsAt, type Run, score, stepRun } from './run.ts';
-import { type Choice, viewOf } from './scene.ts';
+import { type Choice, viewOf, RESTART_DELAY } from './scene.ts';
 import type { Sound } from './sound.ts';
 import type { SoundName } from './synth.ts';
 import { Counter } from './tally.ts';
@@ -16,8 +16,6 @@ import { type BedKind, FLOOR, stepWorld, type Theme, trimWorld } from './world.t
 
 /** Physics runs in steps no longer than this, so it feels the same at any refresh rate. */
 const MAX_PHYSICS_STEP = 1 / 120;
-/** Ignores presses just after a crash, so a panicked tap doesn't skip it. */
-const RESTART_DELAY = 0.35;
 const WIPE_SECONDS = 0.3;
 const TRAIL_SECONDS = 0.7;
 /** Its height is noted this often, for as long as anything it passed is on screen. */

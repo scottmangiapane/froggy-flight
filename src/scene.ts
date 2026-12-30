@@ -73,5 +73,11 @@ export function crookedness({ heights, run }: Scene, x: number, y: number): numb
   return closeness * (0.13 * Math.exp(-past / 210) * Math.sin(past / 32) + side * 0.065 * (1 - Math.exp(-past / 130)));
 }
 
+/** Presses are ignored until this long after a crash, so a panicked tap doesn't skip what happened. The button to go again appears just then. */
+export const RESTART_DELAY = 0.5;
+
+/** When the room starts to dim after a crash. */
+export const OVER_AT = 0.25;
+
 /** How long beating the best score is celebrated for. */
 export const CHEER_SECONDS = 1.6;
