@@ -52,7 +52,7 @@ export interface Fan {
   period: number;
 }
 
-export type BedKind = 'bed' | 'sofa' | 'armchair' | 'beanbag' | 'pouf' | 'ball' | 'tub' | 'chair' | 'drum' | 'toadstool' | 'lilypad' | 'trampoline' | 'mattress';
+export type BedKind = 'bed' | 'sofa' | 'armchair' | 'beanbag' | 'pouf' | 'foam' | 'ball' | 'tub' | 'chair' | 'drum' | 'toadstool' | 'lilypad' | 'trampoline' | 'mattress';
 
 interface BedShape {
   height: number;
@@ -70,6 +70,7 @@ export const BED_KINDS: Record<BedKind, BedShape> = {
   armchair: { height: 118, power: 1, round: 36, depth: 40 },
   beanbag: { height: 78, power: 0.95, round: 'dome', depth: 42 },
   pouf: { height: 76, power: 1.3, round: 'dome', depth: 42 },
+  foam: { height: 88, power: 1.3, round: 10, depth: 36 },
   chair: { height: 112, power: 1.2, round: 22, depth: 36 },
   tub: { height: 104, power: 1.05, round: 26, depth: 34 },
   drum: { height: 96, power: 1.35, round: 8, depth: 34 },

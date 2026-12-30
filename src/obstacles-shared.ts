@@ -4,12 +4,13 @@ import { BED_KINDS, CEILING, FLOOR, LOOKS } from './world.ts';
 
 /** Obstacles found in all sorts of rooms. */
 
-const cushion = (pattern: 'bed' | 'sofa' | 'pouf'): Obstacle['build'] => ({ w, range, bug, maybeCat, finish }) => {
+const cushion = (pattern: 'bed' | 'sofa' | 'pouf' | 'foam'): Obstacle['build'] => ({ w, range, bug, maybeCat, finish }) => {
   // No vent: the bounce is the way back up.
   const x = w.cursor + 60;
-  const width = addBed(w, pattern, x, pattern === 'pouf' ? 230 : range(300, 380));
+  const small = pattern === 'pouf' || pattern === 'foam';
+  const width = addBed(w, pattern, x, small ? 230 : range(300, 380));
   // At the far end, so there's still room to land.
-  if (pattern !== 'pouf') maybeCat(x + width - 50, FLOOR - BED_KINDS[pattern].height, 0.3);
+  if (!small) maybeCat(x + width - 50, FLOOR - BED_KINDS[pattern].height, 0.3);
   bug(x + width + 90, range(365, 420));
   finish(x + width + 90, 170);
 };
@@ -157,6 +158,10 @@ export const SHARED = {
   pouf: {
     gentle: true,
     build: cushion('pouf'),
+  },
+  foam: {
+    gentle: true,
+    build: cushion('foam'),
   },
   armchairs: {
     build: seats('armchairs'),

@@ -53,6 +53,19 @@ export function drawBed(ctx: Ctx, b: Bed, p: Palette, worldTime: number, dark: b
     ctx.restore();
     return;
   }
+  if (b.kind === 'foam') {
+    // Sheets of it, piled up anyhow.
+    const tall = (FLOOR - y) / 4;
+    for (const [i, [dx, less, color]] of ([[0, 0, '#8ec5ff'], [7, 9, '#ffd166'], [0, 4, '#ff8fa3'], [0, 0, '#8ec5ff']] as const).entries()) {
+      ctx.fillStyle = p.solid;
+      box(ctx, b.x + dx, y + i * tall, b.w - dx - less, tall + 2, 9);
+      ctx.fill();
+      ctx.fillStyle = dark ? blend(color, '#0a0d22', 0.76) : color;
+      box(ctx, b.x + dx + 5, y + i * tall + 5, b.w - dx - less - 10, tall - 7, 5);
+      ctx.fill();
+    }
+    return;
+  }
   if (b.kind === 'chair') {
     // A swivel chair: a fat cushion on a star base with castors.
     ctx.strokeStyle = p.solid;

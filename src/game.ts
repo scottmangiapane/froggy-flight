@@ -328,6 +328,7 @@ const BOUNCES: Record<BedKind, SoundName[]> = {
   armchair: ['puff'],
   beanbag: ['puff'],
   pouf: ['boing'],
+  foam: ['puff', 'boing'],
   chair: ['boing', 'creak'],
   ball: ['boing'],
   toadstool: ['boing'],

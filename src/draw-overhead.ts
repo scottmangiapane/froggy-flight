@@ -206,55 +206,6 @@ const drawPinata: Artist = (ctx, g, { p, dark, now }) => {
   ctx.restore();
 };
 
-/** A crate on a chain hoist, left hanging over the lunch break. */
-const drawHoist: Artist = (ctx, g, { p, dark, now }) => {
-  const steel = night('#c9d2e8', dark);
-  ctx.save();
-  ctx.translate(g.x, CEILING);
-  ctx.rotate(Math.sin(now * 1.1 + g.phase * 6) * 0.014);
-  const y = g.y - CEILING;
-  ctx.fillStyle = p.solid;
-  box(ctx, -34, 0, 68, 24, [0, 0, 8, 8]);
-  ctx.fill();
-  // Chain links, face on and edge on by turns.
-  for (let at = 24, i = 0; at < y - 138; at += 11, i++) {
-    ctx.fillStyle = p.solid;
-    box(ctx, i % 2 ? -4 : -7, at, i % 2 ? 8 : 14, 15, 4);
-    ctx.fill();
-    if (i % 2) continue;
-    ctx.fillStyle = steel;
-    box(ctx, -3, at + 4, 6, 7, 3);
-    ctx.fill();
-  }
-  ctx.strokeStyle = p.solid;
-  ctx.lineWidth = 7;
-  ctx.lineCap = 'butt';
-  ctx.lineJoin = 'round';
-  line(ctx, [[-44, y - 80], [0, y - 124], [44, y - 80]]);
-  ctx.fillStyle = p.solid;
-  box(ctx, -15, y - 146, 30, 28, 8);
-  ctx.fill();
-  ctx.fillStyle = '#ffb703';
-  box(ctx, -10, y - 141, 20, 13, 4);
-  ctx.fill();
-  box(ctx, -52, y - 84, 104, 84, 5);
-  ctx.fillStyle = p.solid;
-  ctx.fill();
-  ctx.fillStyle = night('#c98d5f', dark);
-  ctx.fillRect(-46, y - 78, 92, 72);
-  ctx.fillStyle = night('#a86b43', dark);
-  for (const dy of [-56, -32]) ctx.fillRect(-46, y + dy, 92, 4);
-  ctx.fillStyle = p.solid;
-  for (const x of [-46, 34]) ctx.fillRect(x, y - 78, 12, 72);
-  // This way up. It isn't.
-  ctx.fillStyle = dark ? p.decor2 : '#fff8e6';
-  for (const x of [-13, 13]) {
-    polygon(ctx, [[x - 10, y - 38], [x + 10, y - 38], [x, y - 24]]);
-    ctx.fillRect(x - 3.5, y - 60, 7, 24);
-  }
-  ctx.restore();
-};
-
 /** The way out, for frogs. */
 const drawExitSign: Artist = (ctx, g, { p, dark, now }) => {
   const y = g.y - 82;
@@ -365,7 +316,6 @@ export const OVERHEAD = {
   lanterns: drawLanterns,
   flowers: drawFlowers,
   pinata: drawPinata,
-  hoist: drawHoist,
   exitsign: drawExitSign,
   rings: drawRings,
   catflap: drawCatflap,

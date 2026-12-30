@@ -31,6 +31,7 @@ On a game controller, A, X, Y, the triggers and bumpers, or up all climb. Start 
 - `src/tally.ts`: counts what ends each flight, kept only on the device
 - `src/draw-overhead.ts`: what hangs from ceilings, and the cat flap
 - `src/draw-garage.ts`: the car, motorbike and everything else in the garage, and its big door
+- `src/draw-workshop.ts`: the canoe, and whoever's working on things like it
 - `src/draw-garden.ts`: what lives out there, from the owl to the inflatable man
 - `src/backdrop.ts`: what's on each room's walls, and keeping it from overlapping
 - `src/soft.ts`: air and water with edges that fade away

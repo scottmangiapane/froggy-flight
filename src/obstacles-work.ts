@@ -1,4 +1,4 @@
-import { HOOP, KID } from './gadgets.ts';
+import { BENCH, CANOE, HOOP, KID } from './gadgets.ts';
 import { mix } from './maths.ts';
 import { addBed, addCeilingFan, addLamp, addPerson, addTable, COUNTER, type Obstacle } from './obstacle-kit.ts';
 import { CEILING, FLOOR, LOOKS, SEAT, TOSS } from './world.ts';
@@ -29,6 +29,36 @@ const fanOnTable = (pattern: 'headwind' | 'tailwind'): Obstacle['build'] => ({ w
 };
 
 export const WORK = {
+  canoe: {
+    low: true,
+    build({ w, d, range, bug, vent, gadget, finish }) {
+      // Over whoever's holding the rope, then under what they've let go of.
+      const x = vent() + 80 + CANOE.person;
+      const bottom = range(mix(365, 395, d), mix(415, 450, d));
+      gadget('canoe', x, bottom, bottom - (CEILING + 128));
+      bug(x + 210, bottom + range(20, 60));
+      // It's a long way since the last vent.
+      w.hadVent = false;
+      finish(x + CANOE.half + 20);
+    },
+  },
+  workbench: {
+    gentle: true,
+    build({ range, bug, vent, gadget, finish }) {
+      const x = vent() + BENCH.half + 40;
+      gadget('workbench', x, FLOOR, 0);
+      bug(x + 40, FLOOR - range(225, 270));
+      finish(x + BENCH.half);
+    },
+  },
+  sawyer: {
+    build({ d, range, bug, vent, gadget, finish }) {
+      const x = vent() + 120;
+      gadget('sawyer', x, FLOOR, 0, mix(4, 3.3, d));
+      bug(x + 220, range(400, 450));
+      finish(x + 270);
+    },
+  },
   chinups: {
     low: true,
     build({ w, d, rng, range, bug, vent, finish, isNew }) {

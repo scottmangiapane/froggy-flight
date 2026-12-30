@@ -134,6 +134,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     sofa: { weight: 3, from: 0 },
     fish: { weight: 4, from: 0 },
     pool: { weight: 5, from: 0 },
+    drone: { weight: 3, from: 0 },
     cattree: { weight: 5, from: 0 },
     tv: { weight: 3, from: 0 },
     pillows: { weight: 4, from: 0.05 },
@@ -174,14 +175,15 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     cat: { weight: 1, from: 0.35 },
   },
   workshop: {
-    hanging: { weight: 3, from: 0 },
+    canoe: { weight: 4, from: 0 },
+    workbench: { weight: 4, from: 0 },
+    sawyer: { weight: 4, from: 0 },
     headwind: { weight: 2, from: 0 },
     tailwind: { weight: 2, from: 0 },
     ceilingFan: { weight: 1, from: 0 },
-    pouf: { weight: 3, from: 0 },
+    foam: { weight: 3, from: 0 },
     crates: { weight: 3, from: 0 },
     painter: { weight: 4, from: 0 },
-    drone: { weight: 4, from: 0 },
     shelf: { weight: 2, from: 0 },
     lamp: { weight: 1, from: 0 },
     tunnel: { weight: 3, from: 0.4 },
@@ -245,7 +247,6 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     chairs: { weight: 3, from: 0 },
     tosser: { weight: 3, from: 0 },
     printer: { weight: 3, from: 0 },
-    drone: { weight: 2, from: 0.15 },
     filing: { weight: 2, from: 0 },
     cooler: { weight: 2, from: 0 },
     shelf: { weight: 1, from: 0 },
@@ -261,6 +262,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     train: { weight: 5, from: 0 },
     jackbox: { weight: 5, from: 0 },
     cannon: { weight: 5, from: 0 },
+    drone: { weight: 5, from: 0 },
     balloons: { weight: 5, from: 0 },
     mobile: { weight: 4, from: 0 },
     blocks: { weight: 3, from: 0 },
@@ -364,7 +366,8 @@ function pairUp(w: World, d: number, from: { solids: number; gadgets: number; bu
   ];
   if (things.length === 0 || things.some((t) => t.kind === 'lamp')) return false;
   const tallest = things.reduce((a, b) => (b.top < a.top ? b : a));
-  const gap = mix(255, 205, d);
+  // A canoe's twice as wide as anything else that hangs.
+  const gap = mix(255, 205, d) + (w.rooms[w.rooms.length - 1]!.theme === 'workshop' ? 35 : 0);
   const bottom = Math.min(mix(370, 400, d), tallest.top - gap);
   if (bottom < 262) return false;
   addHanging(w, tallest.x, bottom);

@@ -310,19 +310,31 @@ export function drawDecor(ctx: Ctx, x: number, kind: Decor, p: Palette, dark: bo
       drawReflection(ctx, scene, x + 12, 142, 276, 306);
       ctx.restore();
       break;
-    case 'gears': { // Gears.
-      for (const [gx, gy, gr] of [[80, 250, 56], [172, 316, 38]] as const) {
-        ctx.fillStyle = p.decor;
-        for (let k = 0; k < 8; k++) {
-          const a = (k * Math.PI) / 4;
-          circle(ctx, x + gx + Math.cos(a) * gr, gy + Math.sin(a) * gr, gr * 0.22);
-        }
-        circle(ctx, x + gx, gy, gr);
+    case 'saws': // Hung up by their handles, next to a clamp.
+      ctx.fillStyle = p.decor;
+      box(ctx, x, 170, 250, 13, 6);
+      ctx.fill();
+      for (const [dx, long] of [[14, 118], [92, 96]] as const) {
         ctx.fillStyle = p.decor2;
-        circle(ctx, x + gx, gy, gr * 0.35);
+        polygon(ctx, [[x + dx + 2, 218], [x + dx + 50, 218], [x + dx + 32, 218 + long], [x + dx + 14, 218 + long]]);
+        ctx.fillStyle = p.decor;
+        box(ctx, x + dx, 180, 52, 46, 15);
+        ctx.fill();
+        ctx.fillStyle = p.wall;
+        box(ctx, x + dx + 15, 193, 22, 19, 8);
+        ctx.fill();
       }
+      ctx.fillStyle = p.decor;
+      box(ctx, x + 190, 176, 11, 150, 4);
+      ctx.fill();
+      box(ctx, x + 190, 194, 52, 15, 5);
+      ctx.fill();
+      box(ctx, x + 190, 278, 52, 15, 5);
+      ctx.fill();
+      ctx.fillStyle = p.decor2;
+      box(ctx, x + 226, 262, 11, 52, 5);
+      ctx.fill();
       break;
-    }
     case 'arch':
       ctx.beginPath();
       ctx.arc(x + 100, 440, 100, Math.PI, 0);

@@ -22,8 +22,8 @@ export const TRINKETS = [[52, 40], [28, 52], [42, 50], [34, 44], [40, 46], [30, 
 export const TONGUE = 104;
 
 /** What hangs from each room's ceiling. */
-const HANGINGS: Record<Exclude<Theme, 'outside'>, 'pipes' | 'beam' | 'chandelier' | 'lanterns' | 'flowers' | 'pinata' | 'hoist' | 'exitsign' | 'rings' | 'bicycle'> = {
-  living: 'chandelier', library: 'chandelier', music: 'chandelier', bedroom: 'lanterns', workshop: 'hoist', office: 'exitsign', gym: 'rings',
+const HANGINGS: Record<Exclude<Theme, 'outside'>, 'pipes' | 'beam' | 'chandelier' | 'lanterns' | 'flowers' | 'pinata' | 'canoe' | 'exitsign' | 'rings' | 'bicycle'> = {
+  living: 'chandelier', library: 'chandelier', music: 'chandelier', bedroom: 'lanterns', workshop: 'canoe', office: 'exitsign', gym: 'rings',
   kitchen: 'pipes', bathroom: 'pipes', laundry: 'pipes', playroom: 'pinata', greenhouse: 'flowers', attic: 'beam', garage: 'bicycle',
 };
 

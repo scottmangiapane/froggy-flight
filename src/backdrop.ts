@@ -18,7 +18,7 @@ const AREAS = {
   arch: [0, 340, 200, 672],
   paintTins: [0, 204, 260, 314],
   moonPainting: [-7, 140, 217, 340],
-  gears: [11, 181, 219, 363],
+  saws: [0, 170, 250, 338],
   pans: [0, 150, 270, 296],
   dumbbells: [0, 188, 260, 322],
   gymMirror: [0, 130, 300, 460],
@@ -73,7 +73,7 @@ const KINDS: Record<Theme, readonly Decor[]> = {
   outside: [],
   living: ['sunPainting', 'pictures', 'arch', 'clock', 'frogFamily', 'catPainting'],
   bedroom: ['moonPainting', 'pictures', 'sunPainting', 'clock', 'catPainting'],
-  workshop: ['paintTins', 'clock', 'gears', 'pegboard', 'blueprint'],
+  workshop: ['paintTins', 'clock', 'saws', 'pegboard', 'blueprint'],
   kitchen: ['plates', 'pans', 'sunPainting', 'utensils', 'clock'],
   gym: ['dumbbells', 'clock', 'gymMirror', 'medals', 'pushUps'],
   bathroom: ['towels', 'porthole', 'pictures', 'toothbrushes', 'seashells'],
@@ -129,9 +129,11 @@ const CELL = 26;
 /** Everything in front of a wall that a plane could hit, whatever it is and wherever it moves to, as squares. */
 function obstacles(w: World, [from, top, to, bottom]: Area): Area[] {
   const areas: Area[] = [];
-  // Long enough to see how far most things swing.
+  // Long enough to see how far most things swing, and where whatever's waiting for the plane will go.
   const near = { ...w, solids: w.solids.filter((s) => s.x < to + CELL && s.x + s.w > from - CELL) };
-  const moments = [0, 0.7, 1.4, 2.1, 2.8].map((later) => ({ world: { ...near, time: w.time + later }, caught: false }) as Run);
+  const moments = [0, 0.7, 1.4, 2.1, 2.8].map((later) => ({
+    world: { ...near, time: w.time + later, gadgets: later === 0 ? w.gadgets : w.gadgets.map((g) => (g.t < 0 ? { ...g, t: later } : g)) }, caught: false,
+  }) as Run);
   // Touching the floor counts as a hit, so stop just short of it.
   const lowest = Math.min(bottom, FLOOR - 1) - CELL / 2;
   for (let x = from + CELL / 2; x < to; x += CELL) {

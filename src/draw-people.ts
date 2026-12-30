@@ -121,19 +121,18 @@ export function drawHead(ctx: Ctx, y: number, skin: string, hair: string, bun: b
     return;
   }
   if (mouth === 'focus') {
-    // Eyes screwed up, and the tip of the tongue out.
+    // Eyes a little narrowed, and the tip of the tongue out.
     ctx.fillStyle = skin;
-    for (const x of [-12, 11]) ctx.fillRect(x - 9, y - 7, 18, 7);
+    for (const x of [-12, 11]) ctx.fillRect(x - 9, y - 7, 18, 4);
     ctx.strokeStyle = hair;
     ctx.lineWidth = 4;
-    line(ctx, [[-21, y - 6], [-4, y - 1]]);
-    line(ctx, [[20, y - 6], [3, y - 1]]);
-    ctx.fillStyle = '#7a2331';
-    box(ctx, -9, y + 15, 18, 5, 2.5);
-    ctx.fill();
+    line(ctx, [[-19, y - 9], [-7, y - 9]]);
+    line(ctx, [[18, y - 9], [6, y - 9]]);
     ctx.fillStyle = '#ff7d96';
-    box(ctx, -10, y + 16, 9, 11, 4.5);
+    box(ctx, 0, y + 17, 10, 10, [0, 0, 5, 5]);
     ctx.fill();
+    ctx.strokeStyle = '#7a2331';
+    line(ctx, [[-7, y + 17], [10, y + 17]]);
     return;
   }
   ctx.fillStyle = blend('#7a2331', skin, 0.12);

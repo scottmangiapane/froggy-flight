@@ -1,4 +1,5 @@
 import { GARAGE_ART } from './draw-garage.ts';
+import { WORKSHOP_ART } from './draw-workshop.ts';
 import { drawOwlTree, drawPond, GARDEN } from './draw-garden.ts';
 import { OVERHEAD } from './draw-overhead.ts';
 import {
@@ -1883,6 +1884,7 @@ const ARTISTS: Record<Gadget['kind'], Artist> = {
   ...GARDEN,
   ...OVERHEAD,
   ...GARAGE_ART,
+  ...WORKSHOP_ART,
   dog: drawDog,
   umbrella: drawUmbrella,
   train: drawTrain,
