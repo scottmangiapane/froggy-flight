@@ -6,6 +6,7 @@ import {
   blinking, crashFace, drawArm, drawHead, drawPersonBody, type Face, features, figure, GASP_SECONDS, hairIn, skinIn, type Watched,
 } from './draw-people.ts';
 import { DOG, drawCatHead, drawPupHead } from './draw-pets.ts';
+import { SURPRISES } from './draw-surprises.ts';
 import {
   AIRER, airerClothes, airerPose, AXE, axeAngle, axeGrip, balloonPose, BARK, barkPower, barkWaves, batPose, beePoses, BOWL, CANNON, cannonAim, cannonBall, cannonFuse, dronePose,
   fanPlanes, fishPose, type Gadget, ghostPose, HOOP, hoopsPose, jackPose, KID, kidSpeed, LADDER, metronomeAngle, mobilePoses, pancakePose, POOL, poolPose,
@@ -2039,6 +2040,7 @@ const ARTISTS: Record<Gadget['kind'], Artist> = {
   ...OVERHEAD,
   ...GARAGE_ART,
   ...WORKSHOP_ART,
+  ...SURPRISES,
   dog: drawDog,
   umbrella: drawUmbrella,
   train: drawTrain,

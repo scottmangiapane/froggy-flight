@@ -1,6 +1,7 @@
 import { airTime, FALL } from './fall.ts';
 import { clamp01, mix } from './maths.ts';
 import { type Plane, rattlePlane } from './plane.ts';
+import { duckPose, parrotPose, SPOUT, stepParrot, type SurpriseKind, surpriseShapes } from './surprises.ts';
 import { CEILING, CHILD, FLOOR, jet, rush, type Wind } from './world.ts';
 
 /**
@@ -36,7 +37,9 @@ export type GadgetKind =
   // Garage
   | 'car' | 'motorbike' | 'tyre' | 'engine' | 'bicycle' | 'rollerdoor' | 'bikes' | 'pingpong' | 'repair' | 'workbench' | 'sawyer'
   // Somewhere to hide
-  | 'cattree';
+  | 'cattree'
+  // Birds, and things that pop up
+  | SurpriseKind;
 
 export interface Gadget {
   kind: GadgetKind;
@@ -65,7 +68,9 @@ export interface Gadget {
 
 /** Only these wait for the plane, from this far away. */
 const NOTICES: Partial<Record<GadgetKind, number>> = {
-  rollerdoor: 980, canoe: 740, motorbike: 740, pool: 790, jackbox: 400, bat: 520, knight: 330, dog: 620, umbrella: 620, bin: 720, owl: 620, pond: 420, catflap: 820, drone: 420, screen: 700, ladder: 660, geese: 560 };
+  rollerdoor: 980, canoe: 740, motorbike: 740, pool: 790, jackbox: 400, bat: 520, knight: 330, dog: 620, umbrella: 620, bin: 720, owl: 620, pond: 420, catflap: 820, drone: 420, screen: 700, ladder: 660, geese: 560,
+  parrot: 780, tinbird: 620, pigeons: 300,
+};
 
 /** Harmless: they pop and give the plane a nudge. */
 export const pops = (g: Gadget) => g.kind === 'balloon' || g.kind === 'bubble';
@@ -79,6 +84,7 @@ const SCARY: readonly GadgetKind[] = [
   'line', 'hose', 'tubeman', 'owl', 'hoops', 'cannon', 'pool', 'cattree', 'mower', 'bin',
   'motorbike', 'tyre', 'engine', 'rollerdoor', 'pingpong', 'canoe', 'sawyer', 'screen', 'ladder', 'kite', 'geese', 'paperplanes',
   'yoyo', 'airer',
+  'parrot', 'hummingbird', 'tinbird', 'pigeons', 'popupbook', 'duck', 'jukebox', 'toolbox',
 ];
 export const isScary = (g: Gadget) => SCARY.includes(g.kind);
 
@@ -209,6 +215,7 @@ export function mowerPose(g: Gadget, time: number): { x: number; lean: number; l
 /** Where its middle is now, for things that travel along the ground. */
 export function middleOf(g: Gadget, time: number): number {
   if (g.kind === 'bin') return binPose(g, time).x;
+  if (g.kind === 'parrot') return parrotPose(g).x;
   if (g.kind !== 'mower') return g.x;
   // Its handle sticks out behind.
   const { x, lean } = mowerPose(g, time);
@@ -1203,6 +1210,8 @@ export function shapesOf(g: Gadget, time: number): Shape[] {
     }
     case 'sheep':
       return sheepPoses(g, time).flatMap((s): Shape[] => (s.there > 0.7 ? [[s.x - 14, s.y, s.x + 14, s.y, 21]] : []));
+    default:
+      return surpriseShapes(g as Gadget & { kind: SurpriseKind }, time);
   }
 }
 
@@ -1240,6 +1249,12 @@ export function gadgetWind(g: Gadget, time: number, x: number, y: number, wind: 
       wind.rain += 1.1;
       wind.up += 130 * Math.cos(aim) * jet(along, SPRAY);
     }
+  } else if (g.kind === 'duck') {
+    const duck = duckPose(g, time);
+    if (duck.up > 0.1 && Math.abs(x - g.x) < SPOUT + 14 && y > duck.y) {
+      wind.rain += 1.1;
+      wind.up += 320;
+    }
   } else if (g.kind === 'washer') {
     if (Math.abs(x - g.x) < 88) wind.up += 400 * rush(g.y - 122, y) * room;
   } else if (g.kind === 'drone') {
@@ -1265,6 +1280,7 @@ export function stepGadget(g: Gadget, plane: Plane, dt: number, time: number): v
     if (notice && g.x > plane.x && g.x - plane.x < notice) g.t = 0;
   }
   g.x += kidSpeed(g) * dt;
+  if (g.kind === 'parrot') stepParrot(g, plane, dt);
   if (g.kind === 'dog') stepBarks(g, plane, dt);
   if (g.kind === 'cattree') stepTree(g, plane, dt);
   if (g.kind === 'pool') stepPool(g, plane, dt);

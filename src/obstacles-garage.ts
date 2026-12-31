@@ -17,6 +17,7 @@ export const GARAGE = {
     },
   },
   motorbike: {
+    tiring: true,
     low: true,
     build({ w, d, range, bug, vent, gadget, finish }) {
       // Room for it to ride back towards the plane, under a lamp.
@@ -74,6 +75,7 @@ export const GARAGE = {
     },
   },
   pingpong: {
+    tiring: true,
     build({ w, d, range, bug, vent, gadget, finish }) {
       const x = vent() + PING_PONG.player + 210;
       // Lobbed nearly to the ceiling, so there's no hiding up there.

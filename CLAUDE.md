@@ -71,7 +71,16 @@ Something tall needs room after it (`finish`) before anything that hangs low. A 
 A swinging lamp is at least 360 past whatever came before: any closer without a vent, and only 1 in 10 to 4 in 10 planes just past that got by. At 420 it's too easy.
 A low way out is always followed by a vent: without one, anything solid and wide just after it can't be passed.
 Robot vacuums and kettles bring their own rising air instead of a vent, so they're `ventless` and never come first in a room: straight after a flap, about 1 in 50 had no way past.
+Nor do they follow anything `tiring`, which ends a long way from its vent: a kettle after a ladder that had skipped its vent couldn't be passed. Leave `weave` out of those, as it has a second vent.
 The airer is long and low, so it never skips its vent.
+
+## Birds and pop-ups
+
+Each bird behaves differently (`src/surprises.ts`): the ordinary one flies at where you were, the parrot copies your height before it goes, so it can be tricked,
+the hummingbird has a rhythm and isn't after you, the wind-up bird loops once, and the pigeons burst up from the floor. Give any new one its own habit too.
+The parrot took some of the ordinary birds' turns, so that birds don't take over.
+The wind-up bird winds for a different time each time (`phase`): always the same, and it was at the top of its loop whenever a plane got there.
+One kind of room comes up in about a quarter of levels to 20,000, so the usual check hardly meets anything new. Check a copy with its weight 30 times higher and only its rooms in `THEMES`.
 
 ## Staying in the middle
 

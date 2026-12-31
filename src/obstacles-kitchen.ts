@@ -176,6 +176,17 @@ export const KITCHEN = {
       finish(x + 124);
     },
   },
+  duck: {
+    build({ w, d, range, bug, vent, gadget, finish }) {
+      // Looks just like any other toilet, until it rattles.
+      const x = vent(undefined, true);
+      w.solids.push({ kind: 'toilet', x, y: FLOOR - 82, w: 84, h: 82 });
+      w.solids.push({ kind: 'cistern', x: x + 76, y: FLOOR - 158, w: 48, h: 158 });
+      gadget('duck', x + 38, FLOOR - 82, range(200, mix(225, 265, d)), mix(4, 3.3, d));
+      bug(x + 220, range(340, 410));
+      finish(x + 124);
+    },
+  },
   kettle: {
     ventless: true,
     build({ w, range, bug, counter, finish }) {

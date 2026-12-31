@@ -26,6 +26,31 @@ export const PLAY = {
       finish(x + (count - 1) * 330 + 60);
     },
   },
+  tinbird: {
+    build({ d, range, bug, vent, gadget, finish }) {
+      const x = vent(0, true) + 540;
+      gadget('tinbird', x, FLOOR, 0);
+      bug(x + 60, range(340, 420));
+      finish(x + 60, mix(210, 130, d));
+    },
+  },
+  jukebox: {
+    build({ d, range, bug, vent, gadget, finish }) {
+      const x = vent() + 80;
+      gadget('jukebox', x, FLOOR, range(235, mix(250, 280, d)), mix(3.6, 2.9, d));
+      bug(x + 180, range(340, 410));
+      finish(x + 70);
+    },
+  },
+  hummingbird: {
+    low: true,
+    build({ d, range, bug, vent, gadget, finish }) {
+      const x = vent(undefined, true) + 250;
+      gadget('hummingbird', x, FLOOR, 0, mix(4.4, 3.4, d));
+      bug(x + 260, range(380, 440), 'butterfly');
+      finish(x + 180, mix(210, 130, d));
+    },
+  },
   mobile: {
     low: true,
     middle: true,
@@ -264,6 +289,7 @@ export const PLAY = {
     },
   },
   cannon: {
+    tiring: true,
     build({ w, d, range, bug, vent, gadget, finish }) {
       const x = vent() + CANNON.reach - 60;
       // That's too far back by the end for whatever comes next to go without.

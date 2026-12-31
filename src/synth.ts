@@ -283,6 +283,13 @@ export const SOUNDS = recipe({
   chirp: (v) => {
     for (const at of [0, 0.09, 0.2]) v.tone('sine', [2300, 3300, 2700], 0.07, 0.16, { at });
   },
+  squawk: (v) => {
+    v.tone('sawtooth', [900, 1500, 1050], 0.2, 0.34, { attack: 0.01, hold: 0.5, vibrato: [34, 160], filter: ['bandpass', [1500, 2600, 1700], 2] });
+  },
+  coo: (v) => {
+    v.tone('sine', [430, 520, 440], 0.22, 0.34, { attack: 0.05, hold: 0.5, vibrato: [24, 22] });
+    v.tone('sine', [470, 560, 400], 0.34, 0.34, { at: 0.26, attack: 0.05, hold: 0.5, vibrato: [24, 24] });
+  },
   bark: (v) => {
     v.tone('sawtooth', [330, 520, 250], 0.17, 0.55, { attack: 0.012, hold: 0.35, filter: ['bandpass', [700, 1500, 800], 1.6] });
     v.noise(0.09, 0.3, { filter: ['bandpass', [1600, 900], 1.2] });

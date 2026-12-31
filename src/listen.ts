@@ -4,6 +4,7 @@ import {
 } from './gadgets.ts';
 import type { Plane } from './plane.ts';
 import type { HumName, SoundName } from './synth.ts';
+import { bookPose, duckPose, hummingbirdPose, jukeboxWarning, parrotPose, pigeonPoses, recordPoses, tinbirdPose, toolboxPose } from './surprises.ts';
 import { FLOOR,
   ballPose, birdPose, catBookPose, catPose, cuckooPose, difficulty, dishPose, DOMINO_WOBBLE, dominoPoses, fanPower,
   flameHeight, gustPower, lightningSeen, performerPose, personPose, pillowChild, pillowPose, sizzle, skyFlash, swingPose, sockPup, toastPoses, updraft, vacuumX, windAt,
@@ -135,6 +136,50 @@ export class Listener {
         on('wind', g.t >= 0, 'windup');
         on('out', jackPose(g).out > 0, 'spring');
         break;
+      case 'parrot': {
+        const { fluffed, flying } = parrotPose(g);
+        on('hello', g.t >= 0, 'squawk', 0.6);
+        on('ready', fluffed > 0, 'squawk', 1);
+        on('fly', flying, 'flutter');
+        break;
+      }
+      case 'hummingbird':
+        each('dart', hummingbirdPose(g, now).stop, 'chirp', 0.7);
+        break;
+      case 'tinbird': {
+        const { flying, spent } = tinbirdPose(g);
+        on('wind', g.t >= 0, 'windup');
+        on('fly', flying, 'flutter');
+        on('land', spent, 'clatter', 0.9, g.x - 480);
+        break;
+      }
+      case 'pigeons':
+        on('coo', g.t >= 0, 'coo');
+        pigeonPoses(g).forEach(({ flying, x }, i) => on(`fly${i}`, flying, 'flutter', 0.8, x));
+        break;
+      case 'popupbook': {
+        const { up, creak } = bookPose(g, now);
+        on('creak', creak > 0.5, 'creak');
+        on('open', up > 0.3, 'paper');
+        break;
+      }
+      case 'duck': {
+        const { up, rattle } = duckPose(g, now);
+        on('rattle', rattle > 0.5, 'clatter', 0.6);
+        on('up', up > 0, 'splash', 0.8);
+        on('quack', up > 0.8, 'quack');
+        break;
+      }
+      case 'jukebox':
+        on('ready', jukeboxWarning(g, now) > 0, 'musicBox');
+        on('flip', recordPoses(g, now).length > 0, 'flick');
+        break;
+      case 'toolbox': {
+        const { out, rattle } = toolboxPose(g, now);
+        on('rattle', rattle > 0.5, 'clatter', 0.6);
+        on('out', out > 0.1, 'spring');
+        break;
+      }
       case 'balloon':
       case 'bubble':
         on('pop', g.poppedAt >= 0, g.kind === 'balloon' ? 'pop' : 'bubble');

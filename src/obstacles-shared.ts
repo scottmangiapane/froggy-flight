@@ -100,6 +100,7 @@ export const SHARED = {
     },
   },
   ladder: {
+    tiring: true,
     low: true,
     middle: true,
     build({ w, d, range, bug, vent, gadget, finish }) {
@@ -123,6 +124,7 @@ export const SHARED = {
     },
   },
   airer: {
+    tiring: true,
     low: true,
     middle: true,
     build({ w, d, range, bug, vent, gadget, finish }) {

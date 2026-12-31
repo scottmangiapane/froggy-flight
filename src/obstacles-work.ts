@@ -30,6 +30,7 @@ const fanOnTable = (pattern: 'headwind' | 'tailwind'): Obstacle['build'] => ({ w
 
 export const WORK = {
   canoe: {
+    tiring: true,
     low: true,
     middle: true,
     build({ w, d, range, bug, vent, gadget, finish }) {
@@ -41,6 +42,25 @@ export const WORK = {
       // It's a long way since the last vent.
       w.hadVent = false;
       finish(x + CANOE.half + 20);
+    },
+  },
+  toolbox: {
+    build({ w, d, range, bug, vent, gadget, finish }) {
+      const x = vent(undefined, true) + 100;
+      const y = FLOOR - 100;
+      addTable(w, x - 85, y, 170);
+      gadget('toolbox', x, y, range(155, mix(175, 205, d)), mix(3.9, 3.2, d));
+      bug(x + 190, range(340, 410));
+      finish(x + 100);
+    },
+  },
+  pigeons: {
+    middle: true,
+    build({ range, bug, vent, gadget, finish }) {
+      const x = vent(undefined, true) + 230;
+      gadget('pigeons', x, FLOOR, 0);
+      bug(x + 210, range(350, 430));
+      finish(x + 110);
     },
   },
   workbench: {
@@ -99,6 +119,7 @@ export const WORK = {
     },
   },
   screen: {
+    tiring: true,
     low: true,
     middle: true,
     build({ w, d, range, bug, vent, gadget, finish }) {

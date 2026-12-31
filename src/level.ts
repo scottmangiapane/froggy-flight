@@ -146,7 +146,8 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     pillows: { weight: 4, from: 0.05 },
     shelf: { weight: 2, from: 0 },
     armchairs: { weight: 3, from: 0.3, after: ['sofa'] },
-    bird: { weight: 7, from: 0.15 },
+    bird: { weight: 4, from: 0.15 },
+    parrot: { weight: 5, from: 0.1 },
     person: { weight: 3, from: 0.25 },
     storm: { weight: 17, from: 0.1 },
     birdSofa: { weight: 2, from: 0.5, after: ['bird', 'sofa'] },
@@ -188,6 +189,8 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     weave: { weight: 6, from: 0.25 },
     hanging: { weight: 5, from: 0 },
     canoe: { weight: 3, from: 0 },
+    toolbox: { weight: 4, from: 0 },
+    pigeons: { weight: 4, from: 0.05 },
     workbench: { weight: 4, from: 0 },
     sawyer: { weight: 4, from: 0 },
     headwind: { weight: 2, from: 0 },
@@ -251,7 +254,8 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     bubbles: { weight: 3, from: 0 },
     tub: { weight: 4, from: 0 },
     vanity: { weight: 2, from: 0 },
-    toilet: { weight: 2, from: 0 },
+    toilet: { weight: 1, from: 0 },
+    duck: { weight: 5, from: 0 },
     lamp: { weight: 1, from: 0 },
     swarm: { weight: 1, from: 0 },
     shelf: { weight: 1, from: 0 },
@@ -282,6 +286,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     storm: { weight: 17, from: 0.1 },
     hanging: { weight: 3, from: 0 },
     train: { weight: 5, from: 0 },
+    tinbird: { weight: 5, from: 0 },
     jackbox: { weight: 5, from: 0 },
     cannon: { weight: 5, from: 0 },
     drone: { weight: 5, from: 0 },
@@ -300,6 +305,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     hanging: { weight: 3, from: 0 },
     bird: { weight: 4, from: 0.15 },
     drums: { weight: 5, from: 0 },
+    jukebox: { weight: 5, from: 0 },
     tuba: { weight: 5, from: 0 },
     trombone: { weight: 5, from: 0 },
     metronome: { weight: 5, from: 0 },
@@ -332,7 +338,8 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     gnomes: { weight: 3, from: 0 },
     planters: { weight: 2, from: 0 },
     swarm: { weight: 2, from: 0 },
-    bird: { weight: 8, from: 0.1 },
+    bird: { weight: 4, from: 0.1 },
+    hummingbird: { weight: 6, from: 0 },
     person: { weight: 1, from: 0.25 },
   },
   attic: {
@@ -370,7 +377,9 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     weave: { weight: 6, from: 0.25 },
     storm: { weight: 17, from: 0.1 },
     hanging: { weight: 3, from: 0 },
-    bird: { weight: 4, from: 0.15 },
+    bird: { weight: 1, from: 0.15 },
+    parrot: { weight: 4, from: 0.1 },
+    popupbook: { weight: 5, from: 0 },
     dominoes: { weight: 5, from: 0 },
     bookcat: { weight: 4, from: 0 },
     pool: { weight: 4, from: 0 },
@@ -422,7 +431,8 @@ function choosePattern(w: World, d: number): ObstacleName {
   const must = choices.find(([name]) => name === w.mustHave);
   w.mustHave = '';
   if (must) return must[0];
-  if (w.inRoom.size === 0) choices = choices.filter(([name]) => !OBSTACLES[name].ventless);
+  const last = w.lastPattern && OBSTACLES[w.lastPattern as ObstacleName];
+  if (w.inRoom.size === 0 || (last && last.tiring)) choices = choices.filter(([name]) => !OBSTACLES[name].ventless);
   if (w.gentle && w.rooms.length === 1) {
     if (w.seen.size === 0) return 'swarm';
     const still = choices.filter(([name]) => OBSTACLES[name].gentle);

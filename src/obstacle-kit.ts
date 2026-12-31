@@ -117,8 +117,10 @@ export interface Obstacle {
   middle?: boolean;
   /** Nothing here moves by itself, or comes after you. */
   gentle?: boolean;
-  /** Has no vent, so it can't come straight after a doorway, which leaves planes low and slow. */
+  /** Has no vent, so it can't come straight after a doorway or anything tiring, which leave planes low and slow. */
   ventless?: boolean;
+  /** Ends a long way from its vent, with no way to climb since. */
+  tiring?: boolean;
   /** Low, still furniture, with room to hang something over it. */
   pairs?: boolean;
   build: (kit: Kit) => void;

@@ -1,6 +1,6 @@
 import { POOL } from './gadgets.ts';
 import { mix } from './maths.ts';
-import { addBed, addCeilingFan, type Obstacle } from './obstacle-kit.ts';
+import { addBed, addCeilingFan, addTable, type Obstacle } from './obstacle-kit.ts';
 import { type Domino, dominoEnd, FLOOR, LOOKS, VACUUM_HEIGHT } from './world.ts';
 
 /** Obstacles for living rooms, bedrooms and libraries. */
@@ -39,6 +39,25 @@ export const LOUNGE = {
       w.birds.push({ x: x + width + 260, y: range(245, 315), offset: 0, t: -1, targetY: 0, fledAt: -1 });
       bug(x + width + 90, range(365, 420));
       finish(x + width + 260, 60);
+    },
+  },
+  parrot: {
+    low: true,
+    build({ range, bug, vent, gadget, finish }) {
+      const x = vent(0, true) + 540;
+      gadget('parrot', x, range(330, 470), 0);
+      bug(x - 130, range(325, 455));
+      finish(x, 90);
+    },
+  },
+  popupbook: {
+    build({ w, d, range, bug, vent, gadget, finish }) {
+      const x = vent(undefined, true) + 130;
+      const y = FLOOR - 96;
+      addTable(w, x - 122, y, 244);
+      gadget('popupbook', x, y, range(170, mix(195, 235, d)), mix(4, 3.3, d));
+      bug(x + 190, range(330, 400));
+      finish(x + 122);
     },
   },
   tv: {
@@ -93,6 +112,7 @@ export const LOUNGE = {
     },
   },
   dominoes: {
+    tiring: true,
     build({ w, d, rng, range, bug, vent, finish, isNew }) {
       const x = vent() + 50;
       const count = isNew || d < 0.3 || rng() < 0.5 ? 3 : 4;

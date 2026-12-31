@@ -23,6 +23,7 @@ On a game controller, A, X, Y, the triggers and bumpers, or up all climb. Start 
 - `src/recovery.ts`: the frog getting over a crash
 - `src/game.ts`: launching, pausing, crashing, restarting and saving the best score
 - `src/gadgets.ts`: toys, instruments, plants, ghosts and other things with their own routine: how they move and what they hit
+- `src/surprises.ts`, `src/draw-surprises.ts`: the parrot, hummingbird, wind-up bird and pigeons, and what pops up: the book, duck, jukebox and toolbox
 - `src/render.ts`: draws each frame, from the back to the front, using the `src/draw-*.ts` files
 - `src/scene.ts`: what the screen shows, and how much of the world fits
 - `src/palettes.ts`, `src/shapes.ts`, `src/maths.ts`: colours, basic shapes and small sums

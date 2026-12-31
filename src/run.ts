@@ -148,7 +148,7 @@ export function stepRun(run: Run, hold: boolean, dt: number, padding = 0): void 
     const middle = middleOf(g, world.time);
     if (Math.abs(middle - plane.x) > 300) continue;
     // Things that travel only count once, even if they come back past.
-    const passing = g.kind === 'mower' || g.kind === 'bin'
+    const passing = g.kind === 'mower' || g.kind === 'bin' || g.kind === 'parrot'
       ? g.startledAt < 0 && plane.x >= middle && plane.x - middle < 20
       : lastX < g.x && plane.x >= g.x;
     if (pops(g)) {

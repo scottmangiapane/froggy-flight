@@ -1,6 +1,7 @@
 import { SCREEN } from './gadgets.ts';
 import { SHELF } from './intro.ts';
 import { hitsAt, type Run } from './run.ts';
+import { POLE } from './surprises.ts';
 import { CEILING, FLOOR, type Mirror, type Plant, type PlantKind, type Room, type Theme, WALL_WIDTH, type World } from './world.ts';
 
 /**
@@ -136,6 +137,7 @@ function fixtures(w: World): Area[] {
     // A projector's picture, before the screen comes down.
     ...w.gadgets.filter((g) => g.kind === 'screen').map((g): Area => [g.x - SCREEN.half, CEILING, g.x + SCREEN.half + SCREEN.past, g.y]),
     ...w.cords.map((c): Area => [c.x - 12, c.top, c.x + 12, c.bottom]),
+    ...w.gadgets.filter((g) => g.kind === 'parrot').map((g): Area => [g.x - 40, POLE.top, g.x + 26, FLOOR]),
     ...w.birds.map((b): Area => [b.x - 40, CEILING, b.x + 40, b.y + 24]),
     ...w.mice.map((m): Area => (m.kind === 'dreamer' ? [m.x - 21, FLOOR - 75, m.x + 66, FLOOR] : [m.x - 162, FLOOR - 45, m.x + 21, FLOOR])),
   ];
