@@ -70,8 +70,9 @@ To find anything cut off, look for the highest point of every gadget's `shapesOf
 
 ## In a browser
 
-Phones are held in portrait where the browser allows it (full screen, or opened from the home screen), with the game drawn sideways, so it fills the screen however it's held.
-iPhones allow neither that nor full screen for pages, so the full-screen button is hidden there. A browser without a window refuses full screen: test it in Chrome on an emulator.
+It's only played sideways. A phone held upright just shows a phone turning (`drawPleaseTurn`), and nothing else works until it's turned.
+Drawing the game sideways on it instead was tried: good with rotation locked, but it looked very odd as the phone turned the page as well. Keep this simple.
+iPhones don't let pages fill the screen, so the full-screen button is hidden there. A browser without a window refuses it: test it in Chrome on an emulator.
 Opened from an iPhone's home screen, `height: 100%` stops short and leaves a yellow bar along the bottom, so `src/style.css` uses `100vh` there.
 Safari itself doesn't show this, so check it in the simulator from the home screen, turning the phone both ways.
 

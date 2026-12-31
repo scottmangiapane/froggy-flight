@@ -1,4 +1,5 @@
 import type { Display } from './display.ts';
+import { drawPleaseTurn } from './draw-title.ts';
 import { onFullScreenButton, onMusicButton, onPauseButton, onSoundButton } from './draw-interface.ts';
 import { FALL } from './fall.ts';
 import type { Input } from './input.ts';
@@ -63,8 +64,7 @@ export class Game {
     // Nobody can turn a phone and fly at the same time.
     display.onTurn = () => this.pause();
     input.canWait = () => this.paused || this.state === 'waiting' || this.state === 'crashed';
-    input.onTap = (pageX, pageY) => {
-      const [x, y] = display.locate(pageX, pageY);
+    input.onTap = (x, y) => {
       if (this.showsSound && onSoundButton(display, x, y)) {
         this.toggleSound();
         return true;
@@ -157,6 +157,12 @@ export class Game {
   /** dt is the time since the last frame, in seconds. */
   update(dt: number): void {
     this.input.poll();
+    // Nothing works until the phone's turned.
+    if (this.display.upright) {
+      this.input.release();
+      this.sound.sleep(true);
+      return;
+    }
     if (this.paused) {
       if (!this.input.consumePress()) return;
       this.paused = false;
@@ -193,6 +199,10 @@ export class Game {
   }
 
   render(): void {
+    if (this.display.upright) {
+      drawPleaseTurn(this.display, performance.now() / 1000);
+      return;
+    }
     this.input.showPointer(this.canPause);
     render(this.display, {
       run: this.run,

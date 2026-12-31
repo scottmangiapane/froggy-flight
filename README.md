@@ -42,7 +42,7 @@ On a game controller, A, X, Y, the triggers and bumpers, or up all climb. Start 
 - `src/draw-furniture.ts`, `src/draw-beds.ts`, `src/draw-machines.ts`, `src/draw-gadgets.ts`, `src/draw-rooms.ts`: what's in the rooms
 - `src/draw-decor.ts`, `src/draw-wall-art.ts`, `src/draw-windows.ts`: what's on the walls
 - `src/draw-title.ts`, `src/draw-interface.ts`: the title screen, score and buttons
-- `src/display.ts`: canvas sizing, pixel density, safe areas, and drawing sideways on a phone held upright
+- `src/display.ts`: canvas sizing, pixel density, safe areas, and whether a phone needs turning
 - `src/input.ts`: the single hold control
 - `src/loop.ts`: frame timing
 - `src/fall.ts`: how fast everything thrown or dropped falls

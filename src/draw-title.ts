@@ -24,16 +24,19 @@ export function drawHint(ctx: Ctx, x: number, y: number, time: number): void {
   ctx.restore();
 }
 
-/** A phone turning on its side, which stands the frog on it upright. Seen the right way up by someone holding theirs upright. */
-function drawTurningPhone(ctx: Ctx, x: number, y: number, time: number): void {
+/** All there is on a phone held upright: one turning on its side, which stands the frog on it upright. */
+export function drawPleaseTurn({ ctx, width, height }: Display, time: number): void {
   const t = time % 2.8;
   const u = Math.min(1, Math.max(0, (t - 0.7) / 0.7));
   const turn = u * u * (3 - 2 * u);
   ctx.save();
+  // Matches the page behind.
+  ctx.fillStyle = '#ffe066';
+  ctx.fillRect(0, 0, width, height);
   ctx.globalAlpha = Math.min(1, t / 0.25, (2.8 - t) / 0.25);
-  ctx.translate(x, y);
-  // From how the game is drawn to how the phone is held, then the turn itself.
-  ctx.rotate(-Math.PI / 2 - (turn * Math.PI) / 2);
+  ctx.translate(width / 2, height / 2);
+  ctx.scale(width / 150, width / 150);
+  ctx.rotate((-turn * Math.PI) / 2);
   ctx.fillStyle = '#26324a';
   box(ctx, -23, -40, 46, 80, 9);
   ctx.fill();
@@ -70,9 +73,7 @@ export function drawTitle(display: Display, shelfEnd: number, time: number, alph
   ctx.fillText('Froggy Flight', x, y);
   if (alpha === 1) {
     const hintY = beside ? y + size * 1.55 : height - safe.bottom - height * 0.1;
-    // Side by side with a phone to copy, if theirs is the wrong way round.
-    drawHint(ctx, display.turned ? x - 48 : x, hintY, time);
-    if (display.turned) drawTurningPhone(ctx, x + 56, hintY + 4, time);
+    drawHint(ctx, x, hintY, time);
   }
   ctx.restore();
 }

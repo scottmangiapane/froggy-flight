@@ -1,5 +1,4 @@
 import { Capacitor } from '@capacitor/core';
-import { PHONE_WIDTH } from './display.ts';
 
 /** Everything that differs between the web and the phone app goes through here. */
 export interface Platform {
@@ -31,20 +30,6 @@ function toggleFullScreen(): void {
   else void go();
 }
 
-/**
- * Keeps a phone's page upright however it's held, as the game's drawn sideways on it anyway (see display.ts).
- * Browsers only allow this while full screen or opened from the home screen, and iPhones never do.
- * Not in the manifest, as that would hold tablets upright too.
- */
-async function holdUpright(): Promise<void> {
-  if (Math.min(screen.width, screen.height) >= PHONE_WIDTH || !window.matchMedia('(pointer: coarse)').matches) return;
-  try {
-    await (screen.orientation as ScreenOrientation & { lock?: (to: string) => Promise<void> }).lock?.('portrait');
-  } catch {
-    // Not allowed here.
-  }
-}
-
 const web: Platform = {
   async load(key) {
     try {
@@ -73,10 +58,5 @@ const web: Platform = {
   },
   fullScreen: document.fullscreenEnabled ? { get on() { return document.fullscreenElement !== null; }, toggle: toggleFullScreen } : null,
 };
-
-if (!Capacitor.isNativePlatform()) {
-  void holdUpright();
-  document.addEventListener('fullscreenchange', () => void holdUpright());
-}
 
 export const platform: Platform = Capacitor.isNativePlatform() ? (await import('./native.ts')).native : web;
