@@ -24,7 +24,7 @@ export type GadgetKind =
   // Hanging from ceilings
   | 'chandelier' | 'lanterns' | 'flowers' | 'pinata' | 'canoe' | 'exitsign' | 'rings'
   // Coming down from them
-  | 'screen' | 'ladder'
+  | 'screen' | 'ladder' | 'paperplanes'
   // Up in the garden's sky
   | 'kite' | 'geese'
   // Doorways
@@ -77,7 +77,7 @@ const SCARY: readonly GadgetKind[] = [
   'train', 'jackbox', 'mobile', 'tuba', 'trombone', 'metronome', 'flytrap', 'beehive', 'ghost', 'bat', 'spider', 'knight',
   'fish', 'chef', 'drone', 'skipper', 'sheep', 'dog', 'umbrella',
   'line', 'hose', 'tubeman', 'owl', 'hoops', 'cannon', 'pool', 'cattree', 'mower', 'bin',
-  'motorbike', 'tyre', 'engine', 'rollerdoor', 'pingpong', 'canoe', 'sawyer', 'screen', 'ladder', 'kite', 'geese',
+  'motorbike', 'tyre', 'engine', 'rollerdoor', 'pingpong', 'canoe', 'sawyer', 'screen', 'ladder', 'kite', 'geese', 'paperplanes',
 ];
 export const isScary = (g: Gadget) => SCARY.includes(g.kind);
 
@@ -122,6 +122,16 @@ export function mobilePoses(g: Gadget, time: number): { x: number; y: number; de
   return [0, 1, 2, 3].map((i) => {
     const a = beat(g, time) * Math.PI * 2 + (i * Math.PI) / 2;
     return { x: g.x + Math.sin(a) * 125, y: g.y + (i % 2) * 48, depth: Math.cos(a) };
+  });
+}
+
+/** How far out a slow ceiling fan's blades reach, and how far down each paper plane hangs from one. */
+export const FAN_PLANES = { reach: 100, drops: [66, 104, 84] };
+/** Paper planes going round under a fan. Turn is which way each faces: 1 to the right, -1 to the left, 0 straight at you or away. */
+export function fanPlanes(g: Gadget, time: number): { x: number; y: number; turn: number; depth: number }[] {
+  return FAN_PLANES.drops.map((drop, i) => {
+    const a = beat(g, time) * Math.PI * 2 + (i * Math.PI * 2) / 3;
+    return { x: g.x + Math.sin(a) * FAN_PLANES.reach, y: g.y + drop + Math.sin(time * 1.7 + i * 2) * 4, turn: Math.cos(a), depth: Math.cos(a) };
   });
 }
 
@@ -737,8 +747,8 @@ export function canoePose(g: Gadget): { y: number; end: number; tilt: number; sl
   return { y, end: mix(FLOOR - 12, CEILING + 30, u * u), tilt, slipped: u > 0, at };
 }
 
-/** A projector's screen: half its width, how much of it shows while it's rolled up, and how far back the projector is. */
-export const SCREEN = { half: 122, case: 34, peek: 16, projector: 226 };
+/** A projector's screen: half its width, how much of it shows while it's rolled up, how far back the projector is, and how much further on its light lands without a screen. */
+export const SCREEN = { half: 122, case: 34, peek: 16, projector: 226, past: 64 };
 /** The bottom of the screen, which rolls down as the plane gets near, then sways. */
 export const screenY = (g: Gadget): number =>
   mix(CEILING + SCREEN.case + SCREEN.peek, g.y, ease(clamp01((g.t - 0.15) / 0.8))) + (g.t > 0.95 ? -7 * Math.exp(-5 * (g.t - 0.95)) * Math.abs(Math.sin((g.t - 0.95) * 11)) : 0);
@@ -821,6 +831,8 @@ export function shapesOf(g: Gadget, time: number): Shape[] {
     }
     case 'mobile':
       return [[g.x, CEILING, g.x, g.y - 70, 5], ...mobilePoses(g, time).map((o) => circle(o.x, o.y, 21))];
+    case 'paperplanes':
+      return fanPlanes(g, time).map((o): Shape => [o.x - 14 * o.turn, o.y, o.x + 16 * o.turn, o.y, 9]);
     case 'block':
       return [[g.x - 14, g.y - 45, g.x + 14, g.y - 45, 17], [g.x - 14, g.y - 17, g.x + 14, g.y - 17, 17]];
     case 'tuba': {

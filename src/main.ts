@@ -22,19 +22,28 @@ const loop = new Loop((dt) => {
 });
 
 /** Our music starts switched off if the player has their own on. That can only be told apart from ours while the game's silent. */
-const checkMusic = async () => {
-  if (!sound.silent) return;
-  const slow = new Promise<null>((resolve) => setTimeout(() => resolve(null), 300));
+const checkMusic = async (afresh: boolean) => {
+  if (!sound.silent) return false;
+  const slow = new Promise<null>((resolve) => setTimeout(() => resolve(null), 1000));
   const playing = await Promise.race([platform.musicPlaying(), slow]);
-  if (playing !== null) sound.makeWay(playing);
+  // A press may have started a sound while the phone was answering.
+  if (playing === null || !sound.silent) return false;
+  sound.makeWay(playing, afresh);
+  return true;
+};
+/** Whether the player has just come back, and their music hasn't been checked for since. */
+let returned = true;
+const lookForMusic = async () => {
+  if (await checkMusic(returned)) returned = false;
 };
 
 let active = true;
 platform.onActiveChange(async (nowActive) => {
   active = nowActive;
   if (active) {
+    returned = true;
     // Before anything makes a sound.
-    await checkMusic();
+    await lookForMusic();
     if (active) loop.start();
   } else {
     game.pause();
@@ -42,7 +51,11 @@ platform.onActiveChange(async (nowActive) => {
     sound.sleep(true);
   }
 });
-void checkMusic();
+void lookForMusic();
+// Again until the first press, as phones can be slow to answer, and music can be started without leaving the game.
+setInterval(() => {
+  if (active) void lookForMusic();
+}, 1000);
 loop.start();
 
 // Lets you inspect the running game from the browser console during development.

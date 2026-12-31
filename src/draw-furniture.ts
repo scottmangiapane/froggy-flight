@@ -831,6 +831,8 @@ export function drawSolid(ctx: Ctx, s: Solid, p: Palette, time: number, dark: bo
       break;
     }
     case 'blades': {
+      // Drawn with the paper planes hanging from it.
+      if (s.look === 1) break;
       // Seen from the side, turning blades grow and shrink.
       const middle = s.x + s.w / 2;
       ctx.fillStyle = p.accent;

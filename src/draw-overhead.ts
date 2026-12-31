@@ -341,10 +341,11 @@ function drawSlide(ctx: Ctx, g: Gadget, ink: string): void {
   polygon(ctx, [[g.x - 88, y - 74], [g.x + 22, y - 152], [g.x + 14, y - 163], [g.x + 58, y - 172], [g.x + 40, y - 131], [g.x + 31, y - 142], [g.x - 80, y - 64]]);
 }
 
-/** A projector's beam, and whatever of its picture still gets past the screen to the wall, which is further away. */
+/** A projector's beam, and whatever of its picture still gets past the screen to the wall. That's further away, so it lands further on. */
 export function drawProjection(ctx: Ctx, g: Gadget, { dark }: Light, shift: number): void {
   const screen = g.x - SCREEN.half + 14;
-  const wall = screen + shift;
+  const past = SCREEN.past + shift;
+  const wall = screen + past;
   const [top, end] = [CEILING + SCREEN.case - 6, g.y - 12];
   const caught = Math.min(end, screenY(g) - 12);
   ctx.save();
@@ -358,7 +359,7 @@ export function drawProjection(ctx: Ctx, g: Gadget, { dark }: Light, shift: numb
     ctx.globalAlpha = dark ? 0.2 : 0.45;
     ctx.fillRect(wall, caught, SCREEN.half * 2 - 28, end - caught);
     ctx.globalAlpha = dark ? 0.3 : 0.25;
-    ctx.translate(shift, 0);
+    ctx.translate(past, 0);
     drawSlide(ctx, g, INK);
   }
   ctx.restore();

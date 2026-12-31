@@ -79,7 +79,10 @@ export function addBed(w: World, kind: Bed['kind'], x: number, width: number): n
 export function addCeilingFan(w: World, centre: number, d: number): void {
   const y = CEILING + 46;
   w.solids.push({ kind: 'cord', x: centre - 5, y: CEILING, w: 10, h: 46 });
-  w.solids.push({ kind: 'blades', x: centre - 100, y, w: 200, h: 16 });
+  // Some bedrooms have paper planes tied to a slow one.
+  const planes = w.rooms[w.rooms.length - 1]!.theme === 'bedroom' && w.rng() < 0.4;
+  w.solids.push({ kind: 'blades', x: centre - 100, y, w: 200, h: 16, look: planes ? 1 : 0 });
+  if (planes) w.gadgets.push({ kind: 'paperplanes', x: centre, y: y + 8, size: 0, period: 3.4, phase: 0, look: 0, t: -1, startledAt: -9, poppedAt: -9 });
   w.fans.push({ x: centre - 110, y: y + 16, w: 220, h: FLOOR - y - 40, up: -mix(200, 260, d), push: 0, period: 0 });
 }
 

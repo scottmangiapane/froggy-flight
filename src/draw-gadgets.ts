@@ -8,7 +8,7 @@ import {
 import { DOG, drawCatHead } from './draw-pets.ts';
 import {
   AXE, axeAngle, axeGrip, balloonPose, BARK, barkPower, barkWaves, batPose, beePoses, BOWL, CANNON, cannonAim, cannonBall, cannonFuse, dronePose,
-  fishPose, type Gadget, ghostPose, HOOP, hoopsPose, jackPose, KID, kidSpeed, metronomeAngle, mobilePoses, pancakePose, POOL, poolPose,
+  fanPlanes, fishPose, type Gadget, ghostPose, HOOP, hoopsPose, jackPose, KID, kidSpeed, metronomeAngle, mobilePoses, pancakePose, POOL, poolPose,
   rimY, sheepPoses, skipPose, skipRope, slideEnd, spiderY, SPRAY, sprinklerAim, TRAIN, trainX, type Trap, trapPoses, TREE, treePose, tubaBell,
   tubaPower, umbrellaPose,
 } from './gadgets.ts';
@@ -302,6 +302,43 @@ const drawJackbox: Artist = (ctx, g, { p, dark, plane, now }) => {
   ctx.lineWidth = 6;
   line(ctx, [[g.x - 50, top + 38], [g.x - 60, top + 38], [g.x - 60 + Math.cos(a) * 5, top + 38 + Math.sin(a) * 19]]);
   circle(ctx, g.x - 60 + Math.cos(a) * 5, top + 38 + Math.sin(a) * 19, 6);
+};
+
+const PAPER = ['#ff6b6b', '#2ec4b6', '#5fa8ff'] as const;
+/** A slow ceiling fan with a paper plane tied to each blade. */
+const drawFanPlanes: Artist = (ctx, g, { p, dark, now }) => {
+  const planes = fanPlanes(g, now).map((o, i) => ({ ...o, i })).sort((a, b) => a.depth - b.depth);
+  ctx.lineCap = 'butt';
+  ctx.lineWidth = 3;
+  // Paler than what they hold, as only the planes hurt.
+  ctx.strokeStyle = blend(p.wall, p.solid, dark ? 0.75 : 0.5);
+  for (const o of planes) line(ctx, [[o.x, g.y], [o.x, o.y - 6]]);
+  ctx.fillStyle = p.accent;
+  for (const o of planes) {
+    // Seen from the side, turning blades grow and shrink.
+    box(ctx, Math.min(g.x, o.x) - 7, g.y - 6, Math.abs(o.x - g.x) + 14, 11, 5);
+    ctx.fill();
+  }
+  ctx.fillStyle = p.solid;
+  box(ctx, g.x - 24, g.y - 16, 48, 28, 12);
+  ctx.fill();
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = p.solid;
+  ctx.lineWidth = 6;
+  for (const o of planes) {
+    // Never quite edge on, or it would vanish.
+    const wide = (o.turn < 0 ? -1 : 1) * Math.max(0.3, Math.abs(o.turn));
+    const at = (points: Point[]): Point[] => points.map(([x, y]) => [o.x + x * wide, o.y + y]);
+    const wing = at([[29, 2], [-25, -13], [-14, 3]]);
+    const keel = at([[29, 2], [-14, 3], [-18, 15]]);
+    const color = moonlit(PAPER[o.i]!, dark);
+    outline(ctx, wing);
+    outline(ctx, keel);
+    ctx.fillStyle = color;
+    polygon(ctx, wing);
+    ctx.fillStyle = blend(color, '#1d2140', 0.3);
+    polygon(ctx, keel);
+  }
 };
 
 const drawMobile: Artist = (ctx, g, { p, dark, now }) => {
@@ -1892,6 +1929,7 @@ const ARTISTS: Record<Gadget['kind'], Artist> = {
   jackbox: drawJackbox,
   balloon: drawBalloon,
   mobile: drawMobile,
+  paperplanes: drawFanPlanes,
   block: drawBlock,
   tuba: drawTuba,
   trombone: drawTrombone,

@@ -69,10 +69,10 @@ export class Sound {
 
   /**
    * Switches our music off when the player's own starts, and back when it stops. In between, the button has the last word.
-   * It can't have it until the game's next opened, as Android may keep the game going for days.
+   * Coming back to the game always starts afresh, whatever the button last said.
    */
-  makeWay(othersPlaying: boolean): void {
-    if (othersPlaying === this.othersPlaying) return;
+  makeWay(othersPlaying: boolean, afresh: boolean): void {
+    if (othersPlaying === this.othersPlaying && !afresh) return;
     this.othersPlaying = othersPlaying;
     this.musicOn = this.wantsMusic && !othersPlaying;
     if (!this.musicOn) this.fadeMusic();

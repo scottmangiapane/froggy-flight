@@ -176,7 +176,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     birds: { weight: 2, from: 0.6, after: ['bird'] },
     ceilingFan: { weight: 2, from: 0.3 },
     bedCase: { weight: 2, from: 0.45, after: ['bed'] },
-    bedFan: { weight: 2, from: 0.45, after: ['bed', 'ceilingFan'] },
+    bedFan: { weight: 9, from: 0.15 },
     swing: { weight: 2, from: 0.4 },
     cat: { weight: 1, from: 0.35 },
   },
