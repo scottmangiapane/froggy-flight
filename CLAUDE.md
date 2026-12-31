@@ -18,7 +18,7 @@ Rough cost of each on the Chromecast at 1080p, where a whole frame has 16.7 ms:
 | Curved or round-ended lines | slow; they were the biggest cost |
 | Many small shapes inside a `clip()` that isn't a rectangle | very slow |
 
-- `src/strokes.ts` swaps the slow ones for quick ones that look the same. It's only used on Android without a touchscreen, as it takes about 50% more script time.
+- `src/draw/strokes.ts` swaps the slow ones for quick ones that look the same. It's only used on Android without a touchscreen, as it takes about 50% more script time.
 - Set `lineCap` before drawing lots of lines, as otherwise it's whatever was used last. Rain sometimes came out with round ends, and 64 of those see-through
   took a 120 Hz phone's garden down to 66 fps. The pond's rings did it too. To find these, switch off one kind of drawing at a time on a real phone.
 - Straight round-ended lines come out of `line` as long rounded boxes: the same shape, but that phone draws 900 of those in under 8 ms, and 900 lines in 16.
@@ -32,7 +32,7 @@ Rough cost of each on the Chromecast at 1080p, where a whole frame has 16.7 ms:
 ## Smoothness and battery
 
 Computers often draw 120 frames a second, so each has only 8 ms. Average times hide stutters: look at the slowest frames, with Chrome's processor slowed 4x.
-Fitting art on a wall took 3 to 7 ms on a fast Mac and 16 to 24 ms slowed down, all in one frame, about once a second and worst in garages. So `lookAhead` (`src/backdrop.ts`)
+Fitting art on a wall took 3 to 7 ms on a fast Mac and 16 to 24 ms slowed down, all in one frame, about once a second and worst in garages. So `lookAhead` (`src/draw/backdrop.ts`)
 does it a little each frame, before it's in view. Anything else slow that happens now and then needs the same.
 The wall rules look fussy, but each was tested by leaving it out: without moving art along, or trying another piece, about 3 in 10 pieces are lost;
 looking at one moment instead of five nearly doubles the overlaps, and leaving no margin for `DEPTH` makes six times as many.
@@ -41,11 +41,11 @@ The Android app only keeps the screen on during a flight (`keepAwake`).
 
 ## Remotes
 
-Android TV remotes send key events with an empty `code`, so `src/input.ts` falls back to `key`.
+Android TV remotes send key events with an empty `code`, so `src/app/input.ts` falls back to `key`.
 
 ## Placing bugs
 
-Each obstacle (`src/obstacles-*.ts`) puts its bugs at chosen spots. The frog's tongue always reaches 104 units.
+Each obstacle (`src/level/obstacles/`) puts its bugs at chosen spots. The frog's tongue always reaches 104 units.
 Catching one must leave room to survive: spots low down in front of something tall look tempting but are often impossible,
 as the plane can't climb out in time. Just past an obstacle works well.
 Don't put one in front of something that strikes as you approach, like the knight: a test player can time it, but people can't.
@@ -64,7 +64,7 @@ the workshop had only a canoe, a lamp and a swing, so it could have three canoes
 Nobody can stand on the floor holding a rope from the ceiling without it closing off the whole way past, unless they let go, as with the canoe. So the airer is balanced by a puppy in a basket instead.
 The cat does the leaping and swiping, and the puppy is the friendly one, socks aside. Doorways' flaps are the puppy's (still `catflap` in the code, as the tally counts them by that name).
 A spider's thread can be cut, but the yo-yo's string can't, so one is fine and pale and the other is as dark as an outline.
-Mark new obstacles `low`, `middle`, `pairs` or `gentle` if they are (`Obstacle` in `src/obstacle-kit.ts`), and list them under their rooms in `PATTERNS` (`src/level.ts`). Every doorway stands on the floor, and about 1 in 4 between rooms is a cat flap instead.
+Mark new obstacles `low`, `middle`, `pairs` or `gentle` if they are (`Obstacle` in `src/level/obstacles/kit.ts`), and list them under their rooms in `PATTERNS` (`src/level/patterns.ts`). Every doorway stands on the floor, and about 1 in 4 between rooms is a cat flap instead.
 A `weave` needs the vent in its gap: without it, one straight after a cat flap couldn't be passed. That only showed up in long checks
 (`npm run check:levels 16 60000`), so run some of those too. Moving its furniture further away made it worse, as slow planes just sink.
 Something tall needs room after it (`finish`) before anything that hangs low. A vent in between makes that worse, as it holds the plane up.
@@ -76,7 +76,7 @@ The airer is long and low, so it never skips its vent.
 
 ## Birds and pop-ups
 
-Each bird behaves differently (`src/surprises.ts`): the ordinary one flies at where you were, the parrot copies your height before it goes, so it can be tricked,
+Each bird behaves differently (`src/world/gadgets/birds.ts`, and `animals.ts` for the ordinary one): the ordinary one flies at where you were, the parrot copies your height before it goes, so it can be tricked,
 the hummingbird has a rhythm and isn't after you, the wind-up bird loops once, and the pigeons burst up from the floor. Give any new one its own habit too.
 The parrot took some of the ordinary birds' turns, so that birds don't take over.
 The wind-up bird winds for a different time each time (`phase`): always the same, and it was at the top of its loop whenever a plane got there.
@@ -112,7 +112,7 @@ Anything that can be hit must look solid down to whatever holds it up. Tables on
 but they looked like floating shelves. Moving air shows in dark rooms as faint streaks (`DARK_AIR`), with no pale block behind.
 The other way round too: whatever looks solid can be hit, apart from the background, which is paler. So the ghost is see-through exactly when it can't be.
 
-Nothing in the background overlaps anything else (`src/backdrop.ts`). Obstacles come first (`obstacles` asks `hitsAt`, so new ones need nothing extra), then mirrors and plants, which are left out if there's no room (`hasRoom`), then wall art, which moves along to fit. Only things that roam or get thrown, and moving air, may cross it.
+Nothing in the background overlaps anything else (`src/draw/backdrop.ts`). Obstacles come first (`obstacles` asks `hitsAt`, so new ones need nothing extra), then mirrors and plants, which are left out if there's no room (`hasRoom`), then wall art, which moves along to fit. Only things that roam or get thrown, and moving air, may cross it.
 Whatever a plane can fly past but is always there, like windows, showers and mouse holes, is listed in `fixtures` there. New plants need their size in `REACH`.
 
 Everything on or against a wall goes by slightly slower than what's in front of it (`DEPTH`), so it slides behind things. `backdrop.ts` leaves room for that,
@@ -152,7 +152,7 @@ Pressing anywhere works, and there's no trip back to the title, so having anothe
 
 ## What people really crash into
 
-`src/tally.ts` counts what's met and what ends each flight. It's saved under `tally` on the device and never sent anywhere.
+`src/app/tally.ts` counts what's met and what ends each flight. It's saved under `tally` on the device and never sent anywhere.
 Its `last` list has each recent flight's ending, distance, height, seconds and score.
 To read it from a phone running a debug build, call `Capacitor.Plugins.Preferences.get({ key: 'tally' })` through the WebView debugger.
 Prefer it to a test player's crash rates when deciding what's too hard. In the first 41 real flights, moving things did nearly
@@ -162,7 +162,7 @@ If a test player keeps crashing somewhere, print its speed: below about 150 it h
 
 ## Falling
 
-Everything thrown or dropped falls at `FALL` (`src/fall.ts`). Choose how high it goes, and let `airTime` say how long that takes.
+Everything thrown or dropped falls at `FALL` (`src/world/fall.ts`). Choose how high it goes, and let `airTime` say how long that takes.
 Leaping cats, dream sheep and the umbrella go their own way.
 
 ## The player's own music
@@ -172,12 +172,12 @@ It can only be told apart from ours while the game's silent. To test it, play a 
 
 ## Load order
 
-`world.ts` and `gadgets.ts` import each other, so neither can use the other's constants while loading, only inside functions.
-The type checker doesn't notice: the game just shows a blank screen.
+Nothing in `src/` imports in a circle, apart from types. Keep it that way: a constant used while loading, before its file has run, just shows a blank screen,
+and the type checker doesn't notice. Sizes that everything needs go in `src/world/space.ts`.
 
 ## Outside
 
-Every few rooms, `addOutside` in `src/level.ts` puts a garden between two front doors: a room with the theme 'outside'.
+Every few rooms, `addOutside` in `src/level/garden.ts` puts a garden between two front doors: a room with the theme 'outside'.
 It has no vents. An updraft across the whole garden every 4 seconds keeps the plane up instead.
 It must fade near the next house (`SHELTER`), or it throws planes at the wall above the door.
 Someone it leaves low down can't always get over what's next (about 1 in 5 tries from mid-height or lower for the dog, umbrella and tube man). That's accepted: staying high is up to the player.
@@ -186,7 +186,7 @@ The kite swoops 64 at most: at 80, about 1 in 15 planes had no way past it.
 When changing what's out there, check that there's always a way past from high up, at many wind timings, and that starting low is no worse than those. Don't fix it with rising air that has no visible cause.
 Moving air is strongest where it comes from and weakens with distance (`rush`, `jet`), apart from storm windows, which blow through the whole window.
 What's out there is dealt from two shuffled decks, `garden.obstacles` and `garden.treats`, so everything comes up before anything repeats.
-Each garden has exactly one treat (something friendly to bounce on). It's drawn by `src/draw-garden.ts`.
+Each garden has exactly one treat (something friendly to bounce on). It's drawn by `src/draw/gadgets/garden.ts`.
 Arriving gently on the pond's lily pad (`isGentle`) lands there instead of bouncing: the only place the plane ever stops. It must stay safe to sit there for as long as anyone likes, and a fresh press must always give a good start.
 It's always a stormy night out there, so anything that looks like a window must show that too (`drawView`, `drawGlasshouse`).
 Paintings hang from a nail (`drawFrame`) so they aren't taken for windows.
@@ -205,8 +205,10 @@ Whoever lives there used to be a racing driver. Keep the car, number and colours
 
 ## Moving code around
 
-To prove a tidy-up changes nothing, give `render` a fake canvas that records every command, and compare hashes of many frames, and of the levels, before and after.
-Freeze `Date` first, as the grandfather clock shows the real time.
+To prove a tidy-up changes nothing, run `npm run fingerprint` before and after (`npm run fingerprint 100` is plenty while working). It flies levels, and prints a code each for
+the levels, flights, pictures and sounds. It also lists anything drawn with a missing number or colour. The type checker didn't notice four collision checks
+with their arguments swapped, but this did. If only pictures differ, something's usually inheriting a line's ends or colour from whatever was drawn before it.
+So set `lineCap` and colours before drawing anything.
 
 ## Randomness
 

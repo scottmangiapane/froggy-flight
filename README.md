@@ -11,45 +11,36 @@ On a game controller, A, X, Y, the triggers and bumpers, or up all climb. Start 
 - `npm run build`: type-check and build to `dist/`
 - `npm run preview`: serve the production build
 - `npm run check:levels`: search generated runs for impossible layouts (takes a while)
+- `npm run fingerprint`: codes for the levels, flights, pictures and sounds, which stay the same if a tidy-up changed nothing
 
 ## Layout
 
-- `src/plane.ts`: flight physics; tune the feel here
-- `src/world.ts`: what's in the house, wind, and how everything moves
-- `src/level.ts`: endless generation: which rooms come next, what they can have in them, and the garden
-- `src/obstacle-kit.ts`, `src/obstacles-*.ts`: every obstacle, grouped by the rooms it's found in, and what they're built with
-- `src/run.ts`: one attempt: collisions, catching bugs and score
-- `src/intro.ts`: the frog's escape from its terrarium
-- `src/recovery.ts`: the frog getting over a crash
-- `src/game.ts`: launching, pausing, crashing, restarting and saving the best score
-- `src/gadgets.ts`: toys, instruments, plants, ghosts and other things with their own routine: how they move and what they hit
-- `src/surprises.ts`, `src/draw-surprises.ts`: the parrot, hummingbird, wind-up bird and pigeons, and what pops up: the book, duck, jukebox and toolbox
-- `src/render.ts`: draws each frame, from the back to the front, using the `src/draw-*.ts` files
-- `src/scene.ts`: what the screen shows, and how much of the world fits
-- `src/palettes.ts`, `src/shapes.ts`, `src/maths.ts`: colours, basic shapes and small sums
-- `src/strokes.ts`: a quicker way of drawing lines, for TVs
-- `src/draw-outside.ts`: the stormy garden between houses, and their front doors
-- `src/tally.ts`: counts what ends each flight, kept only on the device
-- `src/draw-overhead.ts`: what hangs from ceilings, and the cat flap
-- `src/draw-garage.ts`: the car, motorbike and everything else in the garage, and its big door
-- `src/draw-workshop.ts`: the canoe, and whoever's working on things like it
-- `src/draw-garden.ts`: what lives out there, from the owl to the inflatable man
-- `src/backdrop.ts`: what's on each room's walls, and keeping it from overlapping
-- `src/soft.ts`: air and water with edges that fade away
-- `src/synth.ts`: every sound, made in code, so there are no audio files or credits to keep track of
-- `src/music.ts`: the background tune, also made in code
-- `src/listen.ts`, `src/sound.ts`: what can be heard near the plane, and playing it
-- `src/draw-frog.ts`, `src/draw-animals.ts`, `src/draw-people.ts`, `src/draw-performers.ts`: the frog and its plane, bugs and animals, people, and people with something to do
-- `src/draw-furniture.ts`, `src/draw-beds.ts`, `src/draw-machines.ts`, `src/draw-gadgets.ts`, `src/draw-rooms.ts`: what's in the rooms
-- `src/draw-decor.ts`, `src/draw-wall-art.ts`, `src/draw-windows.ts`: what's on the walls
-- `src/draw-title.ts`, `src/draw-interface.ts`: the title screen, score and buttons
-- `src/display.ts`: canvas sizing, pixel density, safe areas, and whether a phone needs turning
-- `src/input.ts`: the single hold control
-- `src/loop.ts`: frame timing
-- `src/fall.ts`: how fast everything thrown or dropped falls
-- `src/draw-pets.ts`: the cat's head that every cat shares, and the puppy
-- `src/platform.ts`, `src/native.ts`: saves, haptics and app lifecycle, on the web and in the app
-- `public/`: files copied into the build as they are
+Each folder in `src/` only uses the ones listed after it. The exceptions are types, `level/` asking `draw/palettes.ts` how many colours there are,
+and the dog in `world/`, whose bark rattles the plane in `flight/`.
+
+- `app/`: the page or phone app around the game: `game.ts` (launching, pausing, crashing, restarting, saving), the screen, input, frame timing,
+  `platform.ts` and `native.ts` (what differs between the web and the app), and `tally.ts` (what ends each flight, kept only on the device)
+- `audio/`: `listen.ts` works out what can be heard, `sound.ts` plays it. `synth.ts` and `music.ts` make every sound in code, so there are no files or credits to keep track of
+- `draw/`: everything you see. `render.ts` draws each frame from the back to the front, `room.ts` the empty room, and `backdrop.ts` fits things on its walls without overlaps
+  - `furniture/`, `decor/` (wall art) and `gadgets/`: one file for each group of rooms, a `kit.ts` they share, and an `index.ts` that gathers them
+  - `shapes.ts`, `palettes.ts`, `soft.ts` and `strokes.ts`: shapes, colours, soft edges, and quicker lines for TVs
+- `flight/`: `plane.ts` (tune the feel here), `run.ts` (one attempt and its score), `hits.ts` (collisions), and the frog's escape and recovery
+- `level/`: endless generation. `patterns.ts` says what each kind of room can have, `obstacles/` builds it, and `garden.ts` makes what's between houses
+- `world/`: what's in the houses and how it all moves, with no drawing. `space.ts` has the sizes that everything uses
+  - `gadgets/`: anything that moves in its own way. The files match those in `draw/gadgets/`
+- `maths.ts`: small sums
+
+`public/` is copied into the build as it is.
+
+### Adding a gadget
+
+1. Name it in `GadgetKind` (`world/gadgets/gadget.ts`). The type checker then lists what's missing.
+2. Give it rules in its room's file in `world/gadgets/`: what can be hit, and any wind, noticing or scares.
+3. Draw it in the file of the same name in `draw/gadgets/`.
+4. Build an obstacle with it in `level/obstacles/`, and list that in `level/patterns.ts`.
+5. If it makes a noise, add that to `audio/listen.ts`.
+
+Then run `npm run check:levels`. Furniture and wall art work the same way, starting from `SolidKind` and `Decor`.
 
 ## Website
 

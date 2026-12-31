@@ -1,10 +1,10 @@
-import { Display } from './display.ts';
-import { Game } from './game.ts';
-import { Input } from './input.ts';
-import { Loop } from './loop.ts';
-import { platform } from './platform.ts';
-import { Sound } from './sound.ts';
-import { Counter } from './tally.ts';
+import { Display } from './app/display.ts';
+import { Game } from './app/game.ts';
+import { Input } from './app/input.ts';
+import { Loop } from './app/loop.ts';
+import { platform } from './app/platform.ts';
+import { Counter } from './app/tally.ts';
+import { Sound } from './audio/sound.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Missing #game canvas');

@@ -4,9 +4,10 @@
  */
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker } from 'node:worker_threads';
-import { createRun, stepRun, type Run } from '../src/run.ts';
-import { extendWorld } from '../src/level.ts';
-import { dominoEnd, trimWorld } from '../src/world.ts';
+import { createRun, stepRun, type Run } from '../src/flight/run.ts';
+import { extendWorld } from '../src/level/level.ts';
+import { dominoEnd } from '../src/world/dominoes.ts';
+import { type ListName, trimWorld, type World } from '../src/world/world.ts';
 
 const RUNS = Number(process.argv[2] ?? 60);
 const DISTANCE = Number(process.argv[3] ?? 40000);
@@ -16,6 +17,12 @@ const PADDING = 8; // Bigger than the real plane, to leave room for human error.
 /** Candidate flights kept: a quick search first, then a wide one if that gets stuck. */
 const QUICK_STATES = 300;
 const THOROUGH_STATES = 1500;
+
+/** Whatever can touch or push the plane. */
+const NEARBY = [
+  'solids', 'vents', 'fans', 'beds', 'vacuums', 'bugs', 'cats', 'birds', 'swings', 'toasters', 'stoves', 'people', 'performers',
+  'dishwashers', 'dominoes', 'gadgets', 'showers', 'storms',
+] as const satisfies readonly ListName[];
 
 /** Nothing further ahead than this has reacted to the plane yet, so it can be shared. */
 const REACTS_WITHIN = 800;
@@ -56,29 +63,10 @@ function clone(run: Run): Run {
 function solve(seed: number, maxStates: number): number {
   const level = createRun(seed).world;
   extendWorld(level, DISTANCE + 5000);
-  /** Only nearby things, so stepping and copying stay fast. */
+  /** Copies of everything between here and there, as only having what's nearby keeps stepping and copying fast. */
   const between = (from: number, to: number) => {
-    const inside = <T extends { x: number }>(list: T[]) => list.filter((o) => o.x >= from && o.x < to);
-    return {
-      solids: inside(level.solids),
-      vents: inside(level.vents),
-      fans: inside(level.fans),
-      beds: inside(level.beds),
-      vacuums: inside(level.vacuums),
-      bugs: inside(level.bugs),
-      cats: inside(level.cats),
-      birds: inside(level.birds),
-      swings: inside(level.swings),
-      toasters: inside(level.toasters),
-      stoves: inside(level.stoves),
-      people: inside(level.people),
-      performers: inside(level.performers),
-      dishwashers: inside(level.dishwashers),
-      dominoes: inside(level.dominoes),
-      gadgets: inside(level.gadgets),
-      showers: inside(level.showers),
-      storms: inside(level.storms),
-    };
+    const inside = <T extends { x: number }>(list: T[]) => list.filter((o) => o.x >= from && o.x < to).map((o) => ({ ...o }));
+    return Object.fromEntries(NEARBY.map((name) => [name, inside<{ x: number }>(level[name])])) as Pick<World, (typeof NEARBY)[number]>;
   };
 
   const start = createRun(seed);
@@ -96,24 +84,7 @@ function solve(seed: number, maxStates: number): number {
         const added = between(loadedTo, next);
         const w = s.world;
         trimWorld(w, s.plane.x - 200);
-        w.solids = w.solids.concat(added.solids);
-        w.vents = w.vents.concat(added.vents);
-        w.fans = w.fans.concat(added.fans);
-        w.beds = w.beds.concat(added.beds);
-        w.vacuums = w.vacuums.concat(added.vacuums);
-        w.bugs = w.bugs.concat(added.bugs.map((b) => ({ ...b })));
-        w.cats = w.cats.concat(added.cats.map((c) => ({ ...c })));
-        w.birds = w.birds.concat(added.birds.map((b) => ({ ...b })));
-        w.swings = w.swings.concat(added.swings);
-        w.toasters = w.toasters.concat(added.toasters);
-        w.stoves = w.stoves.concat(added.stoves);
-        w.showers = w.showers.concat(added.showers);
-        w.dishwashers = w.dishwashers.concat(added.dishwashers.map((p) => ({ ...p })));
-        w.dominoes = w.dominoes.concat(added.dominoes.map((o) => ({ ...o })));
-        w.gadgets = w.gadgets.concat(added.gadgets.map((g) => ({ ...g })));
-        w.performers = w.performers.concat(added.performers.map((a) => ({ ...a })));
-        w.storms = w.storms.concat(added.storms);
-        w.people = w.people.concat(added.people.map((p) => ({ ...p })));
+        for (const name of NEARBY) (w[name] as { x: number }[]) = [...w[name], ...added[name]];
       }
       loadedTo = next;
     }
