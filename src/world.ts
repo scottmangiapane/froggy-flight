@@ -336,6 +336,10 @@ export interface World {
   cursor: number;
   chunksLeft: number;
   lastPattern: string;
+  /** What hung from the ceiling last, so the next is something else. */
+  lastHung: string;
+  /** Patterns this room has had already. */
+  inRoom: Set<string>;
   /** Whether each house to come ends with a garage. */
   garages: boolean[];
   /** An obstacle that has to come next, or '' for any. */

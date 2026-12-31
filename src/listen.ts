@@ -179,7 +179,7 @@ export class Listener {
         on('fall', axeAngle(g) < -1.5, 'clang');
         break;
       case 'catflap':
-        on('peek', g.t > 0.1, 'meow', 0.6);
+        on('peek', g.t > 0.1, 'yip', 0.6);
         on('push', g.poppedAt >= 0, 'lid');
         break;
       case 'dog':
@@ -283,6 +283,14 @@ export class Listener {
       case 'screen':
         if (g.t >= 0 && g.t < 1) each('slat', Math.floor(screenY(g) / 22), 'slat', 0.4);
         on('down', g.t > 0.95, 'thud', 0.5);
+        break;
+      case 'yoyo':
+        on('down', b < 0.2, 'slideDown', 0.5);
+        on('up', b > 0.6 && b < 0.8, 'slideUp', 0.5);
+        on('caught', b > 0.82, 'tick', 0.7);
+        break;
+      case 'airer':
+        each('creak', Math.floor(b * 2), 'creak', 0.5);
         break;
       case 'ladder':
         on('hatch', g.t > 0.05, 'creak', 0.9);

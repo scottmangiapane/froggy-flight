@@ -21,17 +21,27 @@ export const TRINKETS = [[52, 40], [28, 52], [42, 50], [34, 44], [40, 46], [30, 
 /** How far the frog's tongue reaches: further than a real frog's, as that's more fun. */
 export const TONGUE = 104;
 
-/** What hangs from each room's ceiling. */
-const HANGINGS: Record<Exclude<Theme, 'outside'>, 'pipes' | 'beam' | 'chandelier' | 'lanterns' | 'flowers' | 'pinata' | 'canoe' | 'exitsign' | 'rings' | 'bicycle'> = {
-  living: 'chandelier', library: 'chandelier', music: 'chandelier', bedroom: 'lanterns', workshop: 'canoe', office: 'exitsign', gym: 'rings',
-  kitchen: 'pipes', bathroom: 'pipes', laundry: 'pipes', playroom: 'pinata', greenhouse: 'flowers', attic: 'beam', garage: 'bicycle',
+type Hanging = 'pipes' | 'beam' | 'chandelier' | 'lanterns' | 'flowers' | 'pinata' | 'exitsign' | 'rings' | 'bicycle';
+
+/** What hangs from each room's ceiling. At least two, as the same one never comes twice running. */
+const HANGINGS: Record<Exclude<Theme, 'outside'>, readonly Hanging[]> = {
+  living: ['chandelier', 'flowers'], library: ['chandelier', 'lanterns'], music: ['chandelier', 'lanterns'], bedroom: ['lanterns', 'chandelier'],
+  workshop: ['bicycle', 'pipes'], office: ['exitsign', 'pipes'], gym: ['rings', 'pipes'], kitchen: ['pipes', 'flowers'],
+  bathroom: ['pipes', 'flowers'], laundry: ['pipes', 'flowers'], playroom: ['pinata', 'lanterns'], greenhouse: ['flowers', 'lanterns'],
+  attic: ['beam', 'chandelier'], garage: ['bicycle', 'pipes'],
 };
+
+function pickHanging(w: World): Hanging {
+  const { theme } = w.rooms[w.rooms.length - 1]!;
+  if (theme === 'outside') throw new Error('There are no ceilings outside');
+  const choices = HANGINGS[theme].filter((kind) => kind !== w.lastHung);
+  return choices[Math.floor(w.rng() * choices.length)]!;
+}
 
 /** Hangs something as low as bottom. */
 export function addHanging(w: World, centre: number, bottom: number): void {
-  const { theme } = w.rooms[w.rooms.length - 1]!;
-  if (theme === 'outside') return;
-  const kind = HANGINGS[theme];
+  const kind = pickHanging(w);
+  w.lastHung = kind;
   if (kind === 'beam') {
     w.solids.push({ kind, x: centre - 98, y: CEILING, w: 46, h: bottom - 34 - CEILING }, { kind, x: centre + 52, y: CEILING, w: 46, h: bottom - CEILING });
   } else if (kind === 'pipes') {
@@ -107,6 +117,8 @@ export interface Obstacle {
   middle?: boolean;
   /** Nothing here moves by itself, or comes after you. */
   gentle?: boolean;
+  /** Has no vent, so it can't come straight after a doorway, which leaves planes low and slow. */
+  ventless?: boolean;
   /** Low, still furniture, with room to hang something over it. */
   pairs?: boolean;
   build: (kit: Kit) => void;
@@ -138,7 +150,7 @@ export function kitFor(w: World, pattern: string, isNew: boolean, d: number) {
     const ventX = w.cursor;
     addVent(w, d);
     // A low lamp stops you riding a vent all the way up.
-    if (d > 0.4 && rng() < 0.3) addLamp(w, ventX + 70, range(246, 262));
+    if (d > 0.4 && rng() < 0.3 && w.lastHung !== 'lamp') addLamp(w, ventX + 70, range(246, 262));
     w.cursor += room;
     w.hadVent = true;
     return w.cursor;

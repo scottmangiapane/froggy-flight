@@ -169,9 +169,11 @@ export const LOUNGE = {
     },
   },
   vacuum: {
+    ventless: true,
     build: vacuuming('vacuum'),
   },
   vacuumCat: {
+    ventless: true,
     build: vacuuming('vacuumCat'),
   },
 } satisfies Record<string, Obstacle>;

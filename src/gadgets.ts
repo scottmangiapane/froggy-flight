@@ -24,7 +24,7 @@ export type GadgetKind =
   // Hanging from ceilings
   | 'chandelier' | 'lanterns' | 'flowers' | 'pinata' | 'canoe' | 'exitsign' | 'rings'
   // Coming down from them
-  | 'screen' | 'ladder' | 'paperplanes'
+  | 'screen' | 'ladder' | 'paperplanes' | 'yoyo' | 'airer'
   // Up in the garden's sky
   | 'kite' | 'geese'
   // Doorways
@@ -78,6 +78,7 @@ const SCARY: readonly GadgetKind[] = [
   'fish', 'chef', 'drone', 'skipper', 'sheep', 'dog', 'umbrella',
   'line', 'hose', 'tubeman', 'owl', 'hoops', 'cannon', 'pool', 'cattree', 'mower', 'bin',
   'motorbike', 'tyre', 'engine', 'rollerdoor', 'pingpong', 'canoe', 'sawyer', 'screen', 'ladder', 'kite', 'geese', 'paperplanes',
+  'yoyo', 'airer',
 ];
 export const isScary = (g: Gadget) => SCARY.includes(g.kind);
 
@@ -293,14 +294,14 @@ export const pinataAngle = (g: Gadget, time: number) => Math.sin(beat(g, time) *
 export const RING = { apart: 52, r: 33 };
 export const ringAngle = (g: Gadget, time: number) => Math.sin(beat(g, time) * Math.PI * 2) * 0.09;
 
-/** A cat flap swings when the plane pushes through. Before that, the cat has a look. */
-export function flapPose(g: Gadget, time: number): { angle: number; peek: number; cat: number } {
+/** A pet's flap swings when the plane pushes through. Before that, the puppy has a look. */
+export function flapPose(g: Gadget, time: number): { angle: number; peek: number; pup: number } {
   const peek = g.t > 0 && g.t < 1 ? Math.min(1, Math.sin(g.t * Math.PI) * 1.6) : 0;
   // It fades into the dark behind the door, taking a little longer than the door does to shut.
-  const cat = g.t > 0 ? Math.min(clamp01(g.t / 0.2), clamp01((1.2 - g.t) / 0.45)) : 0;
-  if (g.poppedAt < 0) return { angle: -0.42 * peek, peek, cat };
+  const pup = g.t > 0 ? Math.min(clamp01(g.t / 0.2), clamp01((1.2 - g.t) / 0.45)) : 0;
+  if (g.poppedAt < 0) return { angle: -0.42 * peek, peek, pup };
   const u = time - g.poppedAt;
-  return { angle: 1.5 * Math.min(1, u / 0.07) * Math.exp(-u * 1.5) * Math.cos(Math.max(0, u - 0.07) * 6), peek: 0, cat };
+  return { angle: 1.5 * Math.min(1, u / 0.07) * Math.exp(-u * 1.5) * Math.cos(Math.max(0, u - 0.07) * 6), peek: 0, pup };
 }
 
 export const PUFF = 0.42;
@@ -763,6 +764,27 @@ export function ladderPose(g: Gadget): { angle: number; length: number; foot: Sp
   return { angle, length, foot: [g.x + Math.cos(angle) * length, CEILING + Math.sin(angle) * length] };
 }
 
+/** A child leaning out of the loft with a yo-yo: where their hand is from their middle and below the ceiling, and how big the yo-yo is. */
+export const YOYO = { across: 36, hand: 78, r: 21 };
+/** It drops, spins at the end of its string for a while, then climbs back into their hand. Spin is how far round it's gone. */
+export function yoyoPose(g: Gadget, time: number): { x: number; y: number; spin: number } {
+  const u = beat(g, time);
+  const top = CEILING + YOYO.hand + YOYO.r + 5;
+  const out = u < 0.24 ? (u / 0.24) ** 2 : u < 0.6 ? 1 - 0.05 * Math.exp(-(u - 0.24) * 22) * Math.abs(Math.sin((u - 0.24) * 45)) : u < 0.82 ? 1 - ease((u - 0.6) / 0.22) : 0;
+  return { x: g.x + YOYO.across, y: mix(top, g.y, out), spin: u < 0.82 ? time * 19 : 0 };
+}
+
+/** Clothes drying on a rack, with a basket on the other end of its rope: half the rack's width, how far apart its ropes and garments are, how long the garments are, and how far on the basket is. */
+export const AIRER = { half: 122, ropes: 88, apart: 78, drop: 88, basket: 296, wide: 52, deep: 60 };
+/** The bottoms of both. As one goes down, the other comes up. */
+export function airerPose(g: Gadget, time: number): { clothes: number; basket: number; sway: number } {
+  const a = beat(g, time) * Math.PI * 2;
+  return { clothes: g.y + Math.sin(a) * g.size, basket: g.y - Math.sin(a) * g.size, sway: Math.cos(a) * 4 };
+}
+/** What's on it, each as if it were on a line of its own. */
+export const airerClothes = (g: Gadget, bottom: number): Gadget[] =>
+  [-1, 0, 1].map((i) => ({ ...g, kind: 'washing', x: g.x + i * AIRER.apart, y: bottom - AIRER.drop, size: AIRER.drop - (i === 0 ? 10 : 0), look: g.look + i + 1 }));
+
 /** A kite that's got away. It swoops up and down on the wind, with its tail streaming out behind. */
 export function kitePose(g: Gadget, time: number): { x: number; y: number; tilt: number; tail: Spot[] } {
   const a = beat(g, time) * Math.PI * 2;
@@ -970,6 +992,24 @@ export function shapesOf(g: Gadget, time: number): Shape[] {
         const y = CEILING + 17 + (i * (bottom - CEILING - 34)) / Math.max(1, rows - 1);
         return [g.x - SCREEN.half + 17, y, g.x + SCREEN.half - 17, y, 17];
       })];
+    }
+    case 'yoyo': {
+      const { x, y } = yoyoPose(g, time);
+      return [
+        circle(g.x - 8, CEILING + 36, 24), [g.x + 14, CEILING, x, CEILING + YOYO.hand, 8],
+        [x, CEILING + YOYO.hand, x, y, 3], circle(x, y, YOYO.r),
+      ];
+    }
+    case 'airer': {
+      const { clothes, basket } = airerPose(g, time);
+      const rail = clothes - AIRER.drop;
+      const bx = g.x + AIRER.basket;
+      return [
+        ...[-1, 1].map((side): Shape => [g.x + side * AIRER.ropes, CEILING, g.x + side * AIRER.ropes, rail, 4]),
+        [g.x - AIRER.half + 7, rail, g.x + AIRER.half - 7, rail, 7], ...airerClothes(g, clothes).flatMap((one) => shapesOf(one, time)),
+        [bx, CEILING, bx, basket - AIRER.deep - 62, 4], circle(bx, basket - AIRER.deep - 23, 26),
+        [bx - AIRER.wide + 18, basket - AIRER.deep + 18, bx + AIRER.wide - 18, basket - AIRER.deep + 18, 18], [bx - AIRER.wide + 25, basket - 17, bx + AIRER.wide - 25, basket - 17, 17],
+      ];
     }
     case 'ladder': {
       if (g.t <= 0.12) return [];

@@ -177,6 +177,7 @@ export const KITCHEN = {
     },
   },
   kettle: {
+    ventless: true,
     build({ w, range, bug, counter, finish }) {
       const x = w.cursor + 60;
       counter(x, 180);

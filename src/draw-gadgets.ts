@@ -3,17 +3,17 @@ import { WORKSHOP_ART } from './draw-workshop.ts';
 import { drawOwlTree, drawPond, GARDEN } from './draw-garden.ts';
 import { drawProjection, OVERHEAD } from './draw-overhead.ts';
 import {
-  crashFace, drawArm, drawHead, drawPersonBody, type Face, features, figure, GASP_SECONDS, hairIn, skinIn, type Watched,
+  blinking, crashFace, drawArm, drawHead, drawPersonBody, type Face, features, figure, GASP_SECONDS, hairIn, skinIn, type Watched,
 } from './draw-people.ts';
-import { DOG, drawCatHead } from './draw-pets.ts';
+import { DOG, drawCatHead, drawPupHead } from './draw-pets.ts';
 import {
-  AXE, axeAngle, axeGrip, balloonPose, BARK, barkPower, barkWaves, batPose, beePoses, BOWL, CANNON, cannonAim, cannonBall, cannonFuse, dronePose,
-  fanPlanes, fishPose, type Gadget, ghostPose, HOOP, hoopsPose, jackPose, KID, kidSpeed, metronomeAngle, mobilePoses, pancakePose, POOL, poolPose,
+  AIRER, airerClothes, airerPose, AXE, axeAngle, axeGrip, balloonPose, BARK, barkPower, barkWaves, batPose, beePoses, BOWL, CANNON, cannonAim, cannonBall, cannonFuse, dronePose,
+  fanPlanes, fishPose, type Gadget, ghostPose, HOOP, hoopsPose, jackPose, KID, kidSpeed, LADDER, metronomeAngle, mobilePoses, pancakePose, POOL, poolPose,
   rimY, sheepPoses, skipPose, skipRope, slideEnd, spiderY, SPRAY, sprinklerAim, TRAIN, trainX, type Trap, trapPoses, TREE, treePose, tubaBell,
-  tubaPower, umbrellaPose,
+  tubaPower, umbrellaPose, YOYO, yoyoPose,
 } from './gadgets.ts';
 import { clamp01 } from './maths.ts';
-import { blend, moonlit, type Palette } from './palettes.ts';
+import { blend, CORD_IN_DARK, moonlit, type Palette } from './palettes.ts';
 import { box, circle, type Ctx, curve, drawGlow, FONT, line, outline, oval, type Point, polygon } from './shapes.ts';
 import { DARK_AIR, softSpray } from './soft.ts';
 import { CEILING, CHILD, FLOOR } from './world.ts';
@@ -613,7 +613,8 @@ const within = (shape: readonly Point[], x: number, y: number): boolean =>
     return y0 > y !== y1 > y && x < x0 + ((x1 - x0) * (y - y0)) / (y1 - y0) ? !inside : inside;
   }, false);
 
-const drawWashing: Artist = (ctx, g, { p, dark, plane, now }) => {
+const drawWashing: Artist = (ctx, g, light) => {
+  const { p, plane, now } = light;
   // The line hangs from the ceiling between each garment.
   ctx.strokeStyle = p.decor;
   ctx.lineWidth = 3;
@@ -625,6 +626,11 @@ const drawWashing: Artist = (ctx, g, { p, dark, plane, now }) => {
   const past = plane.x - g.x;
   const breeze = past > 0 && past < 700 ? Math.exp(-past / 220) * Math.sin(past / 30) * 10 : 0;
   const sway = Math.sin(now * 1.6 + g.phase * 6) * 2 + breeze;
+  drawGarment(ctx, g, light, sway);
+};
+
+/** Pegged up by its top edge. */
+function drawGarment(ctx: Ctx, g: Gadget, { p, dark }: Light, sway: number): void {
   const color = [p.accent, night(p.bright, dark), whiteIn(dark), night('#3a86ff', dark), night('#ff8fab', dark)][g.look % 5]!;
   const [x, y, h] = [g.x, g.y, g.size];
   const kind = g.look % 5;
@@ -680,6 +686,116 @@ const drawWashing: Artist = (ctx, g, { p, dark, plane, now }) => {
     box(ctx, x + side - 3, y - 7, 6, 18, 2);
     ctx.fill();
   }
+}
+
+/** An old-fashioned airer on pulleys, balanced by a laundry basket. Somebody got in for a nap, and now neither end can settle. */
+const drawAirer: Artist = (ctx, g, light) => {
+  const { p, dark, plane, now } = light;
+  const { half, ropes, drop, basket: across, wide, deep } = AIRER;
+  const { clothes, basket, sway } = airerPose(g, now);
+  const rail = clothes - drop;
+  const bx = g.x + across;
+  const rim = basket - deep;
+  const cord = (points: Point[]) => {
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'round';
+    for (const [color, w] of [[p.solid, 9], [night('#ecd2a0', dark), 4]] as const) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = w;
+      line(ctx, points);
+    }
+  };
+  for (const side of [-1, 1]) cord([[g.x + side * ropes, CEILING + 9], [g.x + side * ropes, rail]]);
+  cord([[bx, CEILING + 9], [bx, rim - 62]]);
+  cord([[bx - wide + 6, rim + 4], [bx, rim - 64], [bx + wide - 6, rim + 4]]);
+  cord([[g.x - ropes, CEILING + 9], [bx, CEILING + 9]]);
+  for (const x of [g.x - ropes, g.x + ropes, bx]) {
+    ctx.fillStyle = p.solid;
+    circle(ctx, x, CEILING + 13, 15);
+    ctx.fillStyle = night('#c9d2e8', dark);
+    circle(ctx, x, CEILING + 13, 6);
+  }
+  ctx.fillStyle = p.solid;
+  box(ctx, g.x - half, rail - 8, half * 2, 16, 8);
+  ctx.fill();
+  ctx.fillStyle = night('#d9a066', dark);
+  box(ctx, g.x - half + 5, rail - 3, half * 2 - 10, 6, 3);
+  ctx.fill();
+  for (const one of airerClothes(g, clothes)) drawGarment(ctx, one, light, sway);
+  // The puppy, then the basket in front of it.
+  ctx.save();
+  ctx.translate(bx, rim - 23);
+  drawPupHead(ctx, p, dark, [(plane.x - bx) / 150, (plane.y - rim) / 150], 0.15 + Math.sin(now * 2.6) * 0.1);
+  ctx.restore();
+  const sides: Point[] = [[bx - wide, rim], [bx + wide, rim], [bx + wide - 13, basket - 3], [bx - wide + 13, basket - 3]];
+  ctx.fillStyle = night('#e0b070', dark);
+  polygon(ctx, sides);
+  // Woven, stopping short of the sides.
+  ctx.fillStyle = night('#b57a45', dark);
+  for (const [row, dy] of [18, 32, 46].entries()) {
+    const reach = wide - 10 - (dy / deep) * 13;
+    for (let dx = -reach + (row % 2) * 9; dx + 10 <= reach; dx += 18) ctx.fillRect(bx + dx, rim + dy - 2, 10, 5);
+  }
+  ctx.strokeStyle = p.solid;
+  ctx.lineWidth = 6;
+  ctx.lineJoin = 'round';
+  outline(ctx, sides);
+  ctx.fillStyle = p.solid;
+  box(ctx, bx - wide - 5, rim - 6, wide * 2 + 10, 14, 7);
+  ctx.fill();
+  ctx.fillStyle = night('#e0b070', dark);
+  box(ctx, bx - wide, rim - 1, wide * 2, 4, 2);
+  ctx.fill();
+};
+
+/** Somebody lying on the floor of the loft, with their head and an arm out of the hatch. */
+const drawYoyo: Artist = (ctx, g, light) => {
+  const { p, dark, plane, now } = light;
+  const { x, y, spin } = yoyoPose(g, now);
+  const { skin, hair } = features(g.look);
+  const { hatch } = LADDER;
+  ctx.fillStyle = p.solid;
+  box(ctx, g.x - hatch / 2 - 14, CEILING - 40, hatch + 28, 48, 6);
+  ctx.fill();
+  ctx.fillStyle = dark ? '#05060f' : '#2b2140';
+  ctx.fillRect(g.x - hatch / 2 - 4, CEILING - 31, hatch + 8, 31);
+  const shirt = night(features(g.look).shirt, dark);
+  ctx.fillStyle = shirt;
+  box(ctx, g.x - 33, CEILING - 31, 52, 38, [0, 0, 14, 14]);
+  ctx.fill();
+  // As dark as an outline, unlike a spider's thread, as a plane couldn't cut it.
+  ctx.lineCap = 'butt';
+  ctx.strokeStyle = dark ? CORD_IN_DARK : p.solid;
+  ctx.lineWidth = 3.5;
+  line(ctx, [[x, CEILING + YOYO.hand], [x, y]]);
+  ctx.save();
+  ctx.translate(g.x - 8, CEILING + 36);
+  ctx.rotate(Math.PI);
+  ctx.scale(CHILD, CHILD);
+  const shocked = frightened(g, now);
+  // Everything's upside down to them.
+  const at: Point = shocked || plane.x > g.x - 420 ? [plane.x, plane.y] : [x, y];
+  drawHead(ctx, 0, skinIn(skin, dark), hairIn(hair, dark), false, {
+    gaze: Math.atan2(at[1] - CEILING - 36, at[0] - g.x) + Math.PI, mouth: shocked ? 'gasp' : 'grin', blink: blinking(g.look, now),
+  });
+  ctx.restore();
+  ctx.save();
+  ctx.translate(g.x + 14, CEILING + 2);
+  ctx.scale(CHILD, CHILD);
+  ctx.lineCap = 'round';
+  drawArm(ctx, [0, 0], [(x - g.x - 14) / CHILD, (YOYO.hand - 2) / CHILD], 8, 0, p.solid, shirt, skinIn(skin, dark));
+  ctx.restore();
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(spin);
+  ctx.fillStyle = p.solid;
+  circle(ctx, 0, 0, YOYO.r + 1);
+  // Small and quick, so it stays easy to see in the dark.
+  ctx.fillStyle = moonlit('#ff4d6d', dark);
+  circle(ctx, 0, 0, YOYO.r - 4);
+  ctx.fillStyle = whiteIn(dark);
+  star(ctx, 0, 0, 12);
+  ctx.restore();
 };
 
 const drawWasher: Artist = (ctx, g, { p, dark, now }) => {
@@ -1049,7 +1165,7 @@ const drawSpider: Artist = (ctx, g, { p, dark, plane, now }) => {
   const since = g.poppedAt >= 0 ? now - g.poppedAt : -1;
   const falling = since >= 0 && y < FLOOR - 30;
   ctx.strokeStyle = whiteIn(dark);
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 2;
   if (since < 0) line(ctx, [[g.x, CEILING], [g.x, y - 18]]);
   else {
     // The top half springs back up, and the rest trails after the spider.
@@ -1945,6 +2061,8 @@ const ARTISTS: Record<Gadget['kind'], Artist> = {
   ghost: drawGhost,
   bat: drawBat,
   spider: drawSpider,
+  yoyo: drawYoyo,
+  airer: drawAirer,
   knight: drawKnight,
   fish: drawFish,
   chef: drawChef,

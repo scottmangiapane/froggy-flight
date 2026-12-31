@@ -67,6 +67,8 @@ export function createWorld(seed: number, gentle = false): World {
     lastEnd: 0,
     gentle,
     lastPattern: '',
+    lastHung: '',
+    inRoom: new Set(),
     garages: [],
     mustHave: '',
     hadVent: false,
@@ -129,7 +131,7 @@ interface Pattern {
 const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, Pattern>>> = {
   living: {
     weave: { weight: 6, from: 0.25 },
-    ladder: { weight: 4, from: 0.1 },
+    ladder: { weight: 3, from: 0.1 },
     hanging: { weight: 3, from: 0 },
     table: { weight: 2, from: 0 },
     swarm: { weight: 1, from: 0 },
@@ -144,19 +146,21 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     pillows: { weight: 4, from: 0.05 },
     shelf: { weight: 2, from: 0 },
     armchairs: { weight: 3, from: 0.3, after: ['sofa'] },
-    bird: { weight: 2, from: 0.35 },
+    bird: { weight: 7, from: 0.15 },
     person: { weight: 3, from: 0.25 },
     storm: { weight: 17, from: 0.1 },
     birdSofa: { weight: 2, from: 0.5, after: ['bird', 'sofa'] },
     cat: { weight: 3, from: 0.2 },
-    vacuum: { weight: 2, from: 0.25 },
-    vacuumCat: { weight: 3, from: 0.3, after: ['vacuum'] },
+    vacuum: { weight: 3, from: 0.15 },
+    vacuumCat: { weight: 10, from: 0.2 },
     swing: { weight: 2, from: 0.4 },
     squeeze: { weight: 1, from: 0.5 },
   },
   bedroom: {
+    vacuumCat: { weight: 6, from: 0.2 },
+    yoyo: { weight: 5, from: 0.05 },
     weave: { weight: 6, from: 0.25 },
-    ladder: { weight: 4, from: 0.1 },
+    ladder: { weight: 3, from: 0.1 },
     hanging: { weight: 3, from: 0 },
     bed: { weight: 3, from: 0 },
     wardrobe: { weight: 3, from: 0 },
@@ -172,8 +176,8 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     storm: { weight: 17, from: 0.1 },
     beanbags: { weight: 3, from: 0.12, after: ['bed'] },
     lamp: { weight: 2, from: 0 },
-    bird: { weight: 3, from: 0.3 },
-    birds: { weight: 2, from: 0.6, after: ['bird'] },
+    bird: { weight: 6, from: 0.15 },
+    birds: { weight: 4, from: 0.45, after: ['bird'] },
     ceilingFan: { weight: 2, from: 0.3 },
     bedCase: { weight: 2, from: 0.45, after: ['bed'] },
     bedFan: { weight: 9, from: 0.15 },
@@ -181,7 +185,9 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     cat: { weight: 1, from: 0.35 },
   },
   workshop: {
-    canoe: { weight: 4, from: 0 },
+    weave: { weight: 6, from: 0.25 },
+    hanging: { weight: 5, from: 0 },
+    canoe: { weight: 3, from: 0 },
     workbench: { weight: 4, from: 0 },
     sawyer: { weight: 4, from: 0 },
     headwind: { weight: 2, from: 0 },
@@ -198,9 +204,11 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     swing: { weight: 2, from: 0.4 },
     fanTable: { weight: 2, from: 0.5, after: ['ceilingFan'] },
     squeeze: { weight: 2, from: 0.5 },
-    birds: { weight: 1, from: 0.6, after: ['bird'] },
+    birds: { weight: 3, from: 0.45, after: ['bird'] },
   },
   kitchen: {
+    vacuumCat: { weight: 5, from: 0.2 },
+    airer: { weight: 4, from: 0.05 },
     weave: { weight: 6, from: 0.25 },
     hanging: { weight: 3, from: 0 },
     toaster: { weight: 3, from: 0 },
@@ -251,6 +259,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     cat: { weight: 1, from: 0.35 },
   },
   office: {
+    vacuumCat: { weight: 5, from: 0.2 },
     weave: { weight: 6, from: 0.25 },
     screen: { weight: 6, from: 0 },
     hanging: { weight: 3, from: 0 },
@@ -268,6 +277,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     squeeze: { weight: 1, from: 0.5 },
   },
   playroom: {
+    yoyo: { weight: 6, from: 0 },
     weave: { weight: 6, from: 0.25 },
     storm: { weight: 17, from: 0.1 },
     hanging: { weight: 3, from: 0 },
@@ -288,6 +298,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     weave: { weight: 6, from: 0.25 },
     storm: { weight: 17, from: 0.1 },
     hanging: { weight: 3, from: 0 },
+    bird: { weight: 4, from: 0.15 },
     drums: { weight: 5, from: 0 },
     tuba: { weight: 5, from: 0 },
     trombone: { weight: 5, from: 0 },
@@ -298,8 +309,9 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     cat: { weight: 1, from: 0.35 },
   },
   laundry: {
+    airer: { weight: 6, from: 0 },
     lamp: { weight: 2, from: 0 },
-    ladder: { weight: 4, from: 0.1 },
+    ladder: { weight: 3, from: 0.1 },
     hanging: { weight: 3, from: 0 },
     washing: { weight: 5, from: 0 },
     washer: { weight: 5, from: 0 },
@@ -320,12 +332,13 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     gnomes: { weight: 3, from: 0 },
     planters: { weight: 2, from: 0 },
     swarm: { weight: 2, from: 0 },
-    bird: { weight: 2, from: 0.3 },
+    bird: { weight: 8, from: 0.1 },
     person: { weight: 1, from: 0.25 },
   },
   attic: {
     washing: { weight: 4, from: 0.1 },
     hanging: { weight: 3, from: 0 },
+    bird: { weight: 4, from: 0.15 },
     ghost: { weight: 5, from: 0 },
     bats: { weight: 5, from: 0 },
     spider: { weight: 5, from: 0 },
@@ -338,7 +351,7 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     storm: { weight: 17, from: 0.1 },
   },
   garage: {
-    ladder: { weight: 4, from: 0.1 },
+    ladder: { weight: 3, from: 0.1 },
     car: { weight: 1, from: 0 },
     motorbike: { weight: 5, from: 0 },
     tyre: { weight: 5, from: 0 },
@@ -353,9 +366,11 @@ const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, P
     cat: { weight: 1, from: 0.35 },
   },
   library: {
+    vacuumCat: { weight: 5, from: 0.2 },
     weave: { weight: 6, from: 0.25 },
     storm: { weight: 17, from: 0.1 },
     hanging: { weight: 3, from: 0 },
+    bird: { weight: 4, from: 0.15 },
     dominoes: { weight: 5, from: 0 },
     bookcat: { weight: 4, from: 0 },
     pool: { weight: 4, from: 0 },
@@ -385,8 +400,7 @@ function pairUp(w: World, d: number, from: { solids: number; gadgets: number; bu
   ];
   if (things.length === 0 || things.some((t) => t.kind === 'lamp')) return false;
   const tallest = things.reduce((a, b) => (b.top < a.top ? b : a));
-  // A canoe's twice as wide as anything else that hangs.
-  const gap = mix(255, 205, d) + (w.rooms[w.rooms.length - 1]!.theme === 'workshop' ? 35 : 0);
+  const gap = mix(255, 205, d);
   const bottom = Math.min(mix(370, 400, d), tallest.top - gap);
   if (bottom < 300) return false;
   addHanging(w, tallest.x, bottom);
@@ -396,16 +410,19 @@ function pairUp(w: World, d: number, from: { solids: number; gadgets: number; bu
 
 /** New things are this much likelier, so each run shows its variety early. */
 const UNSEEN_BONUS = 3;
+/** And whatever this room's had already is this much less likely. */
+const AGAIN = 0.25;
 
 function choosePattern(w: World, d: number): ObstacleName {
   const { theme } = w.rooms[w.rooms.length - 1]!;
   if (theme === 'outside') throw new Error('There are no obstacles outside');
   let choices = (Object.entries(PATTERNS[theme]) as [ObstacleName, Pattern][]).filter(
-    ([name, p]) => name !== w.lastPattern && d >= p.from && (p.after ?? []).every((n) => w.seen.has(n)),
+    ([name, p]) => name !== w.lastPattern && name !== w.lastHung && d >= p.from && (p.after ?? []).every((n) => w.seen.has(n)),
   );
   const must = choices.find(([name]) => name === w.mustHave);
   w.mustHave = '';
   if (must) return must[0];
+  if (w.inRoom.size === 0) choices = choices.filter(([name]) => !OBSTACLES[name].ventless);
   if (w.gentle && w.rooms.length === 1) {
     if (w.seen.size === 0) return 'swarm';
     const still = choices.filter(([name]) => OBSTACLES[name].gentle);
@@ -416,7 +433,7 @@ function choosePattern(w: World, d: number): ObstacleName {
     const blocking = choices.filter(([name]) => OBSTACLES[name][blocks]);
     if (blocking.length > 0) choices = blocking;
   }
-  const weigh = (name: string, p: Pattern) => p.weight * (w.seen.has(name) ? 1 : UNSEEN_BONUS);
+  const weigh = (name: string, p: Pattern) => p.weight * (w.seen.has(name) ? 1 : UNSEEN_BONUS) * (w.inRoom.has(name) ? AGAIN : 1);
   let pick = w.rng() * choices.reduce((sum, [name, p]) => sum + weigh(name, p), 0);
   for (const [name, p] of choices) {
     pick -= weigh(name, p);
@@ -431,9 +448,12 @@ function addChunk(w: World): void {
   w.lastPattern = pattern;
   const isNew = !w.seen.has(pattern);
   w.seen.add(pattern);
+  w.inRoom.add(pattern);
   const obstacle = OBSTACLES[pattern];
   const before = { solids: w.solids.length, gadgets: w.gadgets.length, bugs: w.bugs.length };
   const cats = w.cats.length;
+  // Those two choose what to hang for themselves.
+  if (obstacle.low && pattern !== 'hanging' && pattern !== 'weave') w.lastHung = pattern;
   obstacle.build(kitFor(w, pattern, isNew, d));
   const paired = obstacle.pairs && d > 0.12 && w.cats.length === cats && w.rng() < mix(0.6, 0.9, d) && pairUp(w, d, before);
   w.sinceLow = paired || obstacle.low ? 0 : w.sinceLow + 1;
@@ -561,11 +581,12 @@ function addRoom(w: World, x: number, last: Room): void {
   const before = w.rooms[w.rooms.length - 1]!;
   w.rooms.push({ x0: before.x1, x1: Infinity, index: before.index + 1, palette, theme, dark });
   // Garages are smaller than other rooms.
+  w.inRoom.clear();
   w.chunksLeft = theme === 'garage' ? 3 + Math.floor(w.rng() * 2) : 4 + Math.floor(w.rng() * 3);
   w.cursor = x + mix(260, 190, difficulty(w.cursor));
 }
 
-/** How often a doorway is a cat flap instead. */
+/** How often a doorway is a puppy's flap instead. */
 const CATFLAPS = 0.28;
 
 /** A wall with an opening, which leads to the next room. */
@@ -575,7 +596,7 @@ function addWall(w: World): void {
   const d = difficulty(w.cursor);
   addVent(w, d);
   w.hadVent = true;
-  // Now and then the door's shut, and the only way through is the cat's.
+  // Now and then the door's shut, and the only way through is the puppy's.
   const flap = w.rooms.length > 1 && w.rng() < CATFLAPS;
   // Every door stands on the floor.
   const gap = flap ? mix(214, 178, d) : mix(345, 285, d);

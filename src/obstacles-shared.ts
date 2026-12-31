@@ -1,4 +1,4 @@
-import { LADDER } from './gadgets.ts';
+import { AIRER, LADDER } from './gadgets.ts';
 import { mix } from './maths.ts';
 import { addBed, addCeilingFan, addHanging, addLamp, addPerson, addTable, type Obstacle, TRINKETS } from './obstacle-kit.ts';
 import { BED_KINDS, CEILING, FLOOR, LOOKS, type Solid, type Theme } from './world.ts';
@@ -110,6 +110,30 @@ export const SHARED = {
       bug(end + 60, foot + range(20, 60));
       w.hadVent = false;
       finish(end + 40, mix(190, 110, d));
+    },
+  },
+  yoyo: {
+    low: true,
+    build({ d, range, bug, vent, gadget, finish }) {
+      const x = vent(undefined, true) + 200;
+      const bottom = range(mix(330, 370, d), mix(370, 400, d));
+      gadget('yoyo', x, bottom, 0, mix(3.4, 2.8, d));
+      bug(x + 150, bottom + range(20, 70));
+      finish(x + 70, mix(210, 130, d));
+    },
+  },
+  airer: {
+    low: true,
+    middle: true,
+    build({ w, d, range, bug, vent, gadget, finish }) {
+      // Always has its own vent, as it's long and pushes planes low.
+      const x = vent() + 230 + AIRER.half;
+      const [middle, swing] = [range(mix(350, 368, d), mix(365, 382, d)), mix(26, 44, d)];
+      gadget('airer', x, middle, swing, mix(4.6, 3.8, d));
+      bug(x + 170, middle + range(50, 80));
+      // It's a long way since the last vent.
+      w.hadVent = false;
+      finish(x + AIRER.basket + AIRER.wide, mix(190, 110, d));
     },
   },
   swarm: {

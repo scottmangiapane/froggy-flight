@@ -44,13 +44,20 @@ most `openRun` of those running before picking one marked `low`, which must bloc
 Hugging the ceiling or the middle still scored too well, so what hangs down gets lower with distance, a `weave` goes under one thing and straight over the next,
 and every garden has something from `SKY`. To judge changes to this, see how far a perfect pilot gets when it's not allowed below 300, or outside 285 to 395:
 simply measuring how much of the way is blocked misses anything slanted or moving.
-Each room has something of its own that hangs down (`HANGINGS`), sometimes over furniture (`pairUp`).
+Each room has at least two things that hang down (`HANGINGS`), sometimes over furniture (`pairUp`), and never the same one twice running (`lastHung`).
+Whatever a room's had already is much less likely to come again (`AGAIN`). A room with few obstacles marked `middle` repeats them, as `openRun` keeps asking for one:
+the workshop had only a canoe, a lamp and a swing, so it could have three canoes. Give each room at least four. Birds count as `low`, but not `middle`.
+Nobody can stand on the floor holding a rope from the ceiling without it closing off the whole way past, unless they let go, as with the canoe. So the airer is balanced by a puppy in a basket instead.
+The cat does the leaping and swiping, and the puppy is the friendly one, socks aside. Doorways' flaps are the puppy's (still `catflap` in the code, as the tally counts them by that name).
+A spider's thread can be cut, but the yo-yo's string can't, so one is fine and pale and the other is as dark as an outline.
 Mark new obstacles `low`, `middle`, `pairs` or `gentle` if they are (`Obstacle` in `src/obstacle-kit.ts`), and list them under their rooms in `PATTERNS` (`src/level.ts`). Every doorway stands on the floor, and about 1 in 4 between rooms is a cat flap instead.
 A `weave` needs the vent in its gap: without it, one straight after a cat flap couldn't be passed. That only showed up in long checks
 (`npm run check:levels 16 60000`), so run some of those too. Moving its furniture further away made it worse, as slow planes just sink.
 Something tall needs room after it (`finish`) before anything that hangs low. A vent in between makes that worse, as it holds the plane up.
 A swinging lamp is at least 360 past whatever came before: any closer without a vent, and only 1 in 10 to 4 in 10 planes just past that got by. At 420 it's too easy.
 A low way out is always followed by a vent: without one, anything solid and wide just after it can't be passed.
+Robot vacuums and kettles bring their own rising air instead of a vent, so they're `ventless` and never come first in a room: straight after a flap, about 1 in 50 had no way past.
+The airer is long and low, so it never skips its vent.
 
 ## Staying in the middle
 

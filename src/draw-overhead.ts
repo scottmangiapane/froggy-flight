@@ -1,5 +1,5 @@
 import type { Light } from './draw-gadgets.ts';
-import { drawCatHead } from './draw-pets.ts';
+import { drawPupHead } from './draw-pets.ts';
 import { flapPose, type Gadget, LADDER, ladderPose, LANTERNS, pinataAngle, RING, ringAngle, SCREEN, screenY } from './gadgets.ts';
 import { blend, type Palette } from './palettes.ts';
 import { box, circle, type Ctx, curve, drawGlow, line, oval, type Point, polygon } from './shapes.ts';
@@ -287,16 +287,16 @@ const drawRings: Artist = (ctx, g, { p, dark, now }) => {
   }
 };
 
-/** A door that's shut, but for the cat's own way through. */
+/** A door that's shut, but for the puppy's own way through. */
 const drawCatflap: Artist = (ctx, g, { p, dark, plane, now }) => {
-  const { angle, peek, cat } = flapPose(g, now);
+  const { angle, peek, pup } = flapPose(g, now);
   const bottom = g.y + g.size;
-  if (cat > 0) {
-    // Its owner looks out to see who's coming, and thinks better of it.
+  if (pup > 0) {
+    // It looks out to see who's coming, and thinks better of it.
     ctx.save();
-    ctx.globalAlpha = cat;
-    ctx.translate(g.x + 26 - peek * 52, bottom - 28);
-    drawCatHead(ctx, p, [-0.8, (plane.y - bottom + 28) / 260]);
+    ctx.globalAlpha = pup;
+    ctx.translate(g.x + 26 - peek * 52, bottom - 36);
+    drawPupHead(ctx, p, dark, [-0.8, (plane.y - bottom + 36) / 260], Math.abs(Math.sin(g.t * 9)) * 0.35);
     ctx.restore();
   }
   // Hinged along the top.
