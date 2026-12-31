@@ -8,10 +8,10 @@ import type { Plane } from './plane.ts';
 
 /** The house: data, cat behaviour and endless generation. No drawing here. */
 /** The part of the world that has to fit on screen: a little of the ceiling, down to a little of the floor. */
-export const WORLD_TOP = 116;
+export const WORLD_TOP = 160;
 
-export const WORLD_HEIGHT = 576;
-export const CEILING = 134;
+export const WORLD_HEIGHT = 532;
+export const CEILING = 178;
 export const FLOOR = 672;
 
 export type SolidKind = 'table' | 'lamp' | 'cord' | 'bookcase' | 'wall' | 'blades' | 'fan' | 'cabinet' | 'crate' | 'counter' | 'stove' | 'toaster' | 'kettle' | 'fridge' | 'seat' | 'rack'
@@ -558,7 +558,7 @@ export function windAt(w: World, x: number, y: number): Wind {
 }
 
 /** Height the water starts from. */
-export const SHOWER_HEAD = 212;
+export const SHOWER_HEAD = 222;
 
 export const STOVE_DRAFT = 170;
 const FLAME_WARNING = 1;
@@ -944,7 +944,7 @@ export function performerPose(a: Performer, time: number): { u: number; y: numbe
     return { u: 4 * hop * (1 - hop), y: a.y - JUMP * 4 * hop * (1 - hop) };
   }
   // Stays well above their head, so there's always a way between.
-  if (a.kind === 'painter') return { u, y: mix(238, 176, u) };
+  if (a.kind === 'painter') return { u, y: mix(258, 206, u) };
   // High enough at the top for their chin to clear the bar.
   if (a.kind === 'chinups') return { u, y: a.y + mix(140, 56, u) };
   return { u, y: a.y };

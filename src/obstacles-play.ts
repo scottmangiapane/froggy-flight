@@ -31,7 +31,7 @@ export const PLAY = {
     middle: true,
     build({ d, range, bug, vent, gadget, finish }) {
       const x = vent(250, true) + 90;
-      const y = CEILING + mix(112, 185, d);
+      const y = CEILING + mix(88, 141, d);
       gadget('mobile', x, y, 0, mix(6, 4.4, d));
       bug(x, y + range(150, 185));
       finish(x + 150, mix(210, 130, d));
@@ -75,7 +75,7 @@ export const PLAY = {
     build({ d, range, bug, vent, gadget, finish }) {
       const x = vent(undefined, true) + 130;
       gadget('tuba', x, FLOOR - 167, 0, mix(2.6, 2.2, d));
-      bug(x - 62, range(215, 260));
+      bug(x - 62, range(236, 268));
       finish(x + 50, mix(270, 170, d));
     },
   },
@@ -104,7 +104,7 @@ export const PLAY = {
     middle: true,
     build({ d, range, bug, vent, gadget, finish, lowEnough }) {
       const x = vent(230, true) + 40;
-      const y = lowEnough(CEILING + range(mix(120, 160, d), mix(170, 250, d)) + 50) - 50;
+      const y = lowEnough(CEILING + range(mix(80, 116, d), mix(126, 206, d)) + 50) - 50;
       gadget('disco', x, y, 50);
       bug(x, y + range(125, 155), 'moth');
       finish(x + 60, mix(220, 130, d));
@@ -154,8 +154,9 @@ export const PLAY = {
     low: true,
     middle: true,
     build({ d, range, bug, vent, gadget, finish, isNew }) {
-      const x = vent(240, true) + 110;
-      const y = CEILING + range(mix(105, 125, d), mix(125, 185, d));
+      // Room to come down under the bees, as there's none above them.
+      const x = vent(240, true) + 170;
+      const y = CEILING + range(mix(74, 86, d), mix(86, 141, d));
       gadget('beehive', x, y, 0, mix(4.6, 3.6, d), isNew ? 4 : 5);
       bug(x, y + range(200, 230));
       finish(x + 120, mix(240, 140, d));
@@ -214,7 +215,7 @@ export const PLAY = {
     build({ d, rng, range, bug, vent, gadget, finish, isNew }) {
       const x = vent(0, true) + 430;
       const count = isNew ? 1 : 2 + (d > 0.45 && rng() < 0.4 ? 1 : 0);
-      for (let i = 0; i < count; i++) gadget('bat', x + i * 120, CEILING + 34, range(130, 330));
+      for (let i = 0; i < count; i++) gadget('bat', x + i * 120, CEILING + 34, range(100, 286));
       bug(x - 120, range(360, 460));
       finish(x + (count - 1) * 120, 110);
     },
@@ -226,7 +227,7 @@ export const PLAY = {
       const period = mix(4, 3, d);
       const first = rng();
       for (let i = 0; i < count; i++) {
-        gadget('spider', x + i * 200, CEILING + 46, range(185, mix(215, 260, d)), period);
+        gadget('spider', x + i * 200, CEILING + 46, range(145, mix(173, 216, d)), period);
         // They take turns, so one's always on its way down.
         w.gadgets[w.gadgets.length - 1]!.phase = (first + i / 2) % 1;
       }

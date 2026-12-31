@@ -126,7 +126,7 @@ export function mobilePoses(g: Gadget, time: number): { x: number; y: number; de
 }
 
 /** How far out a slow ceiling fan's blades reach, and how far down each paper plane hangs from one. */
-export const FAN_PLANES = { reach: 100, drops: [66, 104, 84] };
+export const FAN_PLANES = { reach: 100, drops: [54, 92, 72] };
 /** Paper planes going round under a fan. Turn is which way each faces: 1 to the right, -1 to the left, 0 straight at you or away. */
 export function fanPlanes(g: Gadget, time: number): { x: number; y: number; turn: number; depth: number }[] {
   return FAN_PLANES.drops.map((drop, i) => {
@@ -926,7 +926,7 @@ export function shapesOf(g: Gadget, time: number): Shape[] {
     case 'lanterns':
       return LANTERNS.flatMap(({ dx, up, r }): Shape[] => [[g.x + dx, CEILING, g.x + dx, g.y - up - r, 3], circle(g.x + dx, g.y - up - r, r)]);
     case 'flowers':
-      return ([[-62, 0], [62, 46]] as const).flatMap(([dx, up]): Shape[] => [
+      return ([[-62, 0], [62, 30]] as const).flatMap(([dx, up]): Shape[] => [
         [g.x + dx, CEILING, g.x + dx, g.y - up - 100, 3],
         [g.x + dx - 32, g.y - up - 60, g.x + dx + 32, g.y - up - 60, 22],
         [g.x + dx - 16, g.y - up - 20, g.x + dx + 16, g.y - up - 20, 19],

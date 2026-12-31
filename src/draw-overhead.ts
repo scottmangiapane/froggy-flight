@@ -128,7 +128,7 @@ const drawLanterns: Artist = (ctx, g, { p, dark, now }) => {
 };
 
 const drawFlowers: Artist = (ctx, g, { p, dark, now }) => {
-  for (const [dx, up] of [[-62, 0], [62, 46]] as const) {
+  for (const [dx, up] of [[-62, 0], [62, 30]] as const) {
     const y = g.y - up;
     const sway = Math.sin(now * 1.3 + dx) * 3;
     ctx.save();

@@ -36,7 +36,7 @@ export const WORK = {
       // Over whoever's holding the rope, then under what they've let go of.
       const x = vent() + 80 + CANOE.person;
       const bottom = range(mix(365, 395, d), mix(415, 450, d));
-      gadget('canoe', x, bottom, bottom - (CEILING + 128));
+      gadget('canoe', x, bottom, bottom - (CEILING + 104));
       bug(x + 210, bottom + range(20, 60));
       // It's a long way since the last vent.
       w.hadVent = false;
@@ -69,7 +69,7 @@ export const WORK = {
       const start = vent(450, !!last && w.cursor - last.x - last.w < 330);
       const x = start + (w.hadVent ? 120 : 330);
       const count = !isNew && d > 0.35 && rng() < 0.6 ? 2 : 1;
-      const bar = CEILING + mix(52, 62, d);
+      const bar = CEILING + mix(34, 40, d);
       const look = Math.floor(rng() * LOOKS);
       for (let i = 0; i < count; i++) {
         const period = mix(3.2, 2.5, d);
@@ -85,7 +85,7 @@ export const WORK = {
       const period = mix(3, 2.3, d);
       w.performers.push({ kind: 'bench', x, y: FLOOR - 96, period, phase: rng(), look: Math.floor(rng() * LOOKS), startledAt: -9 });
       // Later on, something overhead means timing the bar instead of clearing it.
-      if (!isNew && rng() < d) addLamp(w, x, range(198, 215));
+      if (!isNew && rng() < d) addLamp(w, x, range(244, 254));
       else bug(x, range(295, 340));
       finish(x + 120);
     },
@@ -148,7 +148,7 @@ export const WORK = {
     middle: true,
     build({ w, d, rng, range, bug, vent, finish }) {
       const x = vent(230, true);
-      const length = range(mix(180, 205, d), mix(215, 250, d));
+      const length = range(mix(136, 161, d), mix(171, 206, d));
       w.swings.push({ kind: 'bag', x, length, swing: mix(0.35, 0.6, d), period: mix(3.4, 2.7, d), phase: rng() });
       bug(x, CEILING + length + 130);
       finish(x + 120, 130);

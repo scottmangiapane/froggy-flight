@@ -22,7 +22,7 @@ export const GARAGE = {
       // Room for it to ride back towards the plane, under a lamp.
       const x = vent() + 440;
       gadget('motorbike', x, FLOOR, 0);
-      addLamp(w, x - 210, range(mix(205, 225, d), mix(225, 255, d)));
+      addLamp(w, x - 210, range(mix(246, 250, d), mix(252, 270, d)));
       bug(x + 180, range(330, 410));
       // It's a long way since the last vent.
       w.hadVent = false;
@@ -47,7 +47,7 @@ export const GARAGE = {
       // With no vent there's more of a run-up, to come down from bouncing off the car.
       const start = vent(290, true);
       const x = start + (w.hadVent ? 0 : 260);
-      const length = range(135, 170);
+      const length = range(100, 130);
       gadget('engine', x, 0, length, mix(3.6, 2.9, d));
       bug(x + 30, FLOOR - range(105, 150));
       finish(x + 130, 140);

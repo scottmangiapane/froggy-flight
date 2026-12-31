@@ -61,6 +61,13 @@ spiders, tubas and flytraps look as if they do, but don't. Whatever hangs uses `
 Measure this over hundreds of levels: 40 gave a completely wrong answer. Clothes lines start lower early on, as higher ones left no way past just after the vent.
 Every room needs a few of them, or the same one keeps coming back. Balloons and bubbles don't count, as they only bounce.
 
+## How much is in view
+
+Most people play on phones, so rooms are only as tall as they need to be: the ceiling is at 178 and the floor at 672. It was at 134 until everything was made 8% bigger.
+15% was tried on a copy, and was cramped, with too little warning. A phone sees about 880 ahead of the plane.
+Whatever hangs from `CEILING` moves with it, but its lowest point is what matters, so change its length to match. Lamps have to be at least 68 below it.
+To find anything cut off, look for the highest point of every gadget's `shapesOf` over a few seconds.
+
 ## Solid things
 
 Anything that can be hit must look solid down to whatever holds it up. Tables once had pale legs you could fly between,

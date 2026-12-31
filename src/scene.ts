@@ -6,10 +6,10 @@ import { WORLD_HEIGHT } from './world.ts';
 /** What the screen shows: everything drawing needs to know, and how much of the world fits. */
 
 /** Always shows at least this much, so a squarer screen sees as far ahead as a phone does. */
-const MIN_VIEW_WIDTH = 1200;
+const MIN_VIEW_WIDTH = 1100;
 
 /** Held upright there isn't the width for that. */
-const MIN_VIEW_WIDTH_UPRIGHT = 760;
+const MIN_VIEW_WIDTH_UPRIGHT = 700;
 
 const PLANE_SCREEN_X = 0.26;
 

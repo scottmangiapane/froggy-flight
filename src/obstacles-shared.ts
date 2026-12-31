@@ -70,7 +70,7 @@ export const SHARED = {
     middle: true,
     build({ w, d, rng, range, bug, vent, finish, lowEnough }) {
       // Room to duck after the vent's lift: more than for a lamp, as these are wider.
-      const bottom = lowEnough(range(mix(290, 365, d), mix(345, 430, d)));
+      const bottom = lowEnough(range(mix(300, 365, d), mix(345, 430, d)));
       const x = vent(undefined, true) + 175 + Math.max(0, bottom - 370) * 1.2;
       addHanging(w, x + 95, bottom);
       if (rng() < 0.5) bug(x + 95, bottom + range(75, 105));
@@ -263,7 +263,7 @@ export const SHARED = {
     build({ w, d, rng, range, bug, vent, finish }) {
       // Time to see which way it's swinging, whatever it comes after.
       const x = Math.max(vent(230, true), w.lastEnd + 360);
-      const length = range(mix(190, 220, d), mix(245, 285, d));
+      const length = range(mix(150, 178, d), mix(201, 241, d));
       w.swings.push({ kind: 'lamp', x, length, swing: mix(0.5, 0.75, d), period: mix(3.4, 2.7, d), phase: rng() });
       bug(x, CEILING + length + 95);
       finish(x + 120, 110);

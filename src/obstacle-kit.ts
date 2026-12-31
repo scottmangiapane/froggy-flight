@@ -57,8 +57,8 @@ export function addStove(w: World, centre: number, d: number): void {
 
 /** An extractor over the hob: no more sailing over the top of the flame. */
 export function addHood(w: World, centre: number): void {
-  w.solids.push({ kind: 'duct', x: centre - 32, y: CEILING, w: 64, h: 62 });
-  w.solids.push({ kind: 'hood', x: centre - 85, y: CEILING + 62, w: 170, h: 40 });
+  w.solids.push({ kind: 'duct', x: centre - 32, y: CEILING, w: 64, h: 24 });
+  w.solids.push({ kind: 'hood', x: centre - 85, y: CEILING + 24, w: 170, h: 40 });
 }
 
 export function addPerson(
@@ -77,8 +77,8 @@ export function addBed(w: World, kind: Bed['kind'], x: number, width: number): n
 }
 
 export function addCeilingFan(w: World, centre: number, d: number): void {
-  const y = CEILING + 46;
-  w.solids.push({ kind: 'cord', x: centre - 5, y: CEILING, w: 10, h: 46 });
+  const y = CEILING + 26;
+  w.solids.push({ kind: 'cord', x: centre - 5, y: CEILING, w: 10, h: 26 });
   // Some bedrooms have paper planes tied to a slow one.
   const planes = w.rooms[w.rooms.length - 1]!.theme === 'bedroom' && w.rng() < 0.4;
   w.solids.push({ kind: 'blades', x: centre - 100, y, w: 200, h: 16, look: planes ? 1 : 0 });
@@ -138,7 +138,7 @@ export function kitFor(w: World, pattern: string, isNew: boolean, d: number) {
     const ventX = w.cursor;
     addVent(w, d);
     // A low lamp stops you riding a vent all the way up.
-    if (d > 0.4 && rng() < 0.3) addLamp(w, ventX + 70, range(208, 236));
+    if (d > 0.4 && rng() < 0.3) addLamp(w, ventX + 70, range(246, 262));
     w.cursor += room;
     w.hadVent = true;
     return w.cursor;
@@ -158,7 +158,7 @@ export function kitFor(w: World, pattern: string, isNew: boolean, d: number) {
     // Often a plant or a mirror in the gap that follows.
     const { theme } = w.rooms[w.rooms.length - 1]!;
     if (MIRRORED.includes(theme) && rng() < 0.22) {
-      w.mirrors.push({ x: end + Math.max(20, space * 0.45 - 65), y: 200, w: 130, h: 300 });
+      w.mirrors.push({ x: end + Math.max(20, space * 0.45 - 65), y: 226, w: 130, h: 274 });
     } else if (rng() < (theme === 'garage' ? 1 : 0.6)) {
       const kinds: PlantKind[] = theme === 'garage' ? ['broom', 'tins', 'cones', 'can', 'scooter', 'skateboard'] : ['fern', 'snake', 'rubber', 'hanging'];
       let kind = kinds[Math.floor(rng() * kinds.length)]!;

@@ -388,7 +388,7 @@ function pairUp(w: World, d: number, from: { solids: number; gadgets: number; bu
   // A canoe's twice as wide as anything else that hangs.
   const gap = mix(255, 205, d) + (w.rooms[w.rooms.length - 1]!.theme === 'workshop' ? 35 : 0);
   const bottom = Math.min(mix(370, 400, d), tallest.top - gap);
-  if (bottom < 262) return false;
+  if (bottom < 300) return false;
   addHanging(w, tallest.x, bottom);
   for (const b of w.bugs.slice(from.bugs)) if (Math.abs(b.x - tallest.x) < 170) b.y = Math.max(b.y, bottom + 65);
   return true;
@@ -503,7 +503,7 @@ function addOutside(w: World): void {
     else if (kind === 'hose') [size, ahead] = [mix(190, 245, d), 300];
     else if (kind === 'tubeman') [size, ahead] = [mix(205, 245, d), 240];
     gadget(kind, x, y, size, period);
-    if (rng() < 0.4 && kind !== 'owl') bug(x + 30, mix(200, 240, rng()));
+    if (rng() < 0.4 && kind !== 'owl') bug(x + 30, mix(232, 262, rng()));
     else bug(x + ahead, mix(top, top + 65, rng()));
   };
   const count = 3 + Math.floor(rng() * 2);
@@ -535,7 +535,7 @@ function addOutside(w: World): void {
     // Swooping any further, it could close off the whole way past.
     if (kind === 'kite') gadget(kind, x, mix(275, 290, d), mix(50, 64, d), mix(3.4, 2.7, d));
     // Any lower and ducking under them leaves nothing for what's next, with no vent to climb back up on.
-    else gadget(kind, x, mix(175, 197, d), 0);
+    else gadget(kind, x, mix(202, 220, d), 0);
   }
   w.cursor = start + 960 + count * OUTSIDE_SPACING;
   const end = addDoor(w, -1);

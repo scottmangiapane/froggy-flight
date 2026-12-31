@@ -52,7 +52,7 @@ export const KITCHEN = {
       w.solids.push({ kind: 'duct', x: x - 12, y: CEILING, w: (count - 1) * 92 + 92, h: 12 });
       for (let i = 0; i < count; i++) {
         const size = 58 + Math.floor(rng() * 3) * 9;
-        const drop = range(mix(54, 80, d), mix(110, 185, d));
+        const drop = range(mix(24, 44, d), mix(66, 141, d));
         const centre = x + 34 + i * 92;
         w.solids.push({ kind: 'cord', x: centre - 4, y: CEILING, w: 8, h: drop + 6 });
         w.solids.push({ kind: 'pan', x: centre - size / 2, y: CEILING + drop, w: size, h: size, look: i });
@@ -181,7 +181,7 @@ export const KITCHEN = {
       const x = w.cursor + 60;
       counter(x, 180);
       w.solids.push({ kind: 'kettle', x: x + 40, y: COUNTER - 56, w: 72, h: 56 });
-      w.fans.push({ x: x + 110, y: 200, w: 240, h: 320, up: 320, push: 60, period: 0 });
+      w.fans.push({ x: x + 110, y: 220, w: 240, h: 300, up: 320, push: 60, period: 0 });
       bug(x + 400, range(285, 360));
       finish(x + 400, 110);
     },

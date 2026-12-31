@@ -44,7 +44,7 @@ const AREAS = {
   fireplace: [60, 168, 340, 672],
   rainbow: [-2, 155, 282, 314],
   balloon: [26, 126, 174, 351],
-  giraffe: [12, 136, 185, 672],
+  giraffe: [12, 208, 185, 672],
   guitars: [10, 96, 234, 368],
   goldRecords: [0, 120, 278, 318],
   ribbonOfMusic: [-3, 152, 315, 293],
@@ -108,7 +108,7 @@ const POSTER_EVERY = 150;
 const ON_FLOOR: readonly Decor[] = ['arch', 'bookshelves', 'fireplace', 'giraffe', 'sunflowers', 'dustSheet', 'rockingHorse', 'ivy', 'oldRacer'];
 
 /** Whatever hangs on the wall was drawn for a taller one, so it's moved down by this. */
-export const DROP = 66;
+export const DROP = 96;
 
 /** How far each plant, or whatever a garage has instead, reaches: left, right, and up or down. */
 const REACH: Record<PlantKind, readonly [left: number, right: number, tall: number]> = {
@@ -132,7 +132,7 @@ function fixtures(w: World): Area[] {
     // A gust blows the curtains well past the window.
     ...w.storms.map((s): Area => [s.x, CEILING, s.x + s.w + 140, FLOOR]),
     ...w.showers.map((s): Area => [s.x - 12, CEILING, s.x + s.w + 12, FLOOR]),
-    ...w.performers.filter((a) => a.kind === 'painter').map((a): Area => [a.x - 50, 160, a.x + 238, 275]),
+    ...w.performers.filter((a) => a.kind === 'painter').map((a): Area => [a.x - 50, 190, a.x + 238, 295]),
     // A projector's picture, before the screen comes down.
     ...w.gadgets.filter((g) => g.kind === 'screen').map((g): Area => [g.x - SCREEN.half, CEILING, g.x + SCREEN.half + SCREEN.past, g.y]),
     ...w.cords.map((c): Area => [c.x - 12, c.top, c.x + 12, c.bottom]),

@@ -438,19 +438,19 @@ export function drawRoomDecor(ctx: Ctx, x: number, kind: Decor, p: Palette, dark
       break;
     }
     case 'giraffe': // Giraffe height chart.
-      box(ctx, x + 60, 250, 40, FLOOR - 250, 12);
+      box(ctx, x + 60, 276, 40, FLOOR - 276, 12);
       ctx.fill();
       ctx.beginPath();
-      ctx.ellipse(x + 62, 238, 50, 25, 0.12, 0, Math.PI * 2);
+      ctx.ellipse(x + 62, 264, 50, 25, 0.12, 0, Math.PI * 2);
       ctx.fill();
-      polygon(ctx, [[x + 84, 226], [x + 122, 206], [x + 104, 240]]);
+      polygon(ctx, [[x + 84, 252], [x + 122, 232], [x + 104, 266]]);
       ctx.lineWidth = 7;
-      line(ctx, [[x + 70, 220], [x + 66, 194]]);
-      line(ctx, [[x + 86, 220], [x + 88, 194]]);
-      circle(ctx, x + 66, 192, 7);
-      circle(ctx, x + 88, 192, 7);
+      line(ctx, [[x + 70, 246], [x + 66, 220]]);
+      line(ctx, [[x + 86, 246], [x + 88, 220]]);
+      circle(ctx, x + 66, 218, 7);
+      circle(ctx, x + 88, 218, 7);
       ctx.fillStyle = p.decor2;
-      circle(ctx, x + 56, 230, 6);
+      circle(ctx, x + 56, 256, 6);
       for (let i = 0; i < 9; i++) {
         circle(ctx, x + (i % 2 ? 72 : 88), 286 + i * 42, 9);
         ctx.fillRect(x + 108, 296 + i * 42, i % 2 ? 16 : 28, 5);
