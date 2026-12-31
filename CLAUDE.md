@@ -21,6 +21,8 @@ Rough cost of each on the Chromecast at 1080p, where a whole frame has 16.7 ms:
 - `src/strokes.ts` swaps the slow ones for quick ones that look the same. It's only used on Android without a touchscreen, as it takes about 50% more script time.
 - Set `lineCap` before drawing lots of lines, as otherwise it's whatever was used last. Rain sometimes came out with round ends, and 64 of those see-through
   took a 120 Hz phone's garden down to 66 fps. The pond's rings did it too. To find these, switch off one kind of drawing at a time on a real phone.
+- Straight round-ended lines come out of `line` as long rounded boxes: the same shape, but that phone draws 900 of those in under 8 ms, and 900 lines in 16.
+  Without that, the pond's frogs and reeds took it down to 96 fps. Bendy lines and curves are still slow, so go easy on those. Everything now holds 120 there.
   It can't help with clips, so avoid drawing patterns inside one: leave out the dots that don't fit instead.
 - It doesn't simplify curved shapes with inward corners, nor see-through or gradient fills with them.
 - Drawing the canvas on the processor (`willReadFrequently`) was slower at 1080p.

@@ -21,8 +21,24 @@ export function outline(ctx: Ctx, points: Point[]): void {
 }
 
 export function line(ctx: Ctx, points: Point[]): void {
+  if (points.length === 2 && ctx.lineCap === 'round' && typeof ctx.strokeStyle === 'string' && ctx.getLineDash().length === 0) {
+    pill(ctx, points[0]!, points[1]!);
+    return;
+  }
   tracePath(ctx, points);
   ctx.stroke();
+}
+
+/** A straight line with round ends, drawn as a long rounded box: exactly the same shape, but phones are far quicker at it. */
+function pill(ctx: Ctx, [x0, y0]: Point, [x1, y1]: Point): void {
+  const w = ctx.lineWidth;
+  ctx.save();
+  ctx.fillStyle = ctx.strokeStyle;
+  ctx.translate(x0, y0);
+  ctx.rotate(Math.atan2(y1 - y0, x1 - x0));
+  box(ctx, -w / 2, -w / 2, Math.hypot(x1 - x0, y1 - y0) + w, w, w / 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 export function circle(ctx: Ctx, x: number, y: number, r: number): void {
