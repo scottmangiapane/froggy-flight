@@ -4,7 +4,7 @@
 
 ## Drawing speed, especially on TVs
 
-Phones draw the game easily. A Chromecast with Google TV (4K model, Mali-G31 graphics) managed 33 fps
+Phones draw the game easily, mostly. A Chromecast with Google TV (4K model, Mali-G31 graphics) managed 33 fps
 until lines and shapes were simplified, and now runs at 57 to 60. **Resolution made no difference**; the kind of shape did.
 Rough cost of each on the Chromecast at 1080p, where a whole frame has 16.7 ms:
 
@@ -18,12 +18,24 @@ Rough cost of each on the Chromecast at 1080p, where a whole frame has 16.7 ms:
 | Curved or round-ended lines | slow; they were the biggest cost |
 | Many small shapes inside a `clip()` that isn't a rectangle | very slow |
 
-- `src/strokes.ts` swaps the slow ones for quick ones that look the same. It's only used on Android without a touchscreen.
+- `src/strokes.ts` swaps the slow ones for quick ones that look the same. It's only used on Android without a touchscreen, as it takes about 50% more script time.
+- Set `lineCap` before drawing lots of lines, as otherwise it's whatever was used last. Rain sometimes came out with round ends, and 64 of those see-through
+  took a 120 Hz phone's garden down to 66 fps. The pond's rings did it too. To find these, switch off one kind of drawing at a time on a real phone.
   It can't help with clips, so avoid drawing patterns inside one: leave out the dots that don't fit instead.
 - It doesn't simplify curved shapes with inward corners, nor see-through or gradient fills with them.
 - Drawing the canvas on the processor (`willReadFrequently`) was slower at 1080p.
 - After adding art, compare a frame with and without `useSimpleStrokes`, and if a TV is to hand, measure it there.
   A desktop browser with its processor slowed down doesn't show these problems.
+
+## Smoothness and battery
+
+Computers often draw 120 frames a second, so each has only 8 ms. Average times hide stutters: look at the slowest frames, with Chrome's processor slowed 4x.
+Fitting art on a wall took 3 to 7 ms on a fast Mac and 16 to 24 ms slowed down, all in one frame, about once a second and worst in garages. So `lookAhead` (`src/backdrop.ts`)
+does it a little each frame, before it's in view. Anything else slow that happens now and then needs the same.
+The wall rules look fussy, but each was tested by leaving it out: without moving art along, or trying another piece, about 3 in 10 pieces are lost;
+looking at one moment instead of five nearly doubles the overlaps, and leaving no margin for `DEPTH` makes six times as many.
+Nothing's redrawn while paused (`alreadyDrawn`), so anything new that shows or changes then must be added to `shows`. Hums stop once they've faded.
+The Android app only keeps the screen on during a flight (`keepAwake`).
 
 ## Remotes
 

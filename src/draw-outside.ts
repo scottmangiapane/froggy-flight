@@ -266,6 +266,8 @@ export function drawWeather(ctx: Ctx, room: Room, left: number, right: number, t
 
   // Rain, on its own way down as the plane goes through it.
   ctx.strokeStyle = '#a9c8ff';
+  // Round ends on this many see-through lines are too slow for phones.
+  ctx.lineCap = 'butt';
   ctx.lineWidth = 3;
   ctx.globalAlpha = 0.5;
   const span = right - left + 160;

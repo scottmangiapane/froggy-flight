@@ -1,5 +1,5 @@
 import { drawClutter, isClutter } from './draw-garage.ts';
-import { backdrop, DEPTH, drift, hasRoom } from './backdrop.ts';
+import { backdrop, DEPTH, drift, hasRoom, lookAhead } from './backdrop.ts';
 import type { Display } from './display.ts';
 import { bugNear, drawBird, drawBug, drawCat, drawMouse } from './draw-animals.ts';
 import { drawBed } from './draw-beds.ts';
@@ -182,6 +182,8 @@ export function render(display: Display, scene: Scene): void {
     const x = birdPose(b, world.time).x;
     if (visible(Math.min(x, b.x), Math.max(x, b.x))) drawBird(ctx, b, paletteAt(b.x), world.time, time);
   }
+
+  lookAhead(world, right + 140);
 
   drawTrail(ctx, scene.trail);
   if (scene.intro !== null) {

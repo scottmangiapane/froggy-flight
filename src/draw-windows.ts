@@ -56,7 +56,7 @@ export function drawWindow(ctx: Ctx, s: Storm, p: Palette, worldTime: number, ti
   drawView(ctx, x, x + w, bottom, left, sky, flash, direction * power * 14 + Math.sin(time * 9) * (2 + power * 5));
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 3;
-  ctx.lineCap = 'round';
+  ctx.lineCap = 'butt';
   ctx.globalAlpha = 0.4;
   // It falls the way it slants, and wraps round so that every window is filled from edge to edge.
   const fall = bottom - top + 40;
@@ -77,6 +77,7 @@ export function drawWindow(ctx: Ctx, s: Storm, p: Palette, worldTime: number, ti
     // Each drop comes in somewhere within the window frame, then blows on a little way, behind the curtains.
     ctx.strokeStyle = '#4f9be8';
     ctx.lineWidth = 4;
+    ctx.lineCap = 'butt';
     const drops = Math.round(12 + s.w / 14);
     for (let i = 0; i < drops; i++) {
       const u = (time * 2.6 + i * 0.381) % 1;

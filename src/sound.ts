@@ -17,6 +17,10 @@ const MUSIC = 0.38;
 const MOST_VOICES = 18;
 
 interface Playing {
+  /** Stops it for good. */
+  stop: () => void;
+  /** When it was last wanted. */
+  at: number;
   gain: GainNode;
   pan: StereoPannerNode;
 }
@@ -24,6 +28,9 @@ interface Playing {
 /** Plays everything. Silent until the first touch or key, as browsers insist. */
 /** Seconds for everything but the frog to fade out after a crash. */
 const QUIETEN = 2;
+
+/** Seconds for a hum to fade right out, once it's not wanted. */
+const FADED = 1.5;
 
 export class Sound {
   private ctx: BaseAudioContext | null = null;
@@ -186,11 +193,18 @@ export class Sound {
     for (const name of Object.keys(HUMS) as HumName[]) {
       const want = wanted[name];
       let playing = this.hums.get(name);
+      // Even silence takes work to play.
+      if (playing && !want && at - playing.at > FADED) {
+        playing.stop();
+        this.hums.delete(name);
+        continue;
+      }
       if (!playing) {
         if (!want) continue;
         playing = this.startHum(HUMS[name], at);
         this.hums.set(name, playing);
       }
+      if (want) playing.at = at;
       const { volume } = HUMS[name];
       playing.gain.gain.setTargetAtTime(want ? want.volume * volume * loud : 0, at, 0.09);
       if (want && plane) playing.pan.pan.setTargetAtTime(panOf(want.x - plane.x), at, 0.09);
@@ -213,8 +227,10 @@ export class Sound {
     filter.frequency.value = frequency;
     filter.Q.value = q;
     const shake = ctx.createGain();
+    const sources = [source];
     if (tremble) {
       const lfo = ctx.createOscillator();
+      sources.push(lfo);
       const depth = ctx.createGain();
       lfo.frequency.value = tremble;
       depth.gain.value = 0.3;
@@ -227,7 +243,11 @@ export class Sound {
     const pan = ctx.createStereoPanner();
     source.connect(filter).connect(shake).connect(gain).connect(pan).connect(this.master!);
     source.start(at);
-    return { gain, pan };
+    const stop = () => {
+      for (const s of sources) s.stop();
+      pan.disconnect();
+    };
+    return { gain, pan, stop, at };
   }
 }
 

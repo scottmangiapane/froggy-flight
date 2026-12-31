@@ -252,7 +252,7 @@ function drawCrumpledPlane(ctx: Ctx, angle: number): void {
 export function drawTrail(ctx: Ctx, trail: { x: number; y: number }[]): void {
   ctx.save();
   ctx.strokeStyle = '#ffffff';
-  ctx.lineCap = 'round';
+  ctx.lineCap = 'butt';
   for (let i = 1; i < trail.length; i++) {
     const u = i / trail.length;
     ctx.globalAlpha = u * 0.7;

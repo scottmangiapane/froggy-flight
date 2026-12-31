@@ -141,10 +141,19 @@ function fixtures(w: World): Area[] {
   ];
 }
 
+/** Something slow that can be done a little at a time, so it never holds up a frame. */
+type Work<T> = Generator<undefined, T>;
+function finish<T>(work: Work<T>): T {
+  for (;;) {
+    const step = work.next();
+    if (step.done) return step.value;
+  }
+}
+
 /** Size of the squares that a wall's checked in. */
 const CELL = 26;
 /** Everything in front of a wall that a plane could hit, whatever it is and wherever it moves to, as squares. */
-function obstacles(w: World, [from, top, to, bottom]: Area): Area[] {
+function* obstacles(w: World, [from, top, to, bottom]: Area): Work<Area[]> {
   const areas: Area[] = [];
   // Long enough to see how far most things swing, and where whatever's waiting for the plane will go.
   const near = { ...w, solids: w.solids.filter((s) => s.x < to + CELL && s.x + s.w > from - CELL) };
@@ -157,6 +166,7 @@ function obstacles(w: World, [from, top, to, bottom]: Area): Area[] {
     for (let y = top + CELL / 2; y < lowest; y += CELL) {
       if (moments.some((run) => hitsAt(run, x, y, CELL / 2))) areas.push([x - CELL / 2, y - CELL / 2, x + CELL / 2, y + CELL / 2]);
     }
+    yield;
   }
   return areas;
 }
@@ -167,14 +177,13 @@ const overlap = (a: Area, b: Area) =>
 
 const fits = new WeakMap<Ornament, boolean>();
 /** Whether there's room for a mirror or a plant. If not, it's left out. Settled when it's first seen. */
-export function hasRoom(w: World, o: Ornament): boolean {
-  let has = fits.get(o);
-  if (has === undefined) {
-    const area = widen(areaOf(o), DRIFT);
-    has = !fixtures(w).some((f) => overlap(area, f)) && obstacles(w, area).length === 0;
-    fits.set(o, has);
-  }
-  return has;
+export const hasRoom = (w: World, o: Ornament): boolean => fits.get(o) ?? finish(findRoom(w, o));
+function* findRoom(w: World, o: Ornament): Work<boolean> {
+  const area = widen(areaOf(o), DRIFT);
+  const has = !fixtures(w).some((f) => overlap(area, f)) && (yield* obstacles(w, area)).length === 0;
+  // It may have been needed, and settled, in the meantime.
+  if (!fits.has(o)) fits.set(o, has);
+  return fits.get(o)!;
 }
 
 export interface Placed {
@@ -185,8 +194,24 @@ export interface Placed {
   area: Area;
 }
 
-/** What's on each stretch of wall seen so far in a world, and the latest shapes, newest last. */
-const decided = new WeakMap<World, { walls: Map<string, Placed | null>; recent: Decor[] }>();
+interface Memory {
+  /** What's on each stretch of wall seen so far. */
+  walls: Map<string, Placed | null>;
+  /** The latest shapes, newest last. */
+  recent: Decor[];
+  /** The stretch that's being settled ahead of time. */
+  ahead: { key: string; work: Work<Placed | null> } | null;
+}
+const decided = new WeakMap<World, Memory>();
+function memoryOf(w: World): Memory {
+  let memory = decided.get(w);
+  if (!memory) decided.set(w, (memory = { walls: new Map(), recent: [], ahead: null }));
+  return memory;
+}
+
+/** An attic's shapes go between its rafters. */
+const stretchOf = (room: Room): readonly [stretch: number, margin: number] => (room.theme === 'attic' ? [520, 24] : [430, 5]);
+const keyOf = (room: Room, i: number) => `${room.x0} ${i}`;
 
 /**
  * The background shapes on part of a room's wall. Each has a stretch of wall to
@@ -194,57 +219,85 @@ const decided = new WeakMap<World, { walls: Map<string, Placed | null>; recent: 
  * It's settled the first time it's seen, so that nothing's repeated too soon.
  */
 export function backdrop(w: World, room: Room, from: number, to: number): Placed[] {
-  const attic = room.theme === 'attic';
-  // An attic's shapes go between its rafters.
-  const [stretch, margin] = attic ? [520, 24] : [430, 5];
-  const kinds = KINDS[room.theme];
+  const [stretch] = stretchOf(room);
   const placed: Placed[] = [];
-  let memory = decided.get(w);
-  if (!memory) decided.set(w, (memory = { walls: new Map(), recent: [] }));
-  const { walls, recent } = memory;
+  const memory = memoryOf(w);
   const start = Math.max(from, room.x0);
   const end = Math.min(to, room.x1);
   for (let i = Math.floor(start / stretch); i * stretch < end; i++) {
-    const key = `${room.x0} ${i}`;
-    const known = walls.get(key);
-    if (known) placed.push(known);
-    if (known !== undefined) continue;
-    const left = Math.max(i * stretch + margin, room.x0 + 34);
-    const right = Math.min((i + 1) * stretch - margin, room.x1 - 34);
-    const near = [...w.mirrors, ...w.plants].filter((o) => {
-      const [x0, , x1] = areaOf(o);
-      return x1 > left - GAP && x0 < right + GAP && hasRoom(w, o);
-    });
-    const inWay = [
-      ...near.map((o) => widen(areaOf(o), CLOSING)),
-      ...[...fixtures(w), ...obstacles(w, [left - DRIFT, CEILING, right + DRIFT, FLOOR])].map((f) => widen(f, DRIFT)),
-    ];
-    const spot = (kind: Decor): Placed | null => {
-      const [x0, y0, x1, y1] = AREAS[kind];
-      const drop = ON_FLOOR.includes(kind) ? 0 : DROP;
-      const slack = right - left - (x1 - x0);
-      // From the middle of its stretch outwards.
-      for (let step = 0; step * 12 <= slack / 2; step++) {
-        for (const side of step === 0 ? [1] : [1, -1]) {
-          const x = left + slack / 2 + side * step * 12 - x0;
-          const area: Area = [x + x0, y0 + drop, x + x1, y1 + drop];
-          if (!inWay.some((f) => overlap(area, f))) return { kind, x, drop, area };
-        }
-      }
-      return null;
-    };
-    // Somebody misses their pet.
-    const postered = POSTERED.includes(room.theme) && Math.abs(Math.floor(room.x0) + i) % POSTER_EVERY === 0;
-    // Each in turn, leaving any seen lately until last. A bare wall beats the same thing twice running.
-    const turn = kinds.map((_, k) => kinds[(((i + k) % kinds.length) + kinds.length) % kinds.length]!);
-    const lately = (kind: Decor) => recent.slice(-3).lastIndexOf(kind);
-    const order = turn.filter((kind) => kind !== recent.at(-1)).sort((a, b) => lately(a) - lately(b));
-    let found: Placed | null = null;
-    for (const kind of postered ? ['lostFrog' as const, ...order] : order) if ((found = spot(kind))) break;
-    walls.set(key, found);
-    if (!found) continue;
-    recent.push(found.kind);
-    placed.push(found);
+    const key = keyOf(room, i);
+    let here = memory.walls.get(key);
+    if (here === undefined) here = finish(memory.ahead?.key === key ? memory.ahead.work : settle(w, room, i, memory));
+    if (here) placed.push(here);
   }
   return placed;
+}
+
+/** How far past the edge of the view walls are settled, and how much is done each frame. */
+const AHEAD = 1000;
+const STEPS = 2;
+/** Settles walls and ornaments before they're seen. All at once, it takes long enough to drop a frame. Call every frame. */
+export function lookAhead(w: World, right: number): void {
+  const memory = memoryOf(w);
+  for (let step = 0; step < STEPS; step++) {
+    memory.ahead ??= nextAhead(w, right, memory);
+    if (!memory.ahead) return;
+    if (memory.ahead.work.next().done) memory.ahead = null;
+  }
+}
+
+/** The first stretch of wall out of view that isn't settled. */
+function nextAhead(w: World, right: number, memory: Memory): Memory['ahead'] {
+  for (const room of w.rooms) {
+    if (room.theme === 'outside' || room.x1 < right || room.x0 > right + AHEAD) continue;
+    const [stretch] = stretchOf(room);
+    const end = Math.min(right + AHEAD, room.x1);
+    for (let i = Math.floor(Math.max(right, room.x0) / stretch); i * stretch < end; i++) {
+      const key = keyOf(room, i);
+      if (!memory.walls.has(key)) return { key, work: settle(w, room, i, memory) };
+    }
+  }
+  return null;
+}
+
+/** Decides what goes on one stretch of a room's wall. */
+function* settle(w: World, room: Room, i: number, { walls, recent }: Memory): Work<Placed | null> {
+  const [stretch, margin] = stretchOf(room);
+  const kinds = KINDS[room.theme];
+  const left = Math.max(i * stretch + margin, room.x0 + 34);
+  const right = Math.min((i + 1) * stretch - margin, room.x1 - 34);
+  const near: Ornament[] = [];
+  for (const o of [...w.mirrors, ...w.plants]) {
+    const [x0, , x1] = areaOf(o);
+    if (x1 > left - GAP && x0 < right + GAP && (fits.get(o) ?? (yield* findRoom(w, o)))) near.push(o);
+  }
+  const inWay = [
+    ...near.map((o) => widen(areaOf(o), CLOSING)),
+    ...[...fixtures(w), ...(yield* obstacles(w, [left - DRIFT, CEILING, right + DRIFT, FLOOR]))].map((f) => widen(f, DRIFT)),
+  ];
+  const spot = (kind: Decor): Placed | null => {
+    const [x0, y0, x1, y1] = AREAS[kind];
+    const drop = ON_FLOOR.includes(kind) ? 0 : DROP;
+    const slack = right - left - (x1 - x0);
+    // From the middle of its stretch outwards.
+    for (let step = 0; step * 12 <= slack / 2; step++) {
+      for (const side of step === 0 ? [1] : [1, -1]) {
+        const x = left + slack / 2 + side * step * 12 - x0;
+        const area: Area = [x + x0, y0 + drop, x + x1, y1 + drop];
+        if (!inWay.some((f) => overlap(area, f))) return { kind, x, drop, area };
+      }
+    }
+    return null;
+  };
+  // Somebody misses their pet.
+  const postered = POSTERED.includes(room.theme) && Math.abs(Math.floor(room.x0) + i) % POSTER_EVERY === 0;
+  // Each in turn, leaving any seen lately until last. A bare wall beats the same thing twice running.
+  const turn = kinds.map((_, k) => kinds[(((i + k) % kinds.length) + kinds.length) % kinds.length]!);
+  const lately = (kind: Decor) => recent.slice(-3).lastIndexOf(kind);
+  const order = turn.filter((kind) => kind !== recent.at(-1)).sort((a, b) => lately(a) - lately(b));
+  let found: Placed | null = null;
+  for (const kind of postered ? ['lostFrog' as const, ...order] : order) if ((found = spot(kind))) break;
+  walls.set(keyOf(room, i), found);
+  if (found) recent.push(found.kind);
+  return found;
 }

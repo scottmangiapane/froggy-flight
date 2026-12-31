@@ -19,6 +19,10 @@ import { type BedKind, FLOOR, stepWorld, type Theme, trimWorld } from './world.t
 const MAX_PHYSICS_STEP = 1 / 120;
 const WIPE_SECONDS = 0.3;
 const TRAIL_SECONDS = 0.7;
+/** The trail's pieces are at least this long, so fast screens don't have to draw twice as many. */
+const TRAIL_PIECE = 0.0155;
+/** While paused, it's only drawn again this often, in case the browser lost it. In milliseconds. */
+const REDRAW_EVERY = 1000;
 /** Its height is noted this often, for as long as anything it passed is on screen. */
 const HEIGHT_EVERY = 30;
 const HEIGHTS_KEPT = 50;
@@ -154,6 +158,11 @@ export class Game {
     return true;
   }
 
+  /** Whether the screen has to stay on, as a flight can go a while between touches. */
+  get busy(): boolean {
+    return !this.display.upright && this.canPause;
+  }
+
   /** dt is the time since the last frame, in seconds. */
   update(dt: number): void {
     this.input.poll();
@@ -204,6 +213,7 @@ export class Game {
       return;
     }
     this.input.showPointer(this.canPause);
+    if (this.alreadyDrawn()) return;
     render(this.display, {
       run: this.run,
       time: this.time,
@@ -227,6 +237,18 @@ export class Game {
     });
   }
 
+  /** What the last frame showed, if it was paused, and when that was. */
+  private still = { shows: '', at: 0 };
+  /** Nothing moves while it's paused, so drawing it all again would only use up the battery. */
+  private alreadyDrawn(): boolean {
+    const shows = this.paused ? [this.sound.enabled, this.sound.musicEnabled, platform.fullScreen?.on, this.chosen].join() : '';
+    const now = performance.now();
+    if (shows && shows === this.still.shows && !this.display.cleared && now - this.still.at < REDRAW_EVERY) return true;
+    this.still = { shows, at: now };
+    this.display.cleared = false;
+    return false;
+  }
+
   private fly(dt: number): void {
     const { run, sound } = this;
     const { lastCatch, lastScare, bounces, landings, flips, pops } = run;
@@ -239,6 +261,8 @@ export class Game {
     if (this.beginner && !this.steered && run.plane.x < COAST) Object.assign(run.plane, { y: FLIGHT_Y, angle: 0, lift: 0 });
 
     const { plane, world } = run;
+    const [older, newest] = this.trail.slice(-2);
+    if (older && newest && newest.t - older.t < TRAIL_PIECE) this.trail.pop();
     this.trail.push({ x: plane.x, y: plane.y, t: this.time });
     this.trail = this.trail.filter((p) => this.time - p.t < TRAIL_SECONDS);
     if (plane.x - (this.heights.at(-1)?.x ?? -Infinity) > HEIGHT_EVERY) this.heights = [...this.heights.slice(-HEIGHTS_KEPT), { x: plane.x, y: plane.y }];

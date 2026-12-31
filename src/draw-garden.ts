@@ -104,6 +104,8 @@ export function drawPond(ctx: Ctx, g: Gadget, { p, now, plane }: Light): void {
   oval(ctx, middle, FLOOR + 2, half, 12);
   // Rings where the rain lands.
   ctx.strokeStyle = '#bfe3ff';
+  // They have no ends, but asking for round ones is still slow.
+  ctx.lineCap = 'butt';
   ctx.lineWidth = 2.5;
   for (let i = 0; i < 6; i++) {
     const u = (now * 0.9 + i * 0.37) % 1;
@@ -112,6 +114,7 @@ export function drawPond(ctx: Ctx, g: Gadget, { p, now, plane }: Light): void {
     ctx.ellipse(middle + Math.sin(i * 5.1) * half * 0.8, FLOOR + 3, 4 + u * 20, 1 + u * 5, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
+  ctx.lineCap = 'round';
   ctx.globalAlpha = 1;
   const party = plane.resting >= 0 && plane.down === undefined && Math.abs(plane.x - g.x) < 140 ? plane.resting : -1;
   if (party > 0.2) for (const i of [0, 1, 2, 3]) drawTadpole(ctx, g.x, party - 0.2 - i * 0.17, i);

@@ -3,7 +3,6 @@ package com.scottmangiapane.froggyflight;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.View;
-import android.view.WindowManager;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import androidx.core.splashscreen.SplashScreen;
@@ -21,10 +20,9 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         SplashScreen splash = SplashScreen.installSplashScreen(this);
         registerPlugin(OtherMusicPlugin.class);
+        registerPlugin(AwakePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
-        // A flight can go a while between touches.
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         WebView web = getBridge() == null ? null : getBridge().getWebView();
         if (web == null) return;

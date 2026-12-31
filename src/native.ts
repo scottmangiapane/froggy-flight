@@ -6,6 +6,8 @@ import type { Platform } from './platform.ts';
 
 const OtherMusic = registerPlugin<{ isPlaying(): Promise<{ playing: boolean }> }>('OtherMusic');
 
+const Awake = registerPlugin<{ keep(options: { on: boolean }): Promise<void> }>('Awake');
+
 /** The phone app, through Capacitor. */
 export const native: Platform = {
   async load(key) {
@@ -31,6 +33,9 @@ export const native: Platform = {
     } catch {
       return false;
     }
+  },
+  keepAwake(on) {
+    void Awake.keep({ on });
   },
   fullScreen: null,
 };

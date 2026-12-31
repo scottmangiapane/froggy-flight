@@ -19,6 +19,8 @@ export class Display {
   safe: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
   /** Whether it's a phone held upright, which has to be turned before there's room to play. */
   upright = false;
+  /** Whether it's been cleared since this was last set to false. */
+  cleared = true;
   /** Called when that changes. */
   onTurn: () => void = () => {};
 
@@ -45,6 +47,7 @@ export class Display {
     // Setting a canvas's size clears it, even if it's the same.
     if (this.canvas.width !== across) this.canvas.width = across;
     if (this.canvas.height !== down) this.canvas.height = down;
+    this.cleared = true;
     const upright = h > w && w < PHONE_WIDTH && window.matchMedia('(pointer: coarse)').matches;
     const changed = upright !== this.upright;
     this.upright = upright;
@@ -59,5 +62,6 @@ export class Display {
     const style = getComputedStyle(document.documentElement);
     const inset = (side: string) => parseFloat(style.getPropertyValue(`--safe-${side}`)) || 0;
     this.safe = { top: inset('top'), right: inset('right'), bottom: inset('bottom'), left: inset('left') };
+    this.cleared = true;
   }
 }

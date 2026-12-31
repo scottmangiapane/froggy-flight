@@ -16,9 +16,11 @@ const game = new Game(new Display(canvas), new Input(canvas), sound, best, new C
 window.addEventListener('blur', () => game.pause());
 platform.onBack(() => game.back());
 
+let awake = false;
 const loop = new Loop((dt) => {
   game.update(dt);
   game.render();
+  if (game.busy !== awake) platform.keepAwake((awake = game.busy));
 });
 
 /** Our music starts switched off if the player has their own on. That can only be told apart from ours while the game's silent. */

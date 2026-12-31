@@ -12,6 +12,8 @@ export interface Platform {
   onBack(callback: () => boolean): void;
   /** Whether anything on the device is playing music. That includes the game, so only ask while it's silent. */
   musicPlaying(): Promise<boolean>;
+  /** Stops the screen turning itself off, or lets it again. */
+  keepAwake(on: boolean): void;
   /** Filling the whole screen, or null where that's not up to the player: the app always does, and iPhones never let pages. */
   fullScreen: { readonly on: boolean; toggle(): void } | null;
 }
@@ -52,6 +54,8 @@ const web: Platform = {
     document.addEventListener('visibilitychange', () => callback(!document.hidden));
   },
   onBack() {},
+  // Playing is enough to keep most screens on.
+  keepAwake() {},
   // Pages aren't told.
   async musicPlaying() {
     return false;
