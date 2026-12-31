@@ -8,7 +8,7 @@ export interface Insets {
 }
 
 /** Bigger touch screens have room for the game upright. */
-const PHONE_WIDTH = 600;
+export const PHONE_WIDTH = 600;
 
 /**
  * Keeps the canvas sharp and full-size. All game coordinates are CSS pixels.
@@ -35,6 +35,8 @@ export class Display {
     if (onTv()) useSimpleStrokes(ctx);
     this.resize();
     window.addEventListener('resize', () => this.resize());
+    // When an iPhone's turned, that can come before the page has its new shape.
+    new ResizeObserver(() => this.resize()).observe(canvas);
     // Phones can report their notch after the page has loaded, without a resize.
     const probe = document.createElement('div');
     probe.className = 'safe-area-probe';
@@ -45,8 +47,10 @@ export class Display {
   private resize(): void {
     const dpr = window.devicePixelRatio || 1;
     const { clientWidth: w, clientHeight: h } = this.canvas;
-    this.canvas.width = Math.round(w * dpr);
-    this.canvas.height = Math.round(h * dpr);
+    const [across, down] = [Math.round(w * dpr), Math.round(h * dpr)];
+    // Setting a canvas's size clears it, even if it's the same.
+    if (this.canvas.width !== across) this.canvas.width = across;
+    if (this.canvas.height !== down) this.canvas.height = down;
     const turned = h > w && w < PHONE_WIDTH && window.matchMedia('(pointer: coarse)').matches;
     const changed = turned !== this.turned;
     this.turned = turned;

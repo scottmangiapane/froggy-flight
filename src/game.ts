@@ -1,5 +1,5 @@
 import type { Display } from './display.ts';
-import { onMusicButton, onPauseButton, onSoundButton } from './draw-interface.ts';
+import { onFullScreenButton, onMusicButton, onPauseButton, onSoundButton } from './draw-interface.ts';
 import { FALL } from './fall.ts';
 import type { Input } from './input.ts';
 import { LANDED, LAUNCH_SECONDS } from './intro.ts';
@@ -73,6 +73,10 @@ export class Game {
         this.toggleMusic();
         return true;
       }
+      if (this.showsSound && platform.fullScreen && onFullScreenButton(display, x, y)) {
+        platform.fullScreen.toggle();
+        return true;
+      }
       if (!this.canPause || !onPauseButton(display, x, y)) return false;
       this.pause();
       return true;
@@ -80,8 +84,9 @@ export class Game {
     // Without a pointer, e.g. on a TV: left and right choose a button, and pressing uses it.
     input.onSideKey = (side) => {
       if (!this.showsSound) return false;
-      const at = CHOICES.indexOf(this.chosen) + side;
-      this.chosen = CHOICES[(at + CHOICES.length) % CHOICES.length]!;
+      const choices = CHOICES.filter((c) => c !== 'fullScreen' || platform.fullScreen);
+      const at = choices.indexOf(this.chosen) + side;
+      this.chosen = choices[(at + choices.length) % choices.length]!;
       return true;
     };
     input.onDownKey = () => {
@@ -90,12 +95,14 @@ export class Game {
     input.onPressKey = () => {
       if (!this.showsSound || !this.chosen) return false;
       if (this.chosen === 'music') this.toggleMusic();
+      else if (this.chosen === 'fullScreen') platform.fullScreen?.toggle();
       else this.toggleSound();
       return true;
     };
     input.onPad = () => sound.wake();
     input.onSoundKey = () => this.toggleSound();
     input.onMusicKey = () => this.toggleMusic();
+    input.onFullScreenKey = () => platform.fullScreen?.toggle();
     input.onPauseKey = () => {
       this.chosen = null;
       if (this.paused) this.paused = false;
@@ -199,6 +206,7 @@ export class Game {
       paused: this.paused,
       sound: this.sound.enabled,
       music: this.sound.musicEnabled,
+      fullScreen: platform.fullScreen?.on ?? null,
       chosen: this.chosen,
       buttons: this.showsSound,
       crashTime: this.state === 'crashed' ? this.crashTime : null,
@@ -318,7 +326,7 @@ export class Game {
 }
 
 /** In the order they're reached by going right from flying. */
-const CHOICES: readonly Choice[] = [null, 'music', 'sound'];
+const CHOICES: readonly Choice[] = [null, 'fullScreen', 'music', 'sound'];
 
 /** What each soft thing sounds like. */
 const BOUNCES: Record<BedKind, SoundName[]> = {

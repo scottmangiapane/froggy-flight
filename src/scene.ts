@@ -14,7 +14,7 @@ const MIN_VIEW_WIDTH_UPRIGHT = 700;
 const PLANE_SCREEN_X = 0.26;
 
 /** A button picked out without a pointer. */
-export type Choice = 'music' | 'sound' | null;
+export type Choice = 'fullScreen' | 'music' | 'sound' | null;
 
 export type CrashPose = { x: number; y: number; angle: number; rest: number; side: number };
 
@@ -34,6 +34,8 @@ export interface Scene {
   /** Whether each is switched on. */
   sound: boolean;
   music: boolean;
+  /** Whether it's filling the screen, or null if that can't be changed. */
+  fullScreen: boolean | null;
   chosen: Choice;
   /** Whether the sound and music buttons are showing. */
   buttons: boolean;

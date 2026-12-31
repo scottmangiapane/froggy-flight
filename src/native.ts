@@ -32,4 +32,5 @@ export const native: Platform = {
       return false;
     }
   },
+  fullScreen: null,
 };

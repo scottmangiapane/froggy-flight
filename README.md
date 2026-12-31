@@ -1,7 +1,7 @@
 # Froggy Flight
 
 An endless game about a frog riding a paper plane and catching bugs, drawn on canvas with Vite and TypeScript.
-Hold (touch, mouse, Space, Up or W) to climb; release to dive. Escape, P or the corner button pauses. M mutes everything and N just the music.
+Hold (touch, mouse, Space, Up or W) to climb; release to dive. Escape, P or the corner button pauses. M mutes everything and N just the music. F fills the screen in browsers that allow it.
 On a game controller, A, X, Y, the triggers and bumpers, or up all climb. Start pauses, and left and right choose the sound buttons.
 
 **Play it at [froggyflight.com](https://froggyflight.com/).**

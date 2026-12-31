@@ -57,6 +57,7 @@ export class Input {
   onPauseKey: () => void = () => {};
   onSoundKey: () => void = () => {};
   onMusicKey: () => void = () => {};
+  onFullScreenKey: () => void = () => {};
   /** Left (-1) or right (1), to choose a button without a pointer. Returns whether it did anything. */
   onSideKey: (side: -1 | 1) => boolean = () => false;
   /** Down, to go back to no button being chosen. */
@@ -115,6 +116,7 @@ export class Input {
     if (PAUSE_KEYS.has(code)) this.onPauseKey();
     if (code === 'KeyM') this.onSoundKey();
     if (code === 'KeyN') this.onMusicKey();
+    if (code === 'KeyF') this.onFullScreenKey();
     if (code === 'ArrowDown') this.onDownKey();
     if (code === 'ArrowLeft') return this.onSideKey(-1);
     if (code === 'ArrowRight') return this.onSideKey(1);

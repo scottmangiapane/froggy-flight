@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { PHONE_WIDTH } from './display.ts';
 
 /** Everything that differs between the web and the phone app goes through here. */
 export interface Platform {
@@ -12,6 +13,36 @@ export interface Platform {
   onBack(callback: () => boolean): void;
   /** Whether anything on the device is playing music. That includes the game, so only ask while it's silent. */
   musicPlaying(): Promise<boolean>;
+  /** Filling the whole screen, or null where that's not up to the player: the app always does, and iPhones never let pages. */
+  fullScreen: { readonly on: boolean; toggle(): void } | null;
+}
+
+/** Pages can only ask while a press counts as one, which a touch doesn't until it's let go. */
+function toggleFullScreen(): void {
+  const go = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    } catch {
+      // Not allowed here.
+    }
+  };
+  if (navigator.userActivation?.isActive === false) window.addEventListener('pointerup', () => void go(), { once: true });
+  else void go();
+}
+
+/**
+ * Keeps a phone's page upright however it's held, as the game's drawn sideways on it anyway (see display.ts).
+ * Browsers only allow this while full screen or opened from the home screen, and iPhones never do.
+ * Not in the manifest, as that would hold tablets upright too.
+ */
+async function holdUpright(): Promise<void> {
+  if (Math.min(screen.width, screen.height) >= PHONE_WIDTH || !window.matchMedia('(pointer: coarse)').matches) return;
+  try {
+    await (screen.orientation as ScreenOrientation & { lock?: (to: string) => Promise<void> }).lock?.('portrait');
+  } catch {
+    // Not allowed here.
+  }
 }
 
 const web: Platform = {
@@ -40,6 +71,12 @@ const web: Platform = {
   async musicPlaying() {
     return false;
   },
+  fullScreen: document.fullscreenEnabled ? { get on() { return document.fullscreenElement !== null; }, toggle: toggleFullScreen } : null,
 };
+
+if (!Capacitor.isNativePlatform()) {
+  void holdUpright();
+  document.addEventListener('fullscreenchange', () => void holdUpright());
+}
 
 export const platform: Platform = Capacitor.isNativePlatform() ? (await import('./native.ts')).native : web;

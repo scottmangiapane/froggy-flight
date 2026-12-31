@@ -8,7 +8,7 @@ import { drawCrumple, drawPlane, drawTongue, drawTrail } from './draw-frog.ts';
 import { drawGlobe, drawPlant, drawShower, drawSolid, drawSwing } from './draw-furniture.ts';
 import { drawGadget, drawGadgetBehind } from './draw-gadgets.ts';
 import {
-  drawAgain, drawChosen, drawConfetti, drawMusicButton, drawPauseButton, drawOver, drawPaused, drawPopups, drawScore, drawSoundButton, musicButton, soundButton } from './draw-interface.ts';
+  drawAgain, drawChosen, drawConfetti, drawFullScreenButton, drawMusicButton, drawPauseButton, drawOver, drawPaused, drawPopups, drawScore, drawSoundButton, fullScreenButton, musicButton, soundButton } from './draw-interface.ts';
 import {
   drawAir, drawPullCord, drawSockPup, drawSockPupPaws, drawSteam, drawStove, drawToast, drawToasterGlow, drawVacuum, drawVent,
 } from './draw-machines.ts';
@@ -247,7 +247,8 @@ export function render(display: Display, scene: Scene): void {
   if (scene.buttons) {
     drawSoundButton(display, palette, scene.sound);
     drawMusicButton(display, palette, scene.music);
-    if (scene.chosen) drawChosen(ctx, scene.chosen === 'music' ? musicButton(display) : soundButton(display));
+    if (scene.fullScreen !== null) drawFullScreenButton(display, palette, scene.fullScreen);
+    if (scene.chosen) drawChosen(ctx, { fullScreen: fullScreenButton, music: musicButton, sound: soundButton }[scene.chosen](display));
   }
 }
 

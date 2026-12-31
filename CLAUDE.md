@@ -68,6 +68,13 @@ Most people play on phones, so rooms are only as tall as they need to be: the ce
 Whatever hangs from `CEILING` moves with it, but its lowest point is what matters, so change its length to match. Lamps have to be at least 68 below it.
 To find anything cut off, look for the highest point of every gadget's `shapesOf` over a few seconds.
 
+## In a browser
+
+Phones are held in portrait where the browser allows it (full screen, or opened from the home screen), with the game drawn sideways, so it fills the screen however it's held.
+iPhones allow neither that nor full screen for pages, so the full-screen button is hidden there. A browser without a window refuses full screen: test it in Chrome on an emulator.
+Opened from an iPhone's home screen, `height: 100%` stops short and leaves a yellow bar along the bottom, so `src/style.css` uses `100vh` there.
+Safari itself doesn't show this, so check it in the simulator from the home screen, turning the phone both ways.
+
 ## Solid things
 
 Anything that can be hit must look solid down to whatever holds it up. Tables once had pale legs you could fly between,

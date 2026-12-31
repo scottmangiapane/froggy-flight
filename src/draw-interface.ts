@@ -142,6 +142,33 @@ export function drawMusicButton(display: Display, p: Palette, on: boolean): void
   ctx.restore();
 }
 
+export const fullScreenButton = (display: Display) => {
+  const { x, y, r } = musicButton(display);
+  return { x: x - 56, y, r };
+};
+
+export function onFullScreenButton(display: Display, x: number, y: number): boolean {
+  const button = fullScreenButton(display);
+  return Math.hypot(x - button.x, y - button.y) < button.r + 7;
+}
+
+/** Four corners, pointing outwards to fill the screen or inwards to stop. */
+export function drawFullScreenButton(display: Display, p: Palette, on: boolean): void {
+  const { ctx } = display;
+  const { x, y, r } = fullScreenButton(display);
+  ctx.save();
+  ctx.globalAlpha = 0.55;
+  ctx.fillStyle = p.solid;
+  circle(ctx, x, y, r);
+  ctx.globalAlpha = 0.95;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = ctx.lineJoin = 'round';
+  const [corner, end] = on ? [3.5, 9.5] : [9, 3.5];
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) line(ctx, [[x + sx * end, y + sy * corner], [x + sx * corner, y + sy * corner], [x + sx * corner, y + sy * end]]);
+  ctx.restore();
+}
+
 export function drawPauseButton(display: Display, p: Palette): void {
   const { ctx } = display;
   const { x, y, r } = pauseButton(display);

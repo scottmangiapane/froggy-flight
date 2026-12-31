@@ -18,6 +18,8 @@ body {
 
 #game {
   display: block;
+  position: fixed;
+  inset: 0;
   width: 100%;
   height: 100%;
   /* Stop the browser from treating game input as scrolling, zooming or selection. */
@@ -26,6 +28,15 @@ body {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Opened from an iPhone's home screen, 100% can leave out the height of the status bar. */
+@media (display-mode: standalone) and (pointer: coarse) {
+  html,
+  body,
+  #game {
+    height: 100vh;
+  }
 }
 
 /* Changes size whenever the safe area does. Watched by display.ts */
