@@ -1,6 +1,6 @@
 import { clamp01 } from '../../maths.ts';
 import { BOWL, fishPose, POOL, poolPose, sheepPoses, TREE, treePose } from '../../world/gadgets/lounge.ts';
-import { FLOOR } from '../../world/space.ts';
+import { CHILD, FLOOR } from '../../world/space.ts';
 import { INK, moonlit, night, whiteIn } from '../palettes.ts';
 import { crashFace, drawHead, drawPersonBody, type Face, features, figure, GASP_SECONDS, hairIn, skinIn } from '../people.ts';
 import { drawCatHead } from '../pets.ts';
@@ -255,7 +255,7 @@ const drawPool: Artist = (ctx, g, light) => {
 
 const drawSheep: Artist = (ctx, g, { p, dark, now, plane }) => {
   const look = features(g.look);
-  // Fast asleep, with their head on the pillow.
+  // A child, fast asleep with their head on the pillow.
   const breath = Math.sin(now * 1.6) * 2;
   // A crash opens one sleepy eye.
   const peek = crashFace(plane, g.x + 148, FLOOR - 70, g.look);
@@ -263,7 +263,7 @@ const drawSheep: Artist = (ctx, g, { p, dark, now, plane }) => {
   ctx.save();
   ctx.translate(g.x + 148, FLOOR - 70 - breath * 0.3);
   ctx.rotate(0.18);
-  ctx.scale(0.78, 0.78);
+  ctx.scale(CHILD, CHILD);
   drawHead(ctx, 0, skinIn(look.skin, dark), hairIn(look.hair, dark), look.style === 1, { gaze: (peek?.gaze ?? 0) - 0.18, mouth: 'smile' });
   // Closed eyes over the open ones.
   ctx.fillStyle = skinIn(look.skin, dark);

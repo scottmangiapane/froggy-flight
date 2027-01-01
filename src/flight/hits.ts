@@ -9,8 +9,8 @@ import {
 } from '../world/machines.ts';
 import { DISH_RADIUS, dishPose, type Dishwasher, type Person, personPose } from '../world/people.ts';
 import {
-  BALL_RADIUS, ballPose, catBookPose, CUCKOO_RADIUS, cuckooPose, dryerPose, type Performer, performerPose, PILLOW_RADIUS, pillowChild,
-  pillowPose, PLATE_RADIUS, TUCKED,
+  BALL_RADIUS, ballPose, catBookPose, CUCKOO_RADIUS, cuckooPose, dryerPose, LIFTER_HEAD, type Performer, performerPose, PILLOW_RADIUS,
+  pillowChild, pillowPose, PLATE_RADIUS, TUCKED,
 } from '../world/performers.ts';
 import { CEILING, CHILD, FLOOR } from '../world/space.ts';
 import type { World } from '../world/world.ts';
@@ -72,7 +72,8 @@ function hitsPerformer(a: Performer, time: number, x: number, y: number, radius:
       return (
         Math.hypot(across, y - pose.y) < PLATE_RADIUS + radius ||
         (side < 10 + radius && y > pose.y) ||
-        (across > -140 - radius && across < 100 + radius && y + radius > a.y - 40)
+        Math.hypot(across - LIFTER_HEAD.along, y - a.y + LIFTER_HEAD.up) < 31 + radius ||
+        (across > -140 - radius && across < 102 + radius && y + radius > a.y - 40)
       );
     case 'chinups':
       return (side < 66 + radius && y - radius < a.y + 6) || (side < 31 + radius && y - radius < pose.y + TUCKED);

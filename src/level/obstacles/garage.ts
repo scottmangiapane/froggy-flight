@@ -8,12 +8,12 @@ import { addBed, addLamp, type Obstacle } from './kit.ts';
 export const GARAGE_OBSTACLES = {
   car: {
     build({ w, range, bug, vent, gadget, finish }) {
-      const x = vent() + 230;
+      const x = vent() + 334;
       // Packed for a trip, with a mattress on the roof that's longer than the roof is.
       gadget('car', x, FLOOR, 0);
-      addBed(w, 'mattress', x - 105, 326);
-      bug(x + 320, range(360, 420));
-      finish(x + 290, 180);
+      addBed(w, 'mattress', x - 106, 394);
+      bug(x + 430, range(360, 420));
+      finish(x + 395, 180);
     },
   },
   motorbike: {
@@ -21,13 +21,13 @@ export const GARAGE_OBSTACLES = {
     low: true,
     build({ w, d, range, bug, vent, gadget, finish }) {
       // Room for it to ride back towards the plane, under a lamp.
-      const x = vent() + 440;
+      const x = vent() + 500;
       gadget('motorbike', x, FLOOR, 0);
-      addLamp(w, x - 210, range(mix(246, 250, d), mix(252, 270, d)));
+      addLamp(w, x - 260, range(mix(246, 250, d), mix(252, 270, d)));
       bug(x + 180, range(330, 410));
       // It's a long way since the last vent.
       w.hadVent = false;
-      finish(x + 90);
+      finish(x + 105);
     },
   },
   tyre: {
@@ -58,20 +58,19 @@ export const GARAGE_OBSTACLES = {
     gentle: true,
     pairs: true,
     build({ range, bug, vent, gadget, finish }) {
-      const x = vent(undefined, true) + 100;
+      const x = vent(undefined, true) + 143;
       gadget('bikes', x, FLOOR, 0);
-      bug(x + 90, FLOOR - range(200, 260));
-      finish(x + SMALL_BIKE.along + 75);
+      bug(x + 130, FLOOR - range(200, 260));
+      finish(x + SMALL_BIKE.along + 107);
     },
   },
   repair: {
     gentle: true,
-    pairs: true,
     build({ range, bug, vent, gadget, finish }) {
-      const x = vent() + 160;
+      const x = vent() + 291;
       gadget('repair', x, FLOOR, 0);
-      bug(x + 300, range(370, 440));
-      finish(x + 240);
+      bug(x + 430, range(370, 440));
+      finish(x + 340);
     },
   },
   pingpong: {

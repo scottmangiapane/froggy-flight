@@ -299,12 +299,12 @@ export function figure(of: Pick<Person, 'x' | 'y' | 'look' | 'startledAt'> & Par
 }
 
 /** The arm of whoever has this look, in their own clothes. */
-export function drawSleeve(ctx: Ctx, look: number, from: Point, to: Point, bend: number, p: Palette, dark: boolean, open = 0): void {
+export function drawSleeve(ctx: Ctx, look: number, from: Point, to: Point, bend: number, p: Palette, dark: boolean): void {
   const { shirt, skin } = features(look);
-  drawArm(ctx, from, to, bend, open, p.solid, clothIn(shirt, dark), skinIn(skin, dark));
+  drawArm(ctx, from, to, bend, 0, p.solid, clothIn(shirt, dark), skinIn(skin, dark));
 }
 
-/** Bend pushes the elbow sideways. Fingers appear as the hand opens. */
+/** Bend pushes the elbow sideways. Hands are plain circles. Only whoever's grabbing at the plane opens theirs, which grows fingers as a warning. */
 export function drawArm(
   ctx: Ctx,
   [x0, y0]: Point,

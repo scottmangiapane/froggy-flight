@@ -69,8 +69,8 @@ const drawCanoe: Artist = (ctx, g, { p, dark, now, plane }) => {
     // It's gone before they can grab it.
     const sleeve = sleeveOf(g.look, dark);
     if (slipped) {
-      drawArm(ctx, [px + 27, chest - 47], [rx + 6, chest - 108], 9, 1, p.solid, sleeve, skin);
-      drawArm(ctx, [px - 27, chest - 47], [px - 54, chest - 98], -9, 1, p.solid, sleeve, skin);
+      drawArm(ctx, [px + 27, chest - 47], [rx + 6, chest - 108], 9, 0, p.solid, sleeve, skin);
+      drawArm(ctx, [px - 27, chest - 47], [px - 54, chest - 98], -9, 0, p.solid, sleeve, skin);
     } else {
       drawArm(ctx, [px + 27, chest - 47], [rx + 2, chest - 66], 9, 0, p.solid, sleeve, skin);
       drawArm(ctx, [px - 27, chest - 47], [rx - 4, chest - 32], 12, 0, p.solid, sleeve, skin);

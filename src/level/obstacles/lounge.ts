@@ -163,7 +163,7 @@ export const LOUNGE_OBSTACLES = {
     gentle: true,
     build({ w, d, range, bug, vent, finish }) {
       const x = vent();
-      const height = range(215, mix(245, 290, d));
+      const height = range(240, mix(265, 290, d));
       w.solids.push({ kind: 'wardrobe', x, y: FLOOR - height, w: 190, h: height });
       // Where there are clothes, there are moths.
       bug(x + 95, FLOOR - height - 80, 'moth');

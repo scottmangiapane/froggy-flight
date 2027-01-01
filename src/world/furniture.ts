@@ -43,7 +43,7 @@ export const BED_KINDS: Record<BedKind, BedShape> = {
   lilypad: { height: 40, power: 1.3, round: 14, depth: 34 },
   trampoline: { height: 88, power: 1.45, round: 8, depth: 36 },
   // On top of a car, with nothing under its ends. It's as thick as it is deep.
-  mattress: { height: 206, power: 1.2, round: 12, depth: 34 },
+  mattress: { height: 289, power: 1.2, round: 12, depth: 34 },
   ball: { height: 150, power: 1.2, round: 'ball', depth: 62 },
 };
 

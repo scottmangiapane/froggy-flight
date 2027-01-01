@@ -54,6 +54,16 @@ export function yoyoPose(g: Gadget, time: number): { x: number; y: number; spin:
   return { x: g.x + YOYO.across, y: mix(top, g.y, out), spin: u < 0.82 ? time * 19 : 0 };
 }
 
+/**
+ * A plant in a wide bowl (still `flowers` in the code, as the tally counts it by that name): half the bowl's width, how far its rim
+ * is above the lowest leaf, and its vines, each from a spot on the rim to how far along and below that its last leaf starts.
+ */
+export const PLANT = {
+  half: 66,
+  rim: 92,
+  vines: [{ from: -50, to: [-64, 66] }, { from: 52, to: [68, 36] }],
+} as const;
+
 /** What hangs from ceilings or comes down from them, and the flap in the door. */
 export const OVERHEAD_RULES = {
   chandelier: {
@@ -66,11 +76,14 @@ export const OVERHEAD_RULES = {
     shapes: (g) => LANTERNS.flatMap(({ dx, up, r }): Shape[] => [[g.x + dx, CEILING, g.x + dx, g.y - up - r, 3], disc(g.x + dx, g.y - up - r, r)]),
   },
   flowers: {
-    shapes: (g) => ([[-62, 0], [62, 30]] as const).flatMap(([dx, up]): Shape[] => [
-      [g.x + dx, CEILING, g.x + dx, g.y - up - 100, 3],
-      [g.x + dx - 32, g.y - up - 60, g.x + dx + 32, g.y - up - 60, 22],
-      [g.x + dx - 16, g.y - up - 20, g.x + dx + 16, g.y - up - 20, 19],
-    ]),
+    shapes(g) {
+      const rim = g.y - PLANT.rim;
+      return [
+        ...[-1, 1].map((side): Shape => [g.x, CEILING, g.x + side * (PLANT.half - 6), rim, 3]),
+        [g.x - 60, rim - 16, g.x + 60, rim - 16, 24], [g.x - 42, rim + 16, g.x + 42, rim + 16, 22],
+        ...PLANT.vines.map(({ from, to: [x, down] }): Shape => [g.x + from, rim, g.x + x, rim + down + 10, 11]),
+      ];
+    },
   },
   pinata: {
     shapes(g, time) {

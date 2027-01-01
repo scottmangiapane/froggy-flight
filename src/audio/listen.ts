@@ -315,7 +315,7 @@ export class Listener {
       case 'motorbike': {
         const { revving, up, along } = bikePose(g, now);
         on('rev', revving, 'rev');
-        on('land', along > 0 && up === 0, 'thud', 0.6, g.x - along - 150);
+        on('land', along > 0 && up === 0, 'thud', 0.6, g.x - along - 205);
         break;
       }
       case 'tyre': {

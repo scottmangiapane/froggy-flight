@@ -248,7 +248,7 @@ function bounce(run: Run): void {
         run.bounces++;
         // Which sets off the alarm.
         if (b.kind === 'mattress') {
-          for (const g of world.gadgets) if (g.kind === 'car' && Math.abs(g.x - plane.x) < 300) g.startledAt = world.time;
+          for (const g of world.gadgets) if (g.kind === 'car' && Math.abs(g.x - plane.x) < 400) g.startledAt = world.time;
         }
       }
       b.hitAt = world.time;

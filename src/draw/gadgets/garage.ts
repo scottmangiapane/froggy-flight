@@ -17,7 +17,7 @@ const RUBBER = '#23233a';
 const OVERALLS = ['#3d6fb4', '#4a7c59', '#7a5c99'] as const;
 
 /** How far along from the middle of the car their chest is, and how far up. */
-const MECHANIC = { chest: 86, up: 36 };
+const MECHANIC = { chest: 165, up: 46 };
 
 /** So that tyres stand out in the dark, as everything's nearly black. */
 const tread = (dark: boolean) => (dark ? '#3a4470' : '#4a4a68');
@@ -52,14 +52,14 @@ const drawCar: Artist = (ctx, g, { p, dark, now }) => {
   const steel = night('#c9d2e8', dark);
   // A puddle of oil, which has been somebody's next job for a while.
   ctx.fillStyle = dark ? '#05060f' : blend(p.floor, INK, 0.6);
-  oval(ctx, x - 10, FLOOR + 1, 62, 5);
+  oval(ctx, x - 10, FLOOR + 1, 90, 5);
   // A long, square body with a cabin that goes right to the back.
   ctx.lineJoin = 'round';
-  const cabin: Point[] = [at(-89, 96), at(-53, 166), at(175, 166), at(190, 96)];
+  const cabin: Point[] = [at(-133, 146), at(-80, 249), at(262, 249), at(285, 146)];
   ctx.lineWidth = 12;
   for (const color of [p.solid, paint]) {
     ctx.fillStyle = ctx.strokeStyle = color;
-    box(ctx, x - 199, FLOOR - 99, 396, 74, [19, 13, 11, 11]);
+    box(ctx, x - 299, FLOOR - 150, 594, 112, [28, 20, 16, 16]);
     if (color === p.solid) ctx.stroke();
     ctx.fill();
     if (color === p.solid) outline(ctx, cabin);
@@ -67,14 +67,14 @@ const drawCar: Artist = (ctx, g, { p, dark, now }) => {
   }
   // Windows.
   ctx.fillStyle = p.solid;
-  polygon(ctx, [at(-72, 102), at(-43, 160), at(168, 160), at(179, 102)]);
+  polygon(ctx, [at(-116, 152), at(-70, 241), at(253, 241), at(271, 152)]);
   ctx.fillStyle = dark ? '#33406b' : '#d6f0ff';
-  polygon(ctx, [at(-63, 107), at(-39, 155), at(26, 155), at(26, 107)]);
-  polygon(ctx, [at(36, 107), at(36, 155), at(102, 155), at(102, 107)]);
-  polygon(ctx, [at(112, 107), at(112, 155), at(163, 155), at(172, 107)]);
+  polygon(ctx, [at(-103, 159), at(-65, 234), at(39, 234), at(39, 159)]);
+  polygon(ctx, [at(53, 159), at(53, 234), at(153, 234), at(153, 159)]);
+  polygon(ctx, [at(167, 159), at(167, 234), at(246, 234), at(260, 159)]);
   // A frog on the dashboard, nodding.
   const nod = Math.sin(now * 2.2) * 1.2 + (since < 2.5 ? Math.sin(since * 19) * 7 * (1 - since / 2.5) : 0);
-  const [fx, fy] = at(-30, 123);
+  const [fx, fy] = at(-52, 175);
   ctx.fillStyle = dark ? '#3d7a4b' : '#4cb963';
   oval(ctx, fx, fy + 11, 9, 7);
   oval(ctx, fx + nod * 0.7, fy, 12, 9);
@@ -83,60 +83,60 @@ const drawCar: Artist = (ctx, g, { p, dark, now }) => {
   for (const side of [-1, 1]) circle(ctx, fx + nod + side * 6 - 1, fy - 8, 2.2);
   // A headrest, and bags piled up in the back.
   ctx.fillStyle = p.solid;
-  box(ctx, x + 6, FLOOR - 138, 17, 33, [7, 7, 0, 0]);
+  box(ctx, x + 9, FLOOR - 211, 25, 54, [10, 10, 0, 0]);
   ctx.fill();
-  box(ctx, x + 72, FLOOR - 138, 17, 33, [7, 7, 0, 0]);
+  box(ctx, x + 120, FLOOR - 211, 25, 54, [10, 10, 0, 0]);
   ctx.fill();
   ctx.fillStyle = night('#c98f55', dark);
-  ctx.fillRect(x + 116, FLOOR - 131, 30, 24);
+  ctx.fillRect(x + 173, FLOOR - 196, 44, 37);
   ctx.fillStyle = dark ? '#4a5a94' : p.bright;
-  box(ctx, x + 140, FLOOR - 126, 27, 19, 7);
+  box(ctx, x + 207, FLOOR - 187, 42, 28, 10);
   ctx.fill();
   // Doors with handles, and a stripe.
   ctx.strokeStyle = blend(paint, INK, 0.28);
   ctx.lineWidth = 3;
   ctx.lineCap = 'butt';
-  line(ctx, [at(-70, 98), at(-66, 36), at(31, 36), at(31, 98)]);
-  line(ctx, [at(31, 36), at(84, 36), at(107, 66), at(107, 98)]);
+  line(ctx, [at(-106, 149), at(-100, 54), at(46, 54), at(46, 149)]);
+  line(ctx, [at(46, 54), at(122, 54), at(160, 102), at(160, 149)]);
   ctx.fillStyle = blend(paint, '#ffffff', dark ? 0.1 : 0.4);
-  ctx.fillRect(x - 196, FLOOR - 72, 390, 7);
+  ctx.fillRect(x - 294, FLOOR - 109, 584, 9);
   ctx.fillStyle = p.solid;
-  for (const dx of [3, 80]) {
-    box(ctx, x + dx, FLOOR - 91, 21, 7, 3);
+  for (const dx of [5, 120]) {
+    box(ctx, x + dx, FLOOR - 138, 30, 9, 4);
     ctx.fill();
   }
   // Bumpers and lights.
   ctx.fillStyle = steel;
-  for (const dx of [-212, 176]) {
-    box(ctx, x + dx, FLOOR - 46, 34, 14, 7);
+  for (const dx of [-316, 266]) {
+    box(ctx, x + dx, FLOOR - 70, 48, 19, 9.5);
     ctx.fill();
   }
   if (on) {
-    drawGlow(ctx, x - 192, FLOOR - 80, 120, '#fff3b0');
-    drawGlow(ctx, x + 192, FLOOR - 80, 80, '#ff6b6b');
+    drawGlow(ctx, x - 288, FLOOR - 121, 170, '#fff3b0');
+    drawGlow(ctx, x + 288, FLOOR - 121, 110, '#ff6b6b');
   }
   ctx.fillStyle = p.solid;
-  circle(ctx, x - 184, FLOOR - 80, 15);
-  box(ctx, x + 178, FLOOR - 94, 17, 32, 5);
+  circle(ctx, x - 276, FLOOR - 121, 21);
+  box(ctx, x + 268, FLOOR - 142, 24, 46, 6);
   ctx.fill();
   ctx.fillStyle = on ? '#fffbe0' : dark ? '#4a5a94' : '#fff3c4';
-  circle(ctx, x - 184, FLOOR - 80, 10);
+  circle(ctx, x - 276, FLOOR - 121, 15);
   ctx.fillStyle = on ? '#ff8787' : night('#e63946', dark);
-  box(ctx, x + 182, FLOOR - 90, 9, 24, 3);
+  box(ctx, x + 273, FLOOR - 137, 14, 36, 4);
   ctx.fill();
-  for (const dx of [-124, 128]) {
+  for (const dx of [-186, 192]) {
     ctx.fillStyle = p.solid;
-    circle(ctx, x + dx, FLOOR - 36, 42);
-    wheel(ctx, x + dx, FLOOR - 33, 33, 0.4, dark, steel);
+    circle(ctx, x + dx, FLOOR - 54, 61);
+    wheel(ctx, x + dx, FLOOR - 49, 49, 0.4, dark, steel);
   }
   if (!on) return;
   // Honk!
   ctx.strokeStyle = '#ffffff';
   ctx.lineCap = 'round';
   ctx.lineWidth = 5;
-  for (const [side, from] of [[-1, x - 214], [1, x + 208]] as const) {
+  for (const [side, from] of [[-1, x - 318], [1, x + 312]] as const) {
     for (const a of [-0.6, 0, 0.6]) {
-      line(ctx, [[from + side * Math.cos(a) * 12, FLOOR - 92 + Math.sin(a) * 24], [from + side * Math.cos(a) * 32, FLOOR - 92 + Math.sin(a) * 52]]);
+      line(ctx, [[from + side * Math.cos(a) * 12, FLOOR - 138 + Math.sin(a) * 24], [from + side * Math.cos(a) * 32, FLOOR - 138 + Math.sin(a) * 52]]);
     }
   }
 };
@@ -157,7 +157,7 @@ const drawMotorbike: Artist = (ctx, g, { p, dark, now, plane }) => {
   for (let i = 0; i < puffs; i++) {
     const u = (now * 1.5 + i / puffs) % 1;
     ctx.globalAlpha = (dark ? 0.3 : 0.6) * Math.sin(u * Math.PI);
-    circle(ctx, back[0] - 40 - u * 74, back[1] - 2 - u * 26, 6 + u * 13);
+    circle(ctx, back[0] - 51 - u * 80, back[1] - 5 - u * 28, 6 + u * 13);
   }
   ctx.globalAlpha = 1;
   const spin = along / WHEEL + (revving ? now * 15 : 0);
@@ -170,26 +170,26 @@ const drawMotorbike: Artist = (ctx, g, { p, dark, now, plane }) => {
   };
   ctx.lineCap = ctx.lineJoin = 'round';
   // Forks, frame and silencer.
-  thick([front, on(126, 60), bar], 12, p.solid);
-  thick([front, on(126, 60)], 5, steel);
-  thick([back, on(50, 12), on(100, 20), on(122, 62)], 15, p.solid);
-  thick([on(48, 2), on(-26, 10)], 15, p.solid);
-  thick([on(44, 2), on(-24, 10)], 7, steel);
+  thick([front, on(164, 78), bar], 14, p.solid);
+  thick([front, on(164, 78)], 6, steel);
+  thick([back, on(65, 16), on(130, 26), on(159, 81)], 18, p.solid);
+  thick([on(62, 3), on(-34, 13)], 18, p.solid);
+  thick([on(57, 3), on(-31, 13)], 9, steel);
   // Engine, with fins.
-  thick([on(62, 22), on(90, 24)], 32, p.solid);
-  for (const dy of [12, 22, 32]) thick([on(56, dy), on(94, dy + 1)], 4, steel);
+  thick([on(81, 29), on(117, 31)], 41, p.solid);
+  for (const dy of [16, 29, 42]) thick([on(73, dy), on(122, dy + 1)], 5, steel);
   // Seat and tank.
-  thick([on(-6, 54), on(48, 50)], 17, p.solid);
-  thick([on(66, 54), on(104, 56)], 36, p.solid);
-  thick([on(66, 54), on(104, 56)], 25, p.accent);
-  thick([on(66, 50), on(102, 51)], 5, p.bright);
+  thick([on(-8, 70), on(62, 65)], 21, p.solid);
+  thick([on(88, 70), on(135, 73)], 45, p.solid);
+  thick([on(88, 70), on(135, 73)], 33, p.accent);
+  thick([on(88, 65), on(132, 66)], 6, p.bright);
   // Headlamp.
-  const lamp = on(142, 68);
+  const lamp = on(184, 88);
   if (dark) drawGlow(ctx, ...lamp, 110, '#fff3b0');
   ctx.fillStyle = p.solid;
-  circle(ctx, ...lamp, 13);
+  circle(ctx, ...lamp, 16);
   ctx.fillStyle = '#fff3b0';
-  circle(ctx, ...lamp, 8);
+  circle(ctx, ...lamp, 11);
 
   // The rider: boot, leg, body, arm.
   const knee: Point = [(hip[0] + peg[0]) / 2 + mix(26, 17, up), (hip[1] + peg[1]) / 2 - mix(14, 13, up)];
@@ -379,21 +379,21 @@ function bicycle(ctx: Ctx, x0: number, y: number, p: Palette, dark: boolean, now
     ctx.lineWidth = 2;
     for (let i = 0; i < 4; i++) {
       const a = now * speed + (i * Math.PI) / 4;
-      line(ctx, [[x - Math.cos(a) * 32, y - Math.sin(a) * 32], [x + Math.cos(a) * 32, y + Math.sin(a) * 32]]);
+      line(ctx, [[x - Math.cos(a) * 47, y - Math.sin(a) * 47], [x + Math.cos(a) * 47, y + Math.sin(a) * 47]]);
     }
     ctx.strokeStyle = p.solid;
-    ctx.lineWidth = 9;
+    ctx.lineWidth = 11;
     ctx.beginPath();
-    ctx.arc(x, y, radius - 4.5, 0, Math.PI * 2);
+    ctx.arc(x, y, radius - 5.5, 0, Math.PI * 2);
     ctx.stroke();
     ctx.fillStyle = p.solid;
-    circle(ctx, x, y, 6);
+    circle(ctx, x, y, 8);
   }
   ctx.lineCap = ctx.lineJoin = 'round';
-  const crank: Point = [x0 - 4, y + 4];
-  const seat: Point = [x0 - 26, y - 46];
-  const neck: Point = [x0 + 36, y - 46];
-  for (const [color, w] of [[p.solid, 13], [paint, 7]] as const) {
+  const crank: Point = [x0 - 6, y + 6];
+  const seat: Point = [x0 - 38, y - 67];
+  const neck: Point = [x0 + 52, y - 67];
+  for (const [color, w] of [[p.solid, 16], [paint, 9]] as const) {
     ctx.strokeStyle = color;
     ctx.lineWidth = w;
     line(ctx, [[back, y], crank, neck, seat, crank]);
@@ -402,22 +402,22 @@ function bicycle(ctx: Ctx, x0: number, y: number, p: Palette, dark: boolean, now
   }
   ctx.strokeStyle = p.solid;
   ctx.lineWidth = 7;
-  line(ctx, [seat, [x0 - 29, y - 58]]);
-  line(ctx, [neck, [x0 + 33, y - 62], [x0 + 52, y - 62]]);
+  line(ctx, [seat, [x0 - 42, y - 84]]);
+  line(ctx, [neck, [x0 + 48, y - 90], [x0 + 75, y - 90]]);
   ctx.fillStyle = p.solid;
-  box(ctx, x0 - 46, y - 66, 34, 11, 5);
+  box(ctx, x0 - 67, y - 96, 48, 14, 7);
   ctx.fill();
   // Pedals, and a bell.
-  circle(ctx, ...crank, 9);
+  circle(ctx, ...crank, 12);
   ctx.lineWidth = 5;
   for (const side of [-1, 1]) {
-    const [px, py] = [crank[0] + side * 9, crank[1] + side * 20];
+    const [px, py] = [crank[0] + side * 12, crank[1] + side * 28];
     line(ctx, [crank, [px, py]]);
-    box(ctx, px - 10, py - 3.5, 20, 7, 3);
+    box(ctx, px - 13, py - 4.5, 26, 9, 4);
     ctx.fill();
   }
   ctx.fillStyle = night('#ffd43b', dark);
-  circle(ctx, x0 + 36, y - 68, 5);
+  circle(ctx, x0 + 53, y - 98, 6.5);
 }
 
 /** A bicycle, slung out of the way until the weather's better. Its wheels never quite stop. */
@@ -428,8 +428,8 @@ const drawBicycle: Artist = (ctx, g, { p, dark, now }) => {
   // Ropes and pulleys.
   ctx.strokeStyle = p.solid;
   ctx.lineWidth = 5;
-  for (const x of [g.x - 30, g.x + 38]) {
-    line(ctx, [[x, CEILING], [x, y - 58]]);
+  for (const x of [g.x - 43, g.x + 55]) {
+    line(ctx, [[x, CEILING], [x, y - 84]]);
     ctx.fillStyle = p.solid;
     box(ctx, x - 13, CEILING, 26, 12, [0, 0, 6, 6]);
     ctx.fill();
@@ -444,7 +444,7 @@ const drawBicycle: Artist = (ctx, g, { p, dark, now }) => {
 const drawBikes: Artist = (ctx, g, { p, dark, now }) => {
   ctx.strokeStyle = p.solid;
   ctx.lineWidth = 6;
-  line(ctx, [[g.x - 8, FLOOR - 38], [g.x - 22, FLOOR - 2]]);
+  line(ctx, [[g.x - 12, FLOOR - 55], [g.x - 32, FLOOR - 3]]);
   bicycle(ctx, g.x, FLOOR - BICYCLE.radius, p, dark, 0.3, p.accent);
   const { along, size } = SMALL_BIKE;
   ctx.save();
@@ -452,23 +452,23 @@ const drawBikes: Artist = (ctx, g, { p, dark, now }) => {
   ctx.scale(size, size);
   ctx.strokeStyle = p.solid;
   ctx.lineWidth = 7;
-  line(ctx, [[-8, 0], [-22, BICYCLE.radius - 2]]);
+  line(ctx, [[-12, 0], [-32, BICYCLE.radius - 4]]);
   bicycle(ctx, 0, 0, p, dark, 0.8, night(p.bright, dark));
   // A basket, with somebody's bear in it.
   ctx.fillStyle = night('#a8703f', dark);
-  circle(ctx, 70, -76, 13);
-  for (const side of [-1, 1]) circle(ctx, 70 + side * 10, -88, 5.5);
+  circle(ctx, 102, -111, 19);
+  for (const side of [-1, 1]) circle(ctx, 102 + side * 14, -128, 8);
   ctx.fillStyle = INK;
-  for (const side of [-1, 1]) circle(ctx, 70 + side * 5, -78, 2);
+  for (const side of [-1, 1]) circle(ctx, 102 + side * 7, -114, 3);
   ctx.fillStyle = p.solid;
-  polygon(ctx, [[46, -70], [96, -70], [89, -36], [53, -36]]);
+  polygon(ctx, [[67, -102], [139, -102], [129, -52], [77, -52]]);
   ctx.fillStyle = night('#e3b981', dark);
-  polygon(ctx, [[52, -65], [90, -65], [85, -41], [57, -41]]);
+  polygon(ctx, [[74, -96], [132, -96], [124, -58], [82, -58]]);
   // Streamers from the handlebar.
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 5;
   for (const [i, color] of ['#ff6b6b', '#4dabf7', '#ffd43b'].entries()) {
     ctx.strokeStyle = night(color, dark);
-    curve(ctx, [48, -60], [30 - i * 3, -60 + i * 5], [24 - i * 5 + Math.sin(now * 2 + i) * 3, -44 + i * 7]);
+    curve(ctx, [70, -88], [44 - i * 4, -88 + i * 7], [35 - i * 7 + Math.sin(now * 2 + i) * 4, -64 + i * 10]);
   }
   ctx.restore();
 };
@@ -527,7 +527,7 @@ const drawPingPong: Artist = (ctx, g, { p, dark, now, plane }) => {
   circle(ctx, x, y, ball - 3);
 };
 
-/** Lies down whoever's under the car: everyone's usual shape, but smaller, on their back with their head to the left. */
+/** Lies down whoever's under the car: everyone's usual shape and size, on their back with their head to the left. */
 function drawMechanic(ctx: Ctx, g: Gadget, p: Palette, dark: boolean, now: number): void {
   const lit = (color: string) => (dark ? blend(color, INK, 0.35) : color);
   const { skin, hair, shirt, style } = features(g.look);
@@ -536,7 +536,7 @@ function drawMechanic(ctx: Ctx, g: Gadget, p: Palette, dark: boolean, now: numbe
   // Drawn standing, with the middle of their chest at 0, 0, then tipped over.
   ctx.translate(g.x + MECHANIC.chest, FLOOR - MECHANIC.up);
   ctx.rotate(-Math.PI / 2);
-  ctx.scale(-CHILD, CHILD);
+  ctx.scale(-1, 1);
   ctx.lineCap = 'round';
   // One foot's tapping along to something.
   for (const [side, tap] of [[1, 0], [-1, Math.max(0, Math.sin(now * 8.2)) * 0.3]] as const) {
@@ -567,30 +567,30 @@ function drawMechanic(ctx: Ctx, g: Gadget, p: Palette, dark: boolean, now: numbe
   for (const [color, width] of [[p.solid, 10], [night('#c9d2e8', dark), 5]] as const) {
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
-    line(ctx, [hand, [hand[0] + 34, hand[1] - 8]]);
+    line(ctx, [hand, [hand[0] + 32, hand[1] + 8]]);
   }
   drawArm(ctx, [-27, -47], hand, -16, 0, p.solid, lit(blend(shirt, '#ffffff', 0.1)), lit(skin));
   ctx.restore();
 }
 
-/** A little round car up on a stand, and whoever's underneath it. */
+/** A little round car, with one end on a stand and the other on a ramp, and whoever's underneath it. */
 const drawRepair: Artist = (ctx, g, { p, dark, now }) => {
   const at = (dx: number, up: number): Point => [g.x + dx, FLOOR - up];
   const paint = night(p.bright, dark, 0.72);
   const steel = night('#c9d2e8', dark);
   const dome = (inset: number, bottom: number): Point[] => Array.from({ length: 31 }, (_, i): Point => {
     const u = Math.cos(Math.PI * (1 - i / 30));
-    return at(10 + (88 - inset) * u, Math.max(bottom, 100 + (84 - inset) * Math.sqrt(1 - u * u)));
+    return at(17 + (159 - inset) * u, Math.max(bottom, 150 + (131 - inset) * Math.sqrt(1 - u * u)));
   });
   // A worklight on the floor under it, which spills out all round.
-  const [lampX, lampY] = at(-46, 20);
+  const [lampX, lampY] = at(-42, 20);
   if (dark) {
-    const glow = ctx.createRadialGradient(lampX, lampY, 6, lampX, lampY, 250);
+    const glow = ctx.createRadialGradient(lampX, lampY, 6, lampX, lampY, 330);
     glow.addColorStop(0, 'rgba(255, 243, 176, 0.75)');
     glow.addColorStop(0.4, 'rgba(255, 243, 176, 0.32)');
     glow.addColorStop(1, 'rgba(255, 243, 176, 0)');
     ctx.fillStyle = glow;
-    ctx.fillRect(lampX - 250, FLOOR - 270, 500, 270);
+    ctx.fillRect(lampX - 330, FLOOR - 350, 660, 350);
   }
   ctx.fillStyle = p.solid;
   box(ctx, lampX - 15, FLOOR - 8, 30, 8, 3);
@@ -602,63 +602,67 @@ const drawRepair: Artist = (ctx, g, { p, dark, now }) => {
   for (const dx of [-6, 3]) ctx.fillRect(lampX + dx, lampY - 12, 3, 24);
   // Whoever's mending it, on a board with castors, with a spanner in their hand.
   ctx.fillStyle = p.solid;
-  box(ctx, g.x - 10, FLOOR - 12, 190, 6, 3);
+  box(ctx, g.x + 35, FLOOR - 13, 270, 7, 3);
   ctx.fill();
-  for (const dx of [4, 120, 166]) circle(ctx, ...at(dx, 4), 4.5);
+  for (const dx of [49, 110, 291]) circle(ctx, ...at(dx, 5), 5);
   drawMechanic(ctx, g, p, dark, now);
-  // Its stand, and the wheel that's still on.
+  // Its stand.
   ctx.fillStyle = p.solid;
-  polygon(ctx, [at(-98, 62), at(-82, 62), at(-68, 0), at(-112, 0)]);
+  polygon(ctx, [at(-177, 86), at(-153, 86), at(-135, 0), at(-195, 0)]);
   ctx.fillStyle = night('#e63946', dark);
-  polygon(ctx, [at(-94, 58), at(-86, 58), at(-76, 6), at(-104, 6)]);
+  polygon(ctx, [at(-172, 80), at(-158, 80), at(-142, 6), at(-188, 6)]);
   // Bonnet up, on a prop.
+  ctx.lineCap = 'round';
   ctx.strokeStyle = steel;
   ctx.lineWidth = 4;
-  line(ctx, [at(-120, 118), at(-104, 172)]);
+  line(ctx, [at(-216, 178), at(-198, 246)]);
   ctx.strokeStyle = p.solid;
   ctx.lineWidth = 15;
-  line(ctx, [at(-68, 124), at(-128, 196)]);
+  line(ctx, [at(-125, 186), at(-230, 275)]);
   ctx.strokeStyle = paint;
   ctx.lineWidth = 7;
-  line(ctx, [at(-68, 124), at(-128, 196)]);
+  line(ctx, [at(-125, 186), at(-230, 275)]);
   // What's under it.
   ctx.fillStyle = p.solid;
-  box(ctx, g.x - 130, FLOOR - 134, 48, 24, [7, 7, 0, 0]);
+  box(ctx, g.x - 237, FLOOR - 207, 92, 40, [9, 9, 0, 0]);
   ctx.fill();
   ctx.fillStyle = steel;
-  for (const dx of [-122, -108, -94]) ctx.fillRect(g.x + dx, FLOOR - 128, 7, 12);
+  for (const dx of [-227, -211, -195, -179, -163]) ctx.fillRect(g.x + dx, FLOOR - 200, 8, 18);
   for (const [grow, color] of [[0, p.solid], [6, paint]] as const) {
     ctx.fillStyle = color;
-    polygon(ctx, dome(grow, 80));
-    box(ctx, g.x - 148 + grow, FLOOR - 120 + grow, 296 - grow * 2, 72 - grow * 2, [26 - grow, 34 - grow, 18 - grow, 18 - grow]);
+    polygon(ctx, dome(grow, 118));
+    box(ctx, g.x - 270 + grow, FLOOR - 182 + grow, 540 - grow * 2, 114 - grow * 2, [42 - grow, 56 - grow, 28 - grow, 28 - grow]);
     ctx.fill();
   }
   ctx.fillStyle = p.solid;
-  polygon(ctx, dome(16, 112));
+  polygon(ctx, dome(19, 170));
   ctx.fillStyle = dark ? '#33406b' : '#d6f0ff';
-  polygon(ctx, dome(22, 117));
+  polygon(ctx, dome(25, 176));
   ctx.fillStyle = p.solid;
-  ctx.fillRect(g.x + 6, FLOOR - 166, 8, 52);
+  ctx.fillRect(g.x + 12, FLOOR - 258, 10, 86);
   // Door, handle, lamp and bumpers.
   ctx.strokeStyle = blend(paint, INK, 0.28);
   ctx.lineWidth = 3;
-  line(ctx, [at(-52, 108), at(-48, 60), at(48, 60), at(54, 108)]);
+  line(ctx, [at(-94, 166), at(-87, 88), at(82, 88), at(94, 166)]);
   ctx.fillStyle = p.solid;
-  box(ctx, g.x + 26, FLOOR - 102, 20, 7, 3);
+  box(ctx, g.x + 46, FLOOR - 155, 30, 9, 4);
   ctx.fill();
-  circle(ctx, ...at(-130, 88), 13);
+  circle(ctx, ...at(-239, 134), 21);
   ctx.fillStyle = dark ? '#4a5a94' : '#fff3c4';
-  circle(ctx, ...at(-130, 88), 8);
+  circle(ctx, ...at(-239, 134), 15);
   ctx.fillStyle = steel;
-  for (const dx of [-160, 128]) {
-    box(ctx, g.x + dx, FLOOR - 68, 32, 12, 6);
+  for (const dx of [-290, 242]) {
+    box(ctx, g.x + dx, FLOOR - 100, 48, 19, 9.5);
     ctx.fill();
   }
-  // The empty arch, and the back wheel.
+  // The empty arch, then the back wheel on its ramp.
   ctx.fillStyle = p.solid;
-  polygon(ctx, Array.from({ length: 13 }, (_, i): Point => at(-90 + Math.cos((i / 12) * Math.PI) * 36, 48 + Math.sin((i / 12) * Math.PI) * 36)));
-  circle(ctx, ...at(94, 36), 40);
-  wheel(ctx, ...at(94, 33), 32, 0.4, dark, steel);
+  polygon(ctx, Array.from({ length: 13 }, (_, i): Point => at(-165 + Math.cos((i / 12) * Math.PI) * 60, 68 + Math.sin((i / 12) * Math.PI) * 60)));
+  circle(ctx, ...at(185, 78), 59);
+  polygon(ctx, [at(124, 0), at(147, 28), at(223, 28), at(246, 0)]);
+  ctx.fillStyle = night('#e63946', dark);
+  polygon(ctx, [at(135, 6), at(150, 22), at(220, 22), at(235, 6)]);
+  wheel(ctx, ...at(185, 74), 47, 0.4, dark, steel);
 };
 
 /** The big door out, seen end on, coming down on its roller. */

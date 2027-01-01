@@ -2,14 +2,14 @@ import { clamp01 } from '../../maths.ts';
 import type { Gadget } from '../../world/gadgets/gadget.ts';
 import { flapPose } from '../../world/gadgets/garden.ts';
 import {
-  fanPlanes, LADDER, ladderPose, LANTERNS, pinataAngle, RING, ringAngle, SCREEN, screenY, YOYO, yoyoPose,
+  fanPlanes, LADDER, ladderPose, LANTERNS, pinataAngle, PLANT, RING, ringAngle, SCREEN, screenY, YOYO, yoyoPose,
 } from '../../world/gadgets/overhead.ts';
 import { CEILING, CHILD } from '../../world/space.ts';
 import { blend, CORD_IN_DARK, INK, moonlit, night, whiteIn } from '../palettes.ts';
 import { blinking, drawArm, drawHead, features, hairIn, skinIn } from '../people.ts';
 import { drawPupHead } from '../pets.ts';
 import { box, circle, type Ctx, curve, drawGlow, line, outline, oval, type Point, polygon } from '../shapes.ts';
-import { type Artist, frightened, type GadgetArt, type Light, star } from './kit.ts';
+import { type Artist, frightened, type GadgetArt, inked, type Light, star } from './kit.ts';
 
 /** What hangs from ceilings and fills doorways: how it looks. */
 
@@ -172,42 +172,86 @@ const drawLanterns: Artist = (ctx, g, { p, dark, now }) => {
   });
 };
 
-const drawFlowers: Artist = (ctx, g, { p, dark, now }) => {
-  for (const [dx, up] of [[-62, 0], [62, 30]] as const) {
-    const y = g.y - up;
-    const sway = Math.sin(now * 1.3 + dx) * 3;
+/** Leaves growing out of the bowl, from the back to the front: where each starts, which way it points (0 is up), and how long it is. */
+const LEAVES = [
+  [-40, -4, -0.95, 54], [40, -4, 0.95, 52], [-22, -4, -0.42, 58], [24, -4, 0.46, 55], [1, -4, 0.03, 60],
+  [-52, 0, -1.5, 44], [53, 0, 1.45, 42], [-33, 2, -0.72, 42], [33, 2, 0.78, 40], [-11, 2, -0.26, 43], [13, 2, 0.32, 41],
+] as const;
+
+/** A plant in a wide bowl. Its leaves are big and point every way, and its vines are different lengths: anything neat and round looked like hair. */
+const drawHangingPlant: Artist = (ctx, g, { p, dark, now }) => {
+  const rim = g.y - PLANT.rim;
+  const greens = [night('#2f9152', dark), night('#4cb963', dark)] as const;
+  const vein = night('#a5e08f', dark);
+  const leaf = (x: number, y: number, angle: number, length: number, color: string) => {
+    const half = length * 0.5;
     ctx.save();
-    ctx.translate(g.x + dx, 0);
-    ctx.strokeStyle = p.solid;
-    ctx.lineWidth = 5;
-    ctx.lineCap = 'butt';
-    line(ctx, [[0, CEILING], [0, y - 112]]);
-    line(ctx, [[-42, y - 48], [0, y - 112], [42, y - 48]]);
-    ctx.fillStyle = p.solid;
-    for (const [lx, ly, r] of [[-27, -62, 21], [0, -68, 26], [27, -62, 21]] as const) circle(ctx, lx, y + ly, r);
-    ctx.fillStyle = night('#4cb963', dark);
-    for (const [lx, ly, r] of [[-27, -62, 17], [0, -68, 22], [27, -62, 17]] as const) circle(ctx, lx, y + ly, r);
-    ctx.fillRect(-34, y - 60, 68, 14);
-    ['#ff8fab', '#ffd43b', '#ffffff', '#ff8fab'].forEach((color, i) => {
-      const [fx, fy] = [[-31, -64], [-11, -77], [11, -67], [31, -63]][i] as [number, number];
-      ctx.fillStyle = night(color, dark);
-      for (const [px, py] of [[-5, 0], [5, 0], [0, -5], [0, 5]] as const) circle(ctx, fx + px, y + fy + py, 5);
-      ctx.fillStyle = night('#ff9f1c', dark);
-      circle(ctx, fx, y + fy, 3.5);
-    });
-    ctx.fillStyle = p.solid;
-    polygon(ctx, [[-48, y - 50], [48, y - 50], [30, y], [-30, y]]);
-    ctx.fillStyle = night('#c98d5f', dark);
-    polygon(ctx, [[-40, y - 44], [40, y - 44], [26, y - 6], [-26, y - 6]]);
-    // Trailing over the edge.
-    ctx.lineCap = 'round';
-    for (const [color, w] of [[p.solid, 12], [night('#4cb963', dark), 5]] as const) {
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(-half * 1.35, -length * 0.12, -half * 0.75, -length * 0.72, 0, -length);
+    ctx.bezierCurveTo(half * 0.75, -length * 0.72, half * 1.35, -length * 0.12, 0, 0);
+    ctx.closePath();
+    inked(ctx, p, color);
+    ctx.strokeStyle = vein;
+    ctx.lineWidth = 2.5;
+    line(ctx, [[0, -length * 0.2], [0, -length * 0.68]]);
+    ctx.restore();
+  };
+  ctx.save();
+  ctx.translate(g.x, rim);
+  ctx.lineCap = 'butt';
+  ctx.lineJoin = 'round';
+  // Both cords go to one hook.
+  ctx.strokeStyle = p.solid;
+  ctx.lineWidth = 5;
+  for (const side of [-1, 1]) line(ctx, [[0, CEILING - rim], [side * (PLANT.half - 6), 2]]);
+  ctx.fillStyle = p.solid;
+  box(ctx, -13, CEILING - rim, 26, 9, [0, 0, 5, 5]);
+  ctx.fill();
+  LEAVES.forEach(([x, y, angle, length], i) => leaf(x, y, angle + Math.sin(now * 1.1 + i * 1.7) * 0.03, length, greens[i < 5 ? 0 : 1]));
+  // The bowl, with a plain stripe: a row of triangles looked like teeth.
+  const { half } = PLANT;
+  const bowl = (inset: number) => {
+    ctx.beginPath();
+    ctx.moveTo(-half + inset, 0);
+    ctx.bezierCurveTo(-half + 4 + inset, 30 - inset, -36, 42 - inset, -20, 42 - inset);
+    ctx.lineTo(20, 42 - inset);
+    ctx.bezierCurveTo(36, 42 - inset, half - 4 - inset, 30 - inset, half - inset, 0);
+    ctx.closePath();
+  };
+  ctx.fillStyle = p.solid;
+  bowl(0);
+  ctx.fill();
+  ctx.fillStyle = night('#e08a5b', dark);
+  bowl(6);
+  ctx.fill();
+  ctx.fillStyle = night('#fff3df', dark);
+  polygon(ctx, [[-54, 17], [54, 17], [49, 24], [-49, 24]]);
+  ctx.fillStyle = p.solid;
+  box(ctx, -half - 5, -6, half * 2 + 10, 14, 6);
+  ctx.fill();
+  ctx.fillStyle = night('#f2a679', dark);
+  box(ctx, -half, -2, half * 2, 5, 2.5);
+  ctx.fill();
+  // Vines trailing over the edge, with a leaf to each side in turn.
+  PLANT.vines.forEach(({ from, to: [x, down] }, i) => {
+    const sway = (Math.sin(now * 1.3 + i * 2) * 4 * down) / 66;
+    const at = (t: number): Point => [from + (x + sway - from) * t * t, -2 + (down + 2) * t];
+    for (const [color, w] of [[p.solid, 11], [greens[0], 4.5]] as const) {
       ctx.strokeStyle = color;
       ctx.lineWidth = w;
-      for (const [lx, h] of [[-36, 30], [37, 22]] as const) line(ctx, [[lx, y - 52], [lx + sway * 0.4, y - 50 + h * 0.6], [lx + sway, y - 50 + h]]);
+      line(ctx, [0, 0.35, 0.7, 1].map(at));
     }
-    ctx.restore();
-  }
+    const count = Math.round(down / 22);
+    for (let k = 0; k < count; k++) {
+      const side = (k + i) % 2 ? 1 : -1;
+      leaf(...at((k + 0.35) / count), side * 2, 27, greens[k % 2]!);
+    }
+    leaf(...at(0.96), Math.PI - (x - from) * 0.012, 28, greens[1]);
+  });
+  ctx.restore();
 };
 
 const drawPinata: Artist = (ctx, g, { p, dark, now }) => {
@@ -505,7 +549,7 @@ const drawLadder: Artist = (ctx, g, { p, dark, now }) => {
 export const OVERHEAD_ART = {
   chandelier: drawChandelier,
   lanterns: drawLanterns,
-  flowers: drawFlowers,
+  flowers: drawHangingPlant,
   pinata: drawPinata,
   exitsign: drawExitSign,
   rings: drawRings,

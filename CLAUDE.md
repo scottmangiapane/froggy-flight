@@ -132,6 +132,14 @@ Art on walls is one thing you'd know at a glance, with two or three small detail
 Outlines are the same thickness all round. For anything but circles, ovals and boxes, stroke the shape itself with round joins:
 a slightly bigger copy drawn behind comes out thick in some places and thin in others. Details inside stop exactly at the edges.
 
+## People
+
+Everyone's drawn at one of two sizes: full size, or `CHILD`. The mechanic under the car was once child-sized by mistake, to fit under it, and plainly looked wrong.
+If someone doesn't fit, change what they're next to. Cars have to look as if a grown-up could get in: both were once only half as tall as people, and looked like toys.
+The same goes for other things people use: a bicycle's saddle is level with their hips, and the tyre being pumped up is as big as the cars' wheels. If one grows, compare it with the rest of its room.
+Anything round and neat on top of something round looks like a head of hair, as the hanging plant did twice. Big leaves that point every way don't.
+Hands are plain circles. Only whoever's grabbing at the plane has fingers (`open` in `drawArm`), so that fingers always mean danger.
+
 ## Fading
 
 Something solid only fades if it comes or goes with nothing in the way to hide it, like the sheep, or the cat behind its flap.
@@ -216,7 +224,10 @@ with a bug just outside. Doors always swing away from the plane: swung towards i
 ## The garage
 
 One house in every three ends with one (dealt from `garages`, like dark rooms), and it's never found anywhere else, as its big door leads outside.
-It always has a car first (`mustHave`). Only the `mattress` on its roof bounces, and touching the car is a crash, because anything that bounces has to look soft or springy.
+It always has a car first (`mustHave`). Both cars are about as tall as they can be: 280 to 290, which leaves about 205 over the top.
+Making them half as big again left the family's car no harder (a fallible test player hit about 2% of them either way), and took the one being mended from about 4% to 10%.
+Only the `mattress` on its roof bounces, and touching the car is a crash, because anything that bounces has to look soft or springy.
+Bicycles are nearly as tall as the gap `pairUp` needs, so they rarely have anything hung over them. One on the ceiling, like the hanging plant, never goes above 340, as its top would be through the ceiling.
 Tyres are never bouncy, as the one that's being pumped up is deadly.
 The door starts down as you get near and always stops with room to get under, so being late is only tighter, never impossible.
 It stops low (a gap of 190, down to 160), which needs about 700 between it and the vent before it: any closer and a plane that's still high can't dive in time.

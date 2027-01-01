@@ -41,10 +41,14 @@ function pickHanging(w: World): Hanging {
   return choices[Math.floor(w.rng() * choices.length)]!;
 }
 
-/** Hangs something as low as bottom. */
-export function addHanging(w: World, centre: number, bottom: number): void {
+/** Hangs something as low as bottom. Most are 190 wide: with room to grow, anything wider is moved along, and how much wider it is comes back. */
+export function addHanging(w: World, centre: number, bottom: number, roomToGrow = false): number {
   const kind = pickHanging(w);
   w.lastHung = kind;
+  const wider = roomToGrow && kind === 'bicycle' ? 86 : 0;
+  centre += wider / 2;
+  // Any higher, and these would be through the ceiling.
+  if (kind === 'bicycle' || kind === 'flowers') bottom = Math.max(bottom, 340);
   if (kind === 'beam') {
     w.solids.push({ kind, x: centre - 98, y: CEILING, w: 46, h: bottom - 34 - CEILING }, { kind, x: centre + 52, y: CEILING, w: 46, h: bottom - CEILING });
   } else if (kind === 'pipes') {
@@ -56,6 +60,7 @@ export function addHanging(w: World, centre: number, bottom: number): void {
   } else {
     w.gadgets.push(newGadget({ kind, x: centre, y: bottom, size: 0, period: 2.8, phase: w.rng(), look: Math.floor(w.rng() * LOOKS) }));
   }
+  return wider;
 }
 
 /** Height of kitchen worktops. */

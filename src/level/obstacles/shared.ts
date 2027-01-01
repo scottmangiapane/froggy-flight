@@ -74,10 +74,10 @@ export const SHARED_OBSTACLES = {
       // Room to duck after the vent's lift: more than for a lamp, as these are wider.
       const bottom = lowEnough(range(mix(300, 365, d), mix(345, 430, d)));
       const x = vent(undefined, true) + 175 + Math.max(0, bottom - 370) * 1.2;
-      addHanging(w, x + 95, bottom);
-      if (rng() < 0.5) bug(x + 95, bottom + range(75, 105));
-      else bug(x + 270, bottom + range(70, 110));
-      finish(x + 190, mix(190, 90, d));
+      const wider = addHanging(w, x + 95, bottom, true);
+      if (rng() < 0.5) bug(x + 95 + wider / 2, bottom + range(75, 105));
+      else bug(x + 270 + wider, bottom + range(70, 110));
+      finish(x + 190 + wider, mix(190, 90, d));
     },
   },
   weave: {
@@ -87,15 +87,15 @@ export const SHARED_OBSTACLES = {
       // Down under one, then straight up over the other, so no height does for both.
       const bottom = range(mix(350, 370, d), mix(380, 410, d));
       const x = vent() + 175;
-      addHanging(w, x + 95, bottom);
+      const wider = addHanging(w, x + 95, bottom, true);
       const height = range(mix(225, 255, d), mix(250, 290, d));
       const { theme } = w.rooms[w.rooms.length - 1]!;
       const [kind, width] = TALL[theme] ?? ['bookcase', 110];
-      const at = x + 190 + mix(330, 270, d);
+      const at = x + 190 + wider + mix(330, 270, d);
       w.solids.push({ kind, x: at, y: FLOOR - height, w: width, h: height, look: Math.floor(at) % 4 });
       // Ducking takes most of a slow plane's height, so there's a vent in the gap to climb out on.
       w.vents.push({ x: at - 170, w: 140, strength: mix(430, 400, d) });
-      bug(x + 215, bottom + range(60, 85));
+      bug(x + 215 + wider, bottom + range(60, 85));
       // It's a long way since the first vent.
       w.hadVent = false;
       finish(at + width);

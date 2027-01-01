@@ -2,8 +2,8 @@ import { clamp01, scatter } from '../maths.ts';
 import { BOOK_RADIUS, CASE_WIDTH, type Domino, DOMINO_WOBBLE, dominoPoses, dominoSway, flungBooks } from '../world/dominoes.ts';
 import { DISH_RADIUS, dishPose, type Dishwasher } from '../world/people.ts';
 import {
-  BALL_RADIUS, ballPose, catBookPose, cuckooPose, DRYER_REACH, dryerPose, type Performer, performerPose, PILLOW_RADIUS, pillowChild,
-  pillowPose, PLATE_RADIUS, TOSS, TUCKED,
+  BALL_RADIUS, ballPose, catBookPose, cuckooPose, DRYER_REACH, dryerPose, LIFTER_HEAD, type Performer, performerPose,
+  PILLOW_RADIUS, pillowChild, pillowPose, PLATE_RADIUS, TOSS, TUCKED,
 } from '../world/performers.ts';
 import { CEILING, CHILD, FLOOR, LOOKS } from '../world/space.ts';
 import { drawCat } from './animals.ts';
@@ -90,10 +90,9 @@ const PERFORMERS: Record<Performer['kind'], (ctx: Ctx, a: Performer, stage: Stag
     box(ctx, a.x - 82, a.y - 38, 128, 38, [12, 20, 12, 12]);
     ctx.fill();
     ctx.save();
-    ctx.translate(a.x + 72, a.y - 27);
+    ctx.translate(a.x + LIFTER_HEAD.along, a.y - LIFTER_HEAD.up);
     ctx.rotate(Math.PI / 2);
-    ctx.scale(0.86, 0.86);
-    const seen = crashFace(plane, a.x + 72, a.y - 27, a.look);
+    const seen = crashFace(plane, a.x + LIFTER_HEAD.along, a.y - LIFTER_HEAD.up, a.look);
     const push = Math.cos((worldTime / a.period + a.phase) * Math.PI * 2 - Math.PI / 2) > 0;
     drawHead(ctx, 0, skin, hair, look.style === 1, {
       mouth: startled ? 'gasp' : push ? 'frown' : 'smile',
@@ -627,11 +626,11 @@ export function drawDominoes(ctx: Ctx, o: Domino, p: Palette, dark: boolean, pla
   const reach: Point = [o.x + 86 - letGo * 14, FLOOR - o.height + 12 - letGo * 30 + wave * letGo];
   const settled = falling < 0 ? 0 : 1 - flail;
   const near = (from: number, to: number) => from + (to - from) * settled;
-  drawArm(ctx, [o.x + 27, o.y - 47], [near(reach[0], o.x + 31), near(reach[1], o.y - 74)], -8, 0.8 * (1 - settled), p.solid, sleeve, hand);
+  drawArm(ctx, [o.x + 27, o.y - 47], [near(reach[0], o.x + 31), near(reach[1], o.y - 74)], -8, 0, p.solid, sleeve, hand);
   drawArm(
     ctx, [o.x - 27, o.y - 47],
     [near(o.x - 42 - flail * 34, o.x - 31), near(o.y + 40 - flail * 105 - wave, o.y - 74)],
-    -12, flail * (1 - settled), p.solid, sleeve, hand,
+    -12, 0, p.solid, sleeve, hand,
   );
   ctx.restore();
 }

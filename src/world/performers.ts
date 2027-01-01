@@ -5,6 +5,9 @@ import { cycle, FLOOR } from './space.ts';
 
 /** People with something to do. */
 
+/** Where the head of whoever's lifting weights is, from the middle of the bench and above it. */
+export const LIFTER_HEAD = { along: 78, up: 33 };
+
 /**
  * Someone busy doing the same thing over and over: working out, painting,
  * jumping on the bed. They never go for the plane.

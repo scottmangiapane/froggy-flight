@@ -12,7 +12,7 @@ export const ALARM_SECONDS = 3.6;
 export const alarmOn = (g: Gadget, time: number): boolean =>
   time - g.startledAt < ALARM_SECONDS && ((time - g.startledAt) * 2.4) % 1 < 0.55;
 
-export const WHEEL = 36;
+export const WHEEL = 47;
 
 /** Seconds a motorbike revs for as you come near, and rides at you for, and how fast. */
 const RIDE = { rev: 0.5, seconds: 1.25, speed: 250 };
@@ -29,27 +29,27 @@ export function bikePose(g: Gadget, time: number) {
   const up = ease(clamp01(riding / 0.3)) * (1 - ease(clamp01(slowing / 0.35)));
   /** How far it's ridden, getting up to speed and then braking. */
   const along = RIDE.speed * ((riding < 0.3 ? (riding * riding) / 0.6 : riding - 0.15) + slowing - slowing * slowing);
-  const angle = up * (1.02 + Math.sin(time * 5) * 0.05);
+  const angle = up * (0.9 + Math.sin(time * 5) * 0.05);
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   const shake = Math.sin(time * 60) * (revving ? 2 : 0.8);
   /** A point on the bike, so far ahead of its back wheel and above it. */
   const on = (ahead: number, above: number): Spot =>
     [g.x + along + ahead * cos - above * sin, FLOOR - WHEEL - ahead * sin - above * cos + (above > 0 ? shake : 0)];
   const from = ([x, y]: Spot, dx: number, dy: number): Spot => [x + dx, y - dy];
-  const hip = from(on(28, 66), 4 * up, 24 * up);
+  const hip = from(on(40, 84), 4 * up, 12 * up);
   const shoulder = from(hip, mix(48, -24, up), mix(52, 71, up));
   const head = from(shoulder, mix(22, 5, up), mix(30, 37, up));
-  return { up, revving, along, angle, on, hip, shoulder, head, front: on(158, 0), bar: on(112, 78), peg: on(58, 6) };
+  return { up, revving, along, angle, on, hip, shoulder, head, front: on(205, 0), bar: on(146, 101), peg: on(74, 8) };
 }
 
 /** A tyre being pumped up until it gets away. */
 export const TYRE = {
-  radius: 34,
+  radius: 46,
   pump: 2,
   hops: 2,
   speed: 190,
   /** Where it's pumped up, from the child doing it. */
-  from: -78,
+  from: -90,
   /** A whole turn, with hops this high. */
   cycle: (height: number): number => TYRE.pump + TYRE.hops * airTime(height * 4) + 0.5,
 };
@@ -79,22 +79,22 @@ export const engineAngle = (g: Gadget, time: number): number => Math.sin(beat(g,
 export const ENGINE = { half: 50, height: 88 };
 
 /** A bicycle slung from the ceiling: how far apart its wheels are, each side of its middle, and how big. */
-export const BICYCLE = { apart: 57, radius: 38 };
+export const BICYCLE = { apart: 83, radius: 55 };
 
 /** Everything solid about a bicycle this big, with its wheels' hubs at this height. */
 const bicycleShapes = (x: number, hub: number, size = 1): Shape[] => {
   const at = (dx: number, dy: number): Spot => [x + dx * size, hub + dy * size];
   const { apart, radius } = BICYCLE;
   return [
-    disc(...at(-apart, 0), radius * size), disc(...at(apart, 0), radius * size), [...at(-30, -22), ...at(34, -22), 22 * size],
+    disc(...at(-apart, 0), radius * size), disc(...at(apart, 0), radius * size), [...at(-44, -32), ...at(50, -32), 32 * size],
     // Its pedals.
-    [...at(-20, 24), ...at(12, 24), 4 * size],
-    [...at(-38, -60), ...at(-20, -60), 6 * size], [...at(38, -62), ...at(38, -40), 6 * size],
+    [...at(-30, 35), ...at(18, 35), 5 * size],
+    [...at(-59, -89), ...at(-27, -89), 7 * size], [...at(54, -89), ...at(54, -58), 7 * size],
   ];
 };
 
 /** Where the child's bike is, next to the grown-up's, and how much smaller. */
-export const SMALL_BIKE = { along: 172, size: 0.7 };
+export const SMALL_BIKE = { along: 250, size: 0.7 };
 
 /** A game of ping pong: half the table and how high it is, where the players stand, and where they hit the ball. */
 export const PING_PONG = { half: 156, table: 112, player: 230, hitX: 168, hitUp: 272, ball: 11, paddle: 21 };
@@ -144,20 +144,22 @@ export const GARAGE_RULES = {
   car: {
     // Only what's on the roof is soft.
     shapes: (g) => [
-      [g.x - 172, FLOOR - 72, g.x + 168, FLOOR - 72, 33], [g.x - 180, FLOOR - 42, g.x + 176, FLOOR - 42, 23],
-      [g.x - 38, FLOOR - 146, g.x + 152, FLOOR - 146, 25], [g.x - 62, FLOOR - 118, g.x + 168, FLOOR - 118, 20],
+      [g.x - 265, FLOOR - 116, g.x + 261, FLOOR - 116, 33], [g.x - 263, FLOOR - 72, g.x + 259, FLOOR - 72, 34],
+      [g.x - 52, FLOOR - 217, g.x + 230, FLOOR - 217, 31], [g.x - 88, FLOOR - 176, g.x + 246, FLOOR - 176, 30],
+      // Its wheels.
+      disc(g.x - 186, FLOOR - 49, 48), disc(g.x + 192, FLOOR - 49, 48),
     ],
   },
   motorbike: {
-    notices: 740,
+    notices: 800,
     scary: true,
     shapes(g, time) {
       const { on, hip, shoulder, head, front, bar } = bikePose(g, time);
       return [
-        disc(...on(0, 0), WHEEL), disc(...front, WHEEL), [...on(20, 34), ...on(112, 44), 24], [...front, ...bar, 7],
+        disc(...on(0, 0), WHEEL), disc(...front, WHEEL), [...on(26, 44), ...on(146, 57), 31], [...front, ...bar, 7],
         [...hip, ...shoulder, 22], disc(...head, 27),
         // Their legs, down to the pegs, and the silencer.
-        [...hip, ...on(58, 6), 13], [...on(48, 2), ...on(-26, 10), 7],
+        [...hip, ...on(74, 8), 13], [...on(62, 3), ...on(-34, 13), 9],
       ].map(([x0, y0, x1, y1, r]): Shape => [2 * g.x - x0!, y0!, 2 * g.x - x1!, y1!, r!]);
     },
   },
@@ -186,7 +188,7 @@ export const GARAGE_RULES = {
   bicycle: {
     shapes(g) {
       const hub = g.y - BICYCLE.radius;
-      return [...bicycleShapes(g.x, hub), [g.x - 30, CEILING, g.x - 30, hub - 60, 4], [g.x + 38, CEILING, g.x + 38, hub - 60, 4]];
+      return [...bicycleShapes(g.x, hub), [g.x - 43, CEILING, g.x - 43, hub - 86, 4], [g.x + 55, CEILING, g.x + 55, hub - 86, 4]];
     },
   },
   bikes: {
@@ -215,9 +217,12 @@ export const GARAGE_RULES = {
   },
   repair: {
     shapes: (g) => [
-      [g.x - 112, FLOOR - 86, g.x + 112, FLOOR - 86, 36], [g.x - 30, FLOOR - 146, g.x + 46, FLOOR - 146, 36],
-      [g.x - 66, FLOOR - 124, g.x - 128, FLOOR - 196, 7], [g.x - 90, FLOOR - 50, g.x - 90, FLOOR, 14], [g.x + 94, FLOOR - 36, g.x + 94, FLOOR - 36, 34],
-      [g.x + 118, FLOOR - 35, g.x + 180, FLOOR - 35, 16], [g.x + 193, FLOOR - 24, g.x + 193, FLOOR - 44, 8],
+      [g.x - 213, FLOOR - 125, g.x + 213, FLOOR - 125, 57], [g.x - 12, FLOOR - 228, g.x + 46, FLOOR - 228, 52], [g.x - 80, FLOOR - 186, g.x + 114, FLOOR - 186, 42],
+      [g.x - 125, FLOOR - 188, g.x - 230, FLOOR - 275, 7], [g.x - 165, FLOOR - 70, g.x - 165, FLOOR, 20],
+      // The wheel and its ramp.
+      disc(g.x + 185, FLOOR - 74, 48), [g.x + 150, FLOOR - 14, g.x + 220, FLOOR - 14, 14],
+      // Their legs, sticking out.
+      [g.x + 240, FLOOR - 46, g.x + 309, FLOOR - 46, 23], [g.x + 328, FLOOR - 30, g.x + 328, FLOOR - 60, 8],
     ],
   },
   rollerdoor: {
