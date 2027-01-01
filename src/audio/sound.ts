@@ -3,7 +3,7 @@ import { clamp } from '../maths.ts';
 import { roomAt, type World } from '../world/world.ts';
 import { bandNear, type Hums, humsAround, Listener, loudness, type View } from './listen.ts';
 import { Music } from './music.ts';
-import { type Hum, type HumName, HUMS, noiseBuffer, type SoundName, SOUNDS, Voice } from './synth.ts';
+import { type Hum, type HumName, HUMS, noiseBuffer, rainBuffer, type SoundName, SOUNDS, Voice, windBuffer } from './synth.ts';
 
 /** Plays everything: sounds, hums and music. Silent until the first touch or key, as browsers insist. */
 
@@ -31,6 +31,7 @@ interface Playing {
   at: number;
   gain: GainNode;
   pan: StereoPannerNode;
+  filter: BiquadFilterNode;
 }
 
 /** Seconds for everything but the frog to fade out after a crash. */
@@ -60,6 +61,9 @@ export class Sound {
     for (const event of ['pointerdown', 'pointerup', 'keydown'] as const) {
       window.addEventListener(event, () => this.wake(), { capture: true });
     }
+    // These take long enough to drop a frame, so they're made on the title screen rather than during a flight.
+    window.setTimeout(windBuffer, 300);
+    window.setTimeout(rainBuffer, 500);
   }
 
   get enabled(): boolean {
@@ -213,7 +217,8 @@ export class Sound {
         this.hums.set(name, playing);
       }
       if (want) playing.at = at;
-      const { volume } = HUMS[name];
+      const { volume, filter: [, frequency], rises = 0 }: Hum = HUMS[name];
+      if (want && rises) playing.filter.frequency.setTargetAtTime(frequency * (1 + rises * want.volume), at, 0.15);
       playing.gain.gain.setTargetAtTime(want ? want.volume * volume * loud : 0, at, 0.09);
       if (want && plane) playing.pan.pan.setTargetAtTime(panOf(want.x - plane.x), at, 0.09);
     }
@@ -222,12 +227,12 @@ export class Sound {
   private startHum({ tone, filter: [type, frequency, q], tremble }: Hum, at: number): Playing {
     const ctx = this.ctx!;
     let source: OscillatorNode | AudioBufferSourceNode;
-    if (tone) {
+    if (Array.isArray(tone)) {
       source = ctx.createOscillator();
       [source.type, source.frequency.value] = tone;
     } else {
       source = ctx.createBufferSource();
-      source.buffer = noiseBuffer(ctx);
+      source.buffer = tone === 'wind' ? windBuffer() : tone === 'rain' ? rainBuffer() : noiseBuffer(ctx);
       source.loop = true;
     }
     const filter = ctx.createBiquadFilter();
@@ -255,7 +260,7 @@ export class Sound {
       for (const s of sources) s.stop();
       pan.disconnect();
     };
-    return { gain, pan, stop, at };
+    return { gain, pan, filter, stop, at };
   }
 }
 

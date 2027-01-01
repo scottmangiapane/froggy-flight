@@ -34,6 +34,67 @@ export function noiseBuffer(ctx: BaseAudioContext): AudioBuffer {
   return hiss.buffer;
 }
 
+/** Steady noises are made at half the usual rate, as they're soft, and it's twice as quick. */
+const SOFT_RATE = 22050;
+
+/** Seconds before they come round again: long enough not to notice. */
+const ROUND = 8;
+
+/** Noise with less hiss the higher it goes, like most noise outdoors. White noise has the same of everything, so it sounds like static. */
+function softNoise(shape: (seconds: number) => number): Float32Array<ArrayBuffer> {
+  const length = ROUND * SOFT_RATE;
+  const join = SOFT_RATE / 10;
+  const data = new Float32Array(length);
+  let [a, b, c] = [0, 0, 0];
+  for (let i = 0; i < length + join; i++) {
+    // Three smoothings, added up, come close to the real slope.
+    const white = Math.random() * 2 - 1;
+    a = 0.997 * a + 0.03 * white;
+    b = 0.963 * b + 0.09 * white;
+    c = 0.57 * c + 0.32 * white;
+    // The end fades into the start, so there's no click as it comes round.
+    const fade = i < join ? i / join : i < length ? 1 : 1 - (i - length) / join;
+    data[i % length]! += (a + b + c + 0.055 * white) * Math.sqrt(fade) * shape((i % length) / SOFT_RATE);
+  }
+  return data;
+}
+
+function bufferOf(data: Float32Array<ArrayBuffer>): AudioBuffer {
+  const buffer = new AudioBuffer({ length: data.length, sampleRate: SOFT_RATE });
+  buffer.copyToChannel(data, 0);
+  return buffer;
+}
+
+/** Wind, which swells and drops without any pattern. Each part of that fits the whole length exactly. */
+function makeWind(): AudioBuffer {
+  const turn = (Math.PI * 2) / ROUND;
+  return bufferOf(softNoise((t) => 0.8 + 0.2 * Math.sin(t * turn * 3) + 0.15 * Math.sin(t * turn * 7 + 1) + 0.1 * Math.sin(t * turn * 13 + 4)));
+}
+
+/** Rain: a soft rush from far off, and the patter of the nearest drops. */
+function makeRain(): AudioBuffer {
+  const data = softNoise(() => 0.7);
+  for (let n = 0; n < ROUND * 110; n++) {
+    const start = Math.floor(Math.random() * data.length);
+    // Most are faint, and a few are close by.
+    const volume = 0.12 + 0.75 * Math.random() ** 5;
+    const fade = Math.exp(-1 / ((0.0012 + Math.random() * 0.0035) * SOFT_RATE));
+    const dull = 0.25 + Math.random() * 0.5;
+    let [loud, last] = [volume, 0];
+    for (let i = 0; loud > volume * 0.02; i++) {
+      last += ((Math.random() * 2 - 1) * loud - last) * dull;
+      data[(start + i) % data.length]! += last;
+      loud *= fade;
+    }
+  }
+  return bufferOf(data);
+}
+
+const made: Partial<Record<'wind' | 'rain', AudioBuffer>> = {};
+
+export const windBuffer = () => (made.wind ??= makeWind());
+export const rainBuffer = () => (made.rain ??= makeRain());
+
 /** One playing of a sound. */
 export class Voice {
   /** When its last part ends. */
@@ -415,21 +476,23 @@ export type SoundName = keyof typeof SOUNDS;
 export interface Hum {
   /** The sound's volume when it's right beside the plane. */
   volume: number;
-  /** A tone, or null for noise. */
-  tone: [type: OscillatorType, frequency: number] | null;
+  /** A tone, or which noise. */
+  tone: [type: OscillatorType, frequency: number] | 'wind' | 'rain' | 'hiss';
   filter: [type: BiquadFilterType, frequency: number, q: number];
+  /** How much higher the filter goes as it gets louder, as wind does. */
+  rises?: number;
   /** Wobbles the volume: times a second. */
   tremble?: number;
 }
 
 export const HUMS = {
   /** Air going past the plane, and streams of it. */
-  air: { volume: 0.13, tone: null, filter: ['bandpass', 700, 0.6] },
-  gust: { volume: 0.34, tone: null, filter: ['bandpass', 520, 1.1], tremble: 3.2 },
-  rain: { volume: 0.08, tone: null, filter: ['highpass', 2600, 0.5] },
-  water: { volume: 0.12, tone: null, filter: ['bandpass', 3400, 0.6], tremble: 9 },
-  fan: { volume: 0.08, tone: null, filter: ['bandpass', 420, 1.6], tremble: 19 },
-  dryer: { volume: 0.1, tone: null, filter: ['bandpass', 1500, 1.4] },
+  air: { volume: 0.12, tone: 'wind', filter: ['bandpass', 420, 0.6], rises: 0.9 },
+  gust: { volume: 0.19, tone: 'wind', filter: ['bandpass', 380, 0.9], rises: 0.7 },
+  rain: { volume: 0.12, tone: 'rain', filter: ['highpass', 900, 0.5] },
+  water: { volume: 0.14, tone: 'rain', filter: ['highpass', 1500, 0.5] },
+  fan: { volume: 0.08, tone: 'hiss', filter: ['bandpass', 420, 1.6], tremble: 19 },
+  dryer: { volume: 0.1, tone: 'hiss', filter: ['bandpass', 1500, 1.4] },
   vacuum: { volume: 0.05, tone: ['sawtooth', 212], filter: ['bandpass', 900, 1.2] },
   washer: { volume: 0.1, tone: ['triangle', 118], filter: ['lowpass', 900, 1], tremble: 6.5 },
   bees: { volume: 0.06, tone: ['sawtooth', 236], filter: ['bandpass', 1050, 2], tremble: 13 },

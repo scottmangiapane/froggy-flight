@@ -173,6 +173,13 @@ If a test player keeps crashing somewhere, print its speed: below about 150 it h
 Everything thrown or dropped falls at `FALL` (`src/world/fall.ts`). Choose how high it goes, and let `airTime` say how long that takes.
 Leaping cats, dream sheep and the umbrella go their own way.
 
+## Steady sounds
+
+Wind and rain have to sound like the real thing. A harp for riding vents, in time with the music, was repetitive and clashed with it, and rain made of ringing drops was no better.
+White noise sounds like static, so they're made of softer noise (`softNoise`): wind swells, and gets higher as it lifts the plane, and rain has a patter.
+Some air can always be heard. Without it, each vent stood out more.
+To judge a change, record the same flight before and after in an `OfflineAudioContext`, with `suspend` calling `update` each frame, as hums can't be stopped ahead of time.
+
 ## The player's own music
 
 Coming back to the game always looks for it afresh (`lookForMusic` in `src/main.ts`), whatever the music button last said, then every second until the first press.

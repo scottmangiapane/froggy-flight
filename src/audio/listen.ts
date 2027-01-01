@@ -1,5 +1,5 @@
 import type { Plane } from '../flight/plane.ts';
-import { clamp, clamp01 } from '../maths.ts';
+import { clamp } from '../maths.ts';
 import { birdPose, catPose } from '../world/animals.ts';
 import { DOMINO_WOBBLE, dominoPoses } from '../world/dominoes.ts';
 import { axeAngle, ghostPose, spiderY } from '../world/gadgets/attic.ts';
@@ -18,7 +18,7 @@ import { CANOE, sawPose } from '../world/gadgets/workshop.ts';
 import { fanPower, flameHeight, sizzle, sockPup, swingPose, toastPoses, vacuumX } from '../world/machines.ts';
 import { dishPose, personPose } from '../world/people.ts';
 import { ballPose, catBookPose, cuckooPose, performerPose, pillowChild, pillowPose } from '../world/performers.ts';
-import { FLOOR } from '../world/space.ts';
+import { difficulty, FLOOR } from '../world/space.ts';
 import { gustPower, lightningSeen, skyFlash, updraft } from '../world/weather.ts';
 import { windAt, type World } from '../world/world.ts';
 import type { HumName, SoundName } from './synth.ts';
@@ -444,9 +444,9 @@ export function humsAround(world: World, plane: Plane, flying: boolean): Hums {
   };
   if (flying) {
     const wind = windAt(world, plane.x, plane.y);
-    // Only while something's lifting the plane. All the time, it was just noise.
-    const stream = clamp01((wind.up - 40) / 460);
-    if (stream > 0) hums.air = { x: plane.x, volume: stream };
+    // Always there, as vents stand out more with nothing behind them.
+    const stream = Math.min(1, Math.abs(wind.up) / 500);
+    hums.air = { x: plane.x, volume: 0.3 + 0.7 * stream + 0.1 * difficulty(plane.x) };
   }
   for (const v of world.vacuums) add('vacuum', vacuumX(v, now));
   for (const f of world.fans) if (f.push !== 0 || f.up < 0) add('fan', f.x + f.w / 2, fanPower(f, now));
