@@ -275,7 +275,8 @@ export function drawCat(
   worldTime: number,
   time: number,
   bug: { x: number; y: number } | null,
-  gaze: readonly [number, number] = [-0.8, 0],
+  /** Where it's looking, unless there's a bug to swat. */
+  target: { x: number; y: number },
   watching = false,
 ): void {
   const pose = catPose(cat, worldTime);
@@ -288,6 +289,8 @@ export function drawCat(
 
   let headX = -4;
   let headY = -60;
+  /** How far it's turned in the air. */
+  let turned = 0;
   if (pose.phase === 'sit') {
     const swish = Math.sin(time * 3 + cat.x) * 12;
     ctx.lineWidth = 9;
@@ -327,7 +330,8 @@ export function drawCat(
     headY = -26;
   } else {
     ctx.translate(0, -24);
-    ctx.rotate((0.5 - pose.u) * 1.5);
+    turned = (0.5 - pose.u) * 1.5;
+    ctx.rotate(turned);
     ctx.lineWidth = 12;
     line(ctx, [[-22, 4], [-50, -8]]);
     line(ctx, [[-20, 8], [-46, 14]]);
@@ -345,8 +349,18 @@ export function drawCat(
   }
 
   ctx.translate(headX, headY);
-  // Half asleep, until it sees a bug or goes for the plane.
-  const awake = pose.phase !== 'sit' || bug !== null || watching;
-  drawCatHead(ctx, p, bug ? [bug.x / 60, (bug.y + 60) / 60] : gaze, awake ? 1 : 0.5);
+  if (pose.phase === 'sit') {
+    // Half asleep, until it sees a bug.
+    const gaze = bug ? [bug.x / 60, (bug.y + 60) / 60] as const : [(target.x - pose.x) / 150, (target.y - pose.y + 60) / 150] as const;
+    drawCatHead(ctx, p, gaze, bug || watching ? 1 : 0.5);
+  } else {
+    // Going for the plane, it never takes its eyes off it, and keeps its head up however it's turning.
+    ctx.rotate(-turned);
+    const [cos, sin] = [Math.cos(turned), Math.sin(turned)];
+    const dx = target.x - pose.x - (headX * cos - headY * sin);
+    const dy = target.y - pose.y - (turned === 0 ? headY : headX * sin + headY * cos - 24);
+    const far = Math.max(1, Math.hypot(dx, dy));
+    drawCatHead(ctx, p, [dx / far, dy / far]);
+  }
   ctx.restore();
 }

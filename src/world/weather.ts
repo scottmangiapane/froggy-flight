@@ -16,7 +16,10 @@ export interface Storm {
 }
 
 /** Outside, the wind swirls upwards this often, across the whole garden. */
-const UPDRAFT_PERIOD = 4;
+const UPDRAFT_PERIOD = 3.4;
+
+/** How hard it lifts, near the top. Lighter than a vent. */
+export const UPDRAFT_LIFT = 350;
 
 const UPDRAFT_WARNING = 0.7;
 const UPDRAFT_SECONDS = 1.6;

@@ -370,7 +370,7 @@ const PERFORMERS: Record<Performer['kind'], (ctx: Ctx, a: Performer, stage: Stag
       ctx.restore();
     }
     const annoyed = startledAt >= 0 && worldTime - startledAt < 2.2;
-    drawCat(ctx, { x: a.x - 6, y: a.y, jump: 0, t: -1 }, p, worldTime, worldTime, annoyed ? { x: 0, y: 140 } : null, [(plane.x - a.x) / 150, (plane.y - a.y + 60) / 150], plane.down !== undefined);
+    drawCat(ctx, { x: a.x - 6, y: a.y, jump: 0, t: -1 }, p, worldTime, worldTime, annoyed ? { x: 0, y: 140 } : null, plane, plane.down !== undefined);
     // The paw doing the pushing.
     ctx.strokeStyle = p.cat;
     ctx.lineWidth = 12;

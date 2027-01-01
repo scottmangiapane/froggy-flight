@@ -1,11 +1,12 @@
 import { scatter } from '../../maths.ts';
 import type { Solid } from '../../world/furniture.ts';
-import { FLOOR } from '../../world/space.ts';
+import { CEILING, FLOOR } from '../../world/space.ts';
 import { FROG } from '../frog.ts';
 import { blend, type Palette } from '../palettes.ts';
 import type { Wake } from '../scene.ts';
 import { box, circle, type Ctx, drawGlow, line, polygon } from '../shapes.ts';
-import { drawScreen, type SolidArt } from './kit.ts';
+import type { SolidArt } from './kit.ts';
+import { drawScreen } from './screens.ts';
 
 /** Furniture for living rooms, bedrooms and libraries. */
 
@@ -201,7 +202,16 @@ export const LOUNGE_SOLIDS = {
     box(ctx, s.x, s.y, s.w, s.h - 10, 9);
     ctx.fill();
     if (dark) drawGlow(ctx, s.x + s.w / 2, s.y + s.h / 2, 190, '#a5e8ff');
-    drawScreen(ctx, s.x + 8, s.y + 8, s.w - 16, s.h - 26, s.look ?? 0, time);
+    drawScreen(ctx, [s.x + 8, s.y + 8, s.w - 16, s.h - 26], 'television', s.look ?? 0, time);
+  },
+  /** On a pole from the ceiling, as in a waiting room. */
+  hungtv(ctx, s, { dark, time }) {
+    // Over the cord it's made with, which would be pale in the dark.
+    ctx.fillRect(s.x + s.w / 2 - 8, CEILING, 16, s.y - CEILING + 4);
+    box(ctx, s.x, s.y, s.w, s.h, 9);
+    ctx.fill();
+    if (dark) drawGlow(ctx, s.x + s.w / 2, s.y + s.h / 2, 170, '#a5e8ff');
+    drawScreen(ctx, [s.x + 8, s.y + 8, s.w - 16, s.h - 16], 'television', s.look ?? 0, time);
   },
   wardrobe(ctx, s, { p, dark }) {
     box(ctx, s.x, s.y, s.w, s.h - 10, [10, 10, 4, 4]);

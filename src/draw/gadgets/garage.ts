@@ -4,8 +4,9 @@ import {
 } from '../../world/gadgets/garage.ts';
 import { CEILING, CHILD, FLOOR } from '../../world/space.ts';
 import { blend, clothIn, INK, moonlit, night, type Palette } from '../palettes.ts';
-import { drawArm, drawPersonBody, features, figure, skinIn } from '../people.ts';
+import { drawArm, drawHead, drawPersonBody, features, figure, skinIn } from '../people.ts';
 import { box, circle, type Ctx, curve, drawGlow, line, outline, oval, type Point, polygon } from '../shapes.ts';
+import type { Gadget } from '../../world/gadgets/gadget.ts';
 import type { Artist, GadgetArt } from './kit.ts';
 
 /** How everything that moves in the garage looks. */
@@ -13,7 +14,10 @@ import type { Artist, GadgetArt } from './kit.ts';
 const RUBBER = '#23233a';
 
 /** What somebody wears to mend a car. */
-const overalls = (look: number, dark: boolean) => ({ trousers: night(['#3d6fb4', '#4a7c59', '#7a5c99'][look % 3]!, dark) });
+const OVERALLS = ['#3d6fb4', '#4a7c59', '#7a5c99'] as const;
+
+/** How far along from the middle of the car their chest is, and how far up. */
+const MECHANIC = { chest: 86, up: 36 };
 
 /** So that tyres stand out in the dark, as everything's nearly black. */
 const tread = (dark: boolean) => (dark ? '#3a4470' : '#4a4a68');
@@ -523,6 +527,52 @@ const drawPingPong: Artist = (ctx, g, { p, dark, now, plane }) => {
   circle(ctx, x, y, ball - 3);
 };
 
+/** Lies down whoever's under the car: everyone's usual shape, but smaller, on their back with their head to the left. */
+function drawMechanic(ctx: Ctx, g: Gadget, p: Palette, dark: boolean, now: number): void {
+  const lit = (color: string) => (dark ? blend(color, INK, 0.35) : color);
+  const { skin, hair, shirt, style } = features(g.look);
+  const cloth = lit(OVERALLS[g.look % OVERALLS.length]!);
+  ctx.save();
+  // Drawn standing, with the middle of their chest at 0, 0, then tipped over.
+  ctx.translate(g.x + MECHANIC.chest, FLOOR - MECHANIC.up);
+  ctx.rotate(-Math.PI / 2);
+  ctx.scale(-CHILD, CHILD);
+  ctx.lineCap = 'round';
+  // One foot's tapping along to something.
+  for (const [side, tap] of [[1, 0], [-1, Math.max(0, Math.sin(now * 8.2)) * 0.3]] as const) {
+    ctx.strokeStyle = side > 0 ? cloth : blend(cloth, INK, 0.2);
+    ctx.lineWidth = 22;
+    line(ctx, [[side * 13, 78], [side * 13, 150]]);
+    ctx.save();
+    ctx.translate(side * 13 + 8, 160);
+    ctx.rotate(tap);
+    ctx.fillStyle = lit('#5a3a2a');
+    box(ctx, -20, -6, 33, 14, [9, 6, 3, 3]);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.fillStyle = lit(shirt);
+  box(ctx, -33, -62, 66, 80, [26, 26, 8, 8]);
+  ctx.fill();
+  ctx.fillStyle = cloth;
+  box(ctx, -31, -8, 62, 96, [6, 6, 14, 14]);
+  ctx.fill();
+  ctx.fillStyle = lit(skin);
+  box(ctx, -10, -74, 20, 20, 6);
+  ctx.fill();
+  drawHead(ctx, -95 + Math.sin(now * 2.1) * 1.3, lit(skin), lit(hair), style === 1, { gaze: Math.PI, mouth: 'focus' });
+  // Reaching past their head, where there's a bolt that won't budge.
+  const turn = Math.sin(now * 8.2) * 4;
+  const hand: Point = [-24, -148 + turn];
+  for (const [color, width] of [[p.solid, 10], [night('#c9d2e8', dark), 5]] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    line(ctx, [hand, [hand[0] + 34, hand[1] - 8]]);
+  }
+  drawArm(ctx, [-27, -47], hand, -16, 0, p.solid, lit(blend(shirt, '#ffffff', 0.1)), lit(skin));
+  ctx.restore();
+}
+
 /** A little round car up on a stand, and whoever's underneath it. */
 const drawRepair: Artist = (ctx, g, { p, dark, now }) => {
   const at = (dx: number, up: number): Point => [g.x + dx, FLOOR - up];
@@ -550,49 +600,12 @@ const drawRepair: Artist = (ctx, g, { p, dark, now }) => {
   circle(ctx, lampX, lampY, 11);
   ctx.fillStyle = p.solid;
   for (const dx of [-6, 3]) ctx.fillRect(lampX + dx, lampY - 12, 3, 24);
-  // Whoever's mending it, flat on their back on a board with castors, reaching up with a spanner.
-  const { trousers } = overalls(g.look, false);
-  const lit = (color: string) => (dark ? blend(color, INK, 0.35) : color);
-  const { skin, hair } = features(g.look);
+  // Whoever's mending it, on a board with castors, with a spanner in their hand.
   ctx.fillStyle = p.solid;
-  box(ctx, g.x - 10, FLOOR - 12, 216, 6, 3);
+  box(ctx, g.x - 10, FLOOR - 12, 190, 6, 3);
   ctx.fill();
-  for (const dx of [4, 136, 192]) circle(ctx, ...at(dx, 4), 4.5);
-  ctx.lineCap = 'round';
-  for (const [color, w] of [[p.solid, 31], [lit(trousers), 24]] as const) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = w;
-    line(ctx, [at(50, 27), at(130, 26)]);
-  }
-  const reach = Math.sin(now * 8.2) * 2;
-  ctx.fillStyle = p.solid;
-  circle(ctx, ...at(15, 30), 19);
-  ctx.fillStyle = lit(hair);
-  circle(ctx, ...at(15, 30), 15.5);
-  ctx.fillStyle = lit(skin);
-  circle(ctx, ...at(19, 31), 13);
-  for (const up of [25, 36]) {
-    ctx.fillStyle = '#ffffff';
-    circle(ctx, ...at(17, up), 4.2);
-    ctx.fillStyle = INK;
-    circle(ctx, ...at(17.5, up + 1.5), 2.2);
-  }
-  ctx.strokeStyle = '#7a2331';
-  ctx.lineWidth = 2.5;
-  curve(ctx, at(25, 36), at(30, 31), at(25, 26));
-  ctx.strokeStyle = p.solid;
-  ctx.lineWidth = 7;
-  line(ctx, [at(39 + reach, 40), at(28 + reach, 56)]);
-  ctx.strokeStyle = steel;
-  ctx.lineWidth = 3;
-  line(ctx, [at(39 + reach, 40), at(28 + reach, 56)]);
-  for (const [color, w] of [[p.solid, 15], [lit(blend(trousers, '#ffffff', 0.16)), 9]] as const) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = w;
-    line(ctx, [at(54, 24), at(41 + reach, 37)]);
-  }
-  ctx.fillStyle = lit(skin);
-  circle(ctx, ...at(40 + reach, 38), 5.5);
+  for (const dx of [4, 120, 166]) circle(ctx, ...at(dx, 4), 4.5);
+  drawMechanic(ctx, g, p, dark, now);
   // Its stand, and the wheel that's still on.
   ctx.fillStyle = p.solid;
   polygon(ctx, [at(-98, 62), at(-82, 62), at(-68, 0), at(-112, 0)]);
@@ -646,26 +659,6 @@ const drawRepair: Artist = (ctx, g, { p, dark, now }) => {
   polygon(ctx, Array.from({ length: 13 }, (_, i): Point => at(-90 + Math.cos((i / 12) * Math.PI) * 36, 48 + Math.sin((i / 12) * Math.PI) * 36)));
   circle(ctx, ...at(94, 36), 40);
   wheel(ctx, ...at(94, 33), 32, 0.4, dark, steel);
-  // Their legs, sticking out. One foot's tapping along to something.
-  for (const [back, tap] of [[true, 0], [false, Math.max(0, Math.sin(now * 8.2)) * 0.28]] as const) {
-    const up = back ? 27 : 21;
-    ctx.strokeStyle = p.solid;
-    ctx.lineWidth = 23;
-    line(ctx, [at(126, up), at(214, up)]);
-    ctx.strokeStyle = back ? blend(lit(trousers), INK, 0.3) : lit(trousers);
-    ctx.lineWidth = 16;
-    line(ctx, [at(126, up), at(214, up)]);
-    ctx.save();
-    ctx.translate(...at(220, up - 6));
-    ctx.rotate(0.12 + tap);
-    ctx.fillStyle = p.solid;
-    box(ctx, -7, -36, 22, 43, [9, 9, 5, 5]);
-    ctx.fill();
-    ctx.fillStyle = night('#8a5a3c', dark);
-    box(ctx, -3, -32, 11, 35, [6, 5, 3, 3]);
-    ctx.fill();
-    ctx.restore();
-  }
 };
 
 /** The big door out, seen end on, coming down on its roller. */

@@ -68,7 +68,7 @@ export const LOUNGE_OBSTACLES = {
     build({ w, rng, range, bug, vent, maybeCat, finish }) {
       const x = vent(undefined, true);
       w.solids.push({ kind: 'media', x, y: FLOOR - 78, w: 270, h: 78 });
-      w.solids.push({ kind: 'tv', x: x + 32, y: FLOOR - 212, w: 206, h: 134, look: Math.floor(rng() * 4) });
+      w.solids.push({ kind: 'tv', x: x + 32, y: FLOOR - 212, w: 206, h: 134, look: Math.floor(rng() * LOOKS) });
       maybeCat(x + 135, FLOOR - 212, 0.4);
       bug(x + 135, FLOOR - 212 - range(75, 130));
       finish(x + 270);

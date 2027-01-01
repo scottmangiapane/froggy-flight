@@ -121,6 +121,9 @@ export const note = (step: number) =>
 /** The player piano's tune, as steps of the scale. Null is a rest. */
 const TUNE = [5, 7, 8, 7, 5, null, 3, 5, 7, null, 5, 3, 2, 3, 5, null, 8, 9, 10, 9, 8, null, 7, 5, 3, 5, 2, null, 0, 2, 3, null];
 
+/** The jukebox's, the same way. */
+const ROCK = [5, null, 7, 8, null, 8, 7, null, 8, 9, null, 8, 6, null, 5, null, 5, null, 7, 8, null, 10, 8, null, 9, 8, 6, null, 6, 7, 6, null];
+
 /**
  * A frog's croak is a run of quick clicks, too fast to count but slow enough to
  * sound rough, ringing in its throat. The throat gives it the "ri" and "bit".
@@ -359,11 +362,25 @@ export const SOUNDS = recipe({
     v.tone('sine', note(s) * 2, 0.22, 0.06);
     if (step % 4 === 0) v.tone('triangle', note(s - 5), 0.6, 0.11);
   },
-  thump: (v) => {
-    // A kick drum: the punch at the start is what small speakers can play.
-    v.tone('triangle', [620, 170, 75], 0.24, 0.6);
-    v.tone('square', [480, 330], 0.09, 0.16, { filter: ['lowpass', 1500] });
-    v.noise(0.05, 0.6, { filter: ['bandpass', 1300, 0.9] });
+  thump: (v, step) => {
+    // Bass that you feel, coming up from under a kick drum. It has to last, as anything short is only a blip.
+    const f = note([-10, -10, -7, -11][step % 4]!);
+    v.tone('sine', [f * 2.6, f, f], 0.3, 0.3, { attack: 0.006, hold: 0.3 });
+    v.tone('sine', f, 0.62, 0.17, { attack: 0.03, hold: 0.55 });
+    // Small speakers can't play that, but its overtones are enough for ears to fill it in.
+    v.tone('sawtooth', f, 0.6, 0.3, { attack: 0.02, hold: 0.5, filter: ['lowpass', [900, 380, 260], 1.5] });
+    v.noise(0.03, 0.18, { filter: ['bandpass', 1000, 0.9] });
+  },
+  /** Rock and roll, a quaver at a time. */
+  jukebox: (v, step) => {
+    const beat = step % 8;
+    const root = 130.81 * 2 ** ([0, 5, 0, 7][Math.floor(step / 8) % 4]! / 12);
+    for (const semitones of [0, beat % 4 < 2 ? 7 : 9]) v.tone('sawtooth', root * 2 ** (semitones / 12), 0.15, 0.17, { hold: 0.4, filter: ['lowpass', [1500, 700]] });
+    if (beat % 4 === 2) v.noise(0.09, 0.2, { filter: ['bandpass', 1900, 0.8] });
+    const s = ROCK[step % ROCK.length];
+    if (s === null || s === undefined) return;
+    v.tone('triangle', note(s), 0.24, 0.2, { hold: 0.3 });
+    v.tone('square', note(s), 0.16, 0.05, { hold: 0.3, filter: ['lowpass', 2600] });
   },
   boo: (v) => {
     for (const [f, vol] of [[1, 0.2], [1.006, 0.14]] as const) {

@@ -98,7 +98,8 @@ export const PLAY_OBSTACLES = {
   },
   tuba: {
     build({ d, range, bug, vent, gadget, finish }) {
-      const x = vent(undefined, true) + 130;
+      // Always a vent, or there's sometimes no way over it after a low lamp.
+      const x = vent() + 130;
       gadget('tuba', x, FLOOR - 167, 0, mix(2.6, 2.2, d));
       bug(x - 62, range(236, 268));
       finish(x + 50, mix(270, 170, d));

@@ -49,10 +49,11 @@ export const WORK_OBSTACLES = {
   },
   toolbox: {
     build({ w, d, range, bug, vent, gadget, finish }) {
-      const x = vent(undefined, true) + 100;
+      // Always a vent. Its springs stay up, so after a low lamp there'd be no way over.
+      const x = vent() + 100;
       const y = FLOOR - 100;
       addTable(w, x - 85, y, 170);
-      gadget('toolbox', x, y, range(155, mix(175, 205, d)), mix(3.9, 3.2, d));
+      gadget('toolbox', x, y, range(138, mix(158, 188, d)));
       bug(x + 190, range(340, 410));
       finish(x + 100);
     },
@@ -217,7 +218,7 @@ export const WORK_OBSTACLES = {
       const worker = !isNew && d > 0.15 && rng() < 0.65;
       const width = worker ? 350 : 260;
       addTable(w, x, y, width);
-      w.solids.push({ kind: 'monitor', x: x + 40, y: y - 112, w: 142, h: 112, look: Math.floor(rng() * 5) });
+      w.solids.push({ kind: 'monitor', x: x + 40, y: y - 112, w: 142, h: 112, look: Math.floor(rng() * LOOKS) });
       if (worker) {
         const px = x + 262;
         w.solids.push({ kind: 'seat', x: px - 42, y: SEAT, w: 84, h: FLOOR - SEAT, look: 1 });

@@ -37,16 +37,18 @@ export function drawPlant(ctx: Ctx, plant: Plant, p: Palette, dark: boolean, tim
     ctx.strokeStyle = rim;
     ctx.lineWidth = 4;
     line(ctx, [[-30, 118], [0, 0], [30, 118]]);
-    // Trailing vines with paired leaves.
-    for (const [x, length] of [[-28, 120], [-12, 165], [8, 135], [26, 175]] as const) {
+    // A tuft in the top of the pot.
+    for (let i = 0; i < 7; i++) blade((i - 3) * 9, 114, (i - 3) * 0.36, 34 - Math.abs(i - 3) * 2, 13, i % 2 ? leaf : leafDark);
+    // Trailing vines with paired leaves. They start behind the pot, close enough together that none shows beside it.
+    for (const [x, length] of [[-22, 120], [-9, 165], [7, 135], [21, 175]] as const) {
       ctx.strokeStyle = leafDark;
       const swing = -sway * 34;
       ctx.beginPath();
       ctx.moveTo(x, 135);
-      ctx.quadraticCurveTo(x * 1.5, 135 + length * 0.5, x * 1.5 + swing, 135 + length);
+      ctx.quadraticCurveTo(x * 1.1, 135 + length * 0.5, x * 1.8 + swing, 135 + length);
       ctx.stroke();
       for (let d = 0.25; d <= 1; d += 0.25) {
-        const lx = x * (1 + 0.5 * d) + swing * d * d;
+        const lx = x * (1 + 0.2 * d + 0.6 * d * d) + swing * d * d;
         blade(lx, 135 + length * d, 2.2, 24, 11, leaf);
         blade(lx, 135 + length * d, -2.2, 24, 11, leafDark);
       }

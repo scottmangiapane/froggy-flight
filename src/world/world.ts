@@ -13,7 +13,7 @@ import {
 import { aim, DISH_NOTICE, type Dishwasher, type Person, PERSON_NOTICE, PERSON_WINDUP, startle, WALK_RATE } from './people.ts';
 import { DRYER_REACH, dryerPose, type Performer } from './performers.ts';
 import { CEILING, FLOOR, jet, rush, type Theme, type Wind } from './space.ts';
-import { DRIZZLE, gustPower, SHELTER, type Storm, updraft, WINDOW_INSET } from './weather.ts';
+import { DRIZZLE, gustPower, SHELTER, type Storm, updraft, UPDRAFT_LIFT, WINDOW_INSET } from './weather.ts';
 
 /** Everything in the houses, and how it all moves on from one moment to the next. No drawing here. level/ builds it. */
 
@@ -123,8 +123,8 @@ export function windAt(w: World, x: number, y: number): Wind {
     // The next house shelters its door, so nobody's thrown at the wall above it.
     const rising = updraft(w.time) * clamp01((garden.x1 - SHELTER - x) / 300);
     // A steady tailwind, easing off while it blows upwards instead.
-    wind.push += (110 + 35 * Math.sin(w.time * 0.9)) * (1 - 0.6 * rising);
-    wind.up += 390 * rising * rush(FLOOR, y) * clamp01((y - CEILING) / 160);
+    wind.push += (90 + 25 * Math.sin(w.time * 0.9)) * (1 - 0.6 * rising);
+    wind.up += UPDRAFT_LIFT * rising * rush(FLOOR, y) * clamp01((y - CEILING) / 160);
     wind.rain += DRIZZLE;
   }
   for (const s of w.storms) {

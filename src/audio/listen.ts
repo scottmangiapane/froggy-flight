@@ -1,5 +1,5 @@
 import type { Plane } from '../flight/plane.ts';
-import { clamp } from '../maths.ts';
+import { clamp, clamp01 } from '../maths.ts';
 import { birdPose, catPose } from '../world/animals.ts';
 import { DOMINO_WOBBLE, dominoPoses } from '../world/dominoes.ts';
 import { axeAngle, ghostPose, spiderY } from '../world/gadgets/attic.ts';
@@ -13,12 +13,12 @@ import { fishPose, POOL, poolPose, sheepPoses, treePose } from '../world/gadgets
 import { metronomeAngle, tubaPower } from '../world/gadgets/music.ts';
 import { screenY } from '../world/gadgets/overhead.ts';
 import { CANNON, cannonBall, jackPose, kidSpeed, TRAIN, trainX } from '../world/gadgets/playroom.ts';
-import { bookPose, duckPose, jukeboxWarning, recordPoses, toolboxPose } from '../world/gadgets/popups.ts';
+import { bookPose, duckPose, jukeboxWarning, LOOSE, recordPoses, toolboxPose } from '../world/gadgets/popups.ts';
 import { CANOE, sawPose } from '../world/gadgets/workshop.ts';
 import { fanPower, flameHeight, sizzle, sockPup, swingPose, toastPoses, vacuumX } from '../world/machines.ts';
 import { dishPose, personPose } from '../world/people.ts';
 import { ballPose, catBookPose, cuckooPose, performerPose, pillowChild, pillowPose } from '../world/performers.ts';
-import { difficulty, FLOOR } from '../world/space.ts';
+import { FLOOR } from '../world/space.ts';
 import { gustPower, lightningSeen, skyFlash, updraft } from '../world/weather.ts';
 import { windAt, type World } from '../world/world.ts';
 import type { HumName, SoundName } from './synth.ts';
@@ -107,7 +107,7 @@ export class Listener {
         this.each(s, 'swing', swings, swings % 2 ? 'tick' : 'tock', s.x, 0.6);
       } else if (s.kind === 'piano') this.each(s, 'key', Math.floor(clock * 4.2), 'piano', s.x + s.w / 2, 0.9);
       // In time with its cones.
-      else if (s.kind === 'speaker') this.each(s, 'beat', Math.floor((clock * 9) / (Math.PI * 2) + 0.8), 'thump', s.x + s.w / 2, 0.6);
+      else if (s.kind === 'speaker') this.each(s, 'beat', Math.floor((clock * 9) / (Math.PI * 2) + 0.9), 'thump', s.x + s.w / 2, 0.8);
     }
     this.performers(near(world.performers), now);
     for (const g of near(world.gadgets, 300)) this.gadget(g, now, plane);
@@ -186,13 +186,15 @@ export class Listener {
         break;
       }
       case 'jukebox':
-        on('ready', jukeboxWarning(g, now) > 0, 'musicBox');
+        each('note', Math.floor(now * 5.4), 'jukebox', 0.6);
+        on('ready', jukeboxWarning(g, now) > 0, 'slideUp');
         on('flip', recordPoses(g, now).length > 0, 'flick');
         break;
       case 'toolbox': {
-        const { out, rattle } = toolboxPose(g, now);
+        const { out, rattle, loose } = toolboxPose(g, now);
         on('rattle', rattle > 0.5, 'clatter', 0.6);
         on('out', out > 0.1, 'spring');
+        for (let i = 1; i <= LOOSE.hops.length; i++) on(`hop${i}`, loose !== null && loose.hop >= i, 'boing', 0.5 / i, loose?.x);
         break;
       }
       case 'balloon':
@@ -427,7 +429,7 @@ export function bandNear(world: World, plane: Plane): number {
     if (s.kind === 'piano' || s.kind === 'speaker') nearest = Math.max(nearest, loudness(s.x + s.w / 2 - plane.x));
   }
   for (const g of world.gadgets) {
-    if (g.kind === 'tuba' || g.kind === 'trombone' || g.kind === 'mobile') nearest = Math.max(nearest, loudness(g.x - plane.x));
+    if (g.kind === 'tuba' || g.kind === 'trombone' || g.kind === 'mobile' || g.kind === 'jukebox') nearest = Math.max(nearest, loudness(g.x - plane.x));
   }
   return nearest;
 }
@@ -442,8 +444,9 @@ export function humsAround(world: World, plane: Plane, flying: boolean): Hums {
   };
   if (flying) {
     const wind = windAt(world, plane.x, plane.y);
-    const stream = Math.min(1, Math.abs(wind.up) / 500);
-    hums.air = { x: plane.x, volume: 0.35 + 0.65 * stream + 0.1 * difficulty(plane.x) };
+    // Only while something's lifting the plane. All the time, it was just noise.
+    const stream = clamp01((wind.up - 40) / 460);
+    if (stream > 0) hums.air = { x: plane.x, volume: stream };
   }
   for (const v of world.vacuums) add('vacuum', vacuumX(v, now));
   for (const f of world.fans) if (f.push !== 0 || f.up < 0) add('fan', f.x + f.w / 2, fanPower(f, now));

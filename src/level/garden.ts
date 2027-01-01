@@ -104,7 +104,7 @@ export function addOutside(w: World): void {
     // Swooping any further, it could close off the whole way past.
     if (kind === 'kite') gadget(kind, x, mix(275, 290, d), mix(50, 64, d), mix(3.4, 2.7, d));
     // Any lower and ducking under them leaves nothing for what's next, with no vent to climb back up on.
-    else gadget(kind, x, mix(202, 220, d), 0);
+    else gadget(kind, x, mix(242, 258, d), 0);
   }
   w.cursor = start + 960 + count * OUTSIDE_SPACING;
   const end = addDoor(w, -1);

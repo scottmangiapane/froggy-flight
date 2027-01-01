@@ -38,6 +38,8 @@ The wall rules look fussy, but each was tested by leaving it out: without moving
 looking at one moment instead of five nearly doubles the overlaps, and leaving no margin for `DEPTH` makes six times as many.
 Nothing's redrawn while paused (`alreadyDrawn`), so anything new that shows or changes then must be added to `shows`. Hums stop once they've faded.
 The Android app only keeps the screen on during a flight (`keepAwake`).
+Measure in a Chrome profile without extensions. Wappalyzer doubled drawing time and dropped frames for the first 30 seconds after each load,
+which looked just like a slow start in the game.
 
 ## Remotes
 
@@ -73,6 +75,9 @@ A low way out is always followed by a vent: without one, anything solid and wide
 Robot vacuums and kettles bring their own rising air instead of a vent, so they're `ventless` and never come first in a room: straight after a flap, about 1 in 50 had no way past.
 Nor do they follow anything `tiring`, which ends a long way from its vent: a kettle after a ladder that had skipped its vent couldn't be passed. Leave `weave` out of those, as it has a second vent.
 The airer is long and low, so it never skips its vent.
+Nor does the toolbox, as its springs stay up: with lamps and toolboxes made common, half of levels had no way past one that did.
+The tuba doesn't either, for the same reason.
+Nothing skips its vent more than `LONGEST_GLIDE` after the last one.
 
 ## Birds and pop-ups
 
@@ -89,6 +94,9 @@ and about 60 of 85 obstacles can nearly always be passed there. So `openRun` lim
 Three or more in a row that leave it open went from 13% of the time to 3%. Mark one `middle` only if it really blocks that strip more than half the time:
 spiders, tubas and flytraps look as if they do, but don't. Whatever hangs uses `lowEnough`, so it reaches the middle when that's its job.
 Measure this over hundreds of levels: 40 gave a completely wrong answer. Clothes lines start lower early on, as higher ones left no way past just after the vent.
+These limits leave little room for plain furniture: once things get going, whatever's marked neither `low` nor `middle` is hardly ever picked, whatever its weight.
+Televisions had all but vanished (6% of levels had a screen by 10,000, and doubling their weight barely helped), so some rooms are dealt one to start with (`SCREENS` in `src/level/rooms.ts`), which took that to 29%.
+A few hang from the ceiling (`hungtv`), but only in gyms, laundries and garages: they look odd at home, and should stay about 1 in 4 of all screens.
 Every room needs a few of them, or the same one keeps coming back. Balloons and bubbles don't count, as they only bounce.
 
 ## How much is in view
@@ -178,16 +186,18 @@ and the type checker doesn't notice. Sizes that everything needs go in `src/worl
 ## Outside
 
 Every few rooms, `addOutside` in `src/level/garden.ts` puts a garden between two front doors: a room with the theme 'outside'.
-It has no vents. An updraft across the whole garden every 4 seconds keeps the plane up instead.
+It has no vents. An updraft across the whole garden every 3.4 seconds keeps the plane up instead.
+It was every 4 seconds and stronger, with more wind from behind, which was a bit hard: a fallible test player crashed in 14% of gardens, and now in 9%.
 It must fade near the next house (`SHELTER`), or it throws planes at the wall above the door.
 Someone it leaves low down can't always get over what's next (about 1 in 5 tries from mid-height or lower for the dog, umbrella and tube man). That's accepted: staying high is up to the player.
-Geese fly just low enough to stop anyone hugging the top. 65 lower, about 1 in 5 planes couldn't get past them and then a clothes line.
+Geese fly just low enough to stop anyone hugging the top, in a line that's all in view. 65 lower, about 1 in 5 planes couldn't get past them and then a clothes line.
 The kite swoops 64 at most: at 80, about 1 in 15 planes had no way past it.
 When changing what's out there, check that there's always a way past from high up, at many wind timings, and that starting low is no worse than those. Don't fix it with rising air that has no visible cause.
 Moving air is strongest where it comes from and weakens with distance (`rush`, `jet`), apart from storm windows, which blow through the whole window.
 What's out there is dealt from two shuffled decks, `garden.obstacles` and `garden.treats`, so everything comes up before anything repeats.
 Each garden has exactly one treat (something friendly to bounce on). It's drawn by `src/draw/gadgets/garden.ts`.
 Arriving gently on the pond's lily pad (`isGentle`) lands there instead of bouncing: the only place the plane ever stops. It must stay safe to sit there for as long as anyone likes, and a fresh press must always give a good start.
+Rain starts above the top of the screen (`frame.top`), not the ceiling, as squarer screens show more sky.
 It's always a stormy night out there, so anything that looks like a window must show that too (`drawView`, `drawGlasshouse`).
 Paintings hang from a nail (`drawFrame`) so they aren't taken for windows.
 

@@ -154,14 +154,34 @@ const drawHummingbird: Artist = (ctx, g, { p, dark, now }) => {
   eye(ctx, -15, -8, 3.6);
 };
 
+/** One of those toys that really can fly: big, light wings of see-through film, flapped by clockwork. */
 const drawTinbird: Artist = (ctx, g, { p, dark, now }) => {
-  const { x, y, angle, winding, flying, spent } = tinbirdPose(g);
+  const { x, y, angle, winding, flying, spent, power } = tinbirdPose(g);
   const [yellow, red, blue] = ['#ffd23f', '#ee4266', '#3aa6dd'].map((c) => moonlit(c, dark)) as [string, string, string];
+  const film = moonlit('#fff1b8', dark);
   const shiver = winding > 0 && winding < 1 ? Math.sin(now * 55) * 1.5 : 0;
   ctx.translate(x + shiver, y);
   ctx.rotate(angle);
+  // Beating hard while there's plenty of spring left, then trailing up as it drops.
+  const flap = power > 0 ? Math.sin(now * 34) * power : flying ? 0.75 : 0.12;
+  /** Film stretched behind a stiff rod, bending back at its tip. */
+  const wing = (far: boolean) => {
+    const [lean, tip] = [far ? 7 : 0, -4 - (far ? 0.88 : 1) * flap * 58];
+    shape(ctx, [[-9 + lean, -4], [-4 + lean, tip], [14 + lean, tip + flap * 5], [27 + lean, -4 - flap * 22], [22 + lean, -3]]);
+    ctx.fillStyle = film;
+    ctx.globalAlpha = far ? 0.45 : 0.7;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.strokeStyle = p.solid;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.lineWidth = 5;
+    line(ctx, [[-9 + lean, -4], [-4 + lean, tip]]);
+  };
+  wing(true);
   // The key turns as it's wound, and unwinds in the air.
-  const turn = Math.cos(winding * 16 + (flying ? now * 15 : 0));
+  const turn = Math.cos(winding * 16 + (power > 0 ? now * 15 : 0));
   ctx.strokeStyle = p.solid;
   ctx.lineWidth = 6;
   line(ctx, [[6, -12], [6, -30]]);
@@ -173,7 +193,8 @@ const drawTinbird: Artist = (ctx, g, { p, dark, now }) => {
   ctx.lineWidth = 5;
   const kick = spent ? Math.sin(now * 9) * 2 : 0;
   for (const dx of [-4, 7]) line(ctx, [[dx, 12], [dx + kick, 17], [dx - 8 + kick, 17]]);
-  shape(ctx, [[14, -7], [38, -15], [38, 5]]);
+  // A broad tail, to steer it round.
+  shape(ctx, [[14, -6], [42, -19], [46, -5], [40, 7], [14, 5]]);
   inked(ctx, p, red);
   shape(ctx, [[-20, -9], [-37, -3], [-20, 3]]);
   inked(ctx, p, red);
@@ -182,12 +203,10 @@ const drawTinbird: Artist = (ctx, g, { p, dark, now }) => {
   ctx.fillStyle = blue;
   ctx.fillRect(-7, -14, 5, 28);
   eye(ctx, -14, -4, 5);
-  // Tin wings, on a hinge.
-  const flap = flying ? Math.sin(now * 30) : 0.1;
-  shape(ctx, [[0, -2], [20, -1], [17, -2 - flap * 32], [6, -2 - flap * 32]]);
-  inked(ctx, p, red);
+  wing(false);
+  // The hinge.
   ctx.fillStyle = p.solid;
-  circle(ctx, 9, -1, 3);
+  circle(ctx, -9, -4, 4);
 };
 
 const drawPigeons: Artist = (ctx, g, { p, dark, now }) => {

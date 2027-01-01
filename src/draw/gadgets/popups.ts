@@ -1,9 +1,9 @@
 import {
-  bookPose, duckPose, FOLD, JUKEBOX, jukeboxWarning, LID, recordPoses, SPOUT, TOOLBOX, toolboxPose, TOWERS,
+  bookPose, duckPose, FOLD, JUKEBOX, jukeboxWarning, LID, LOOSE, recordPoses, SPOUT, TOOLBOX, toolboxPose, TOWERS,
 } from '../../world/gadgets/popups.ts';
 import { CEILING, FLOOR } from '../../world/space.ts';
-import { blend, INK, moonlit } from '../palettes.ts';
-import { box, circle, drawGlow, line, oval, type Point } from '../shapes.ts';
+import { blend, INK, moonlit, type Palette } from '../palettes.ts';
+import { box, circle, type Ctx, drawGlow, FONT, line, oval, type Point } from '../shapes.ts';
 import { type Artist, EDGE, eye, type GadgetArt, inked, ovalPath, shape } from './kit.ts';
 
 /** Things that pop up: how they look. */
@@ -210,64 +210,80 @@ const drawJukebox: Artist = (ctx, g, { p, dark, now }) => {
   if (dark) drawGlow(ctx, g.x, top + 80, 190, '#ffb3c8');
 };
 
+/** A spring this long, standing on the origin, with a cap on its top and, if it's come loose, one below. */
+function drawSpring(ctx: Ctx, p: Palette, length: number, steel: string, cap: string, loose = false): void {
+  const coils = loose ? 5 : 9;
+  const zigzag = Array.from({ length: coils + 1 }, (_, k): Point => [k % 2 ? 10 : -10, (-length * k) / coils]);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  for (const [color, w] of [[p.solid, 11], [steel, 5]] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = w;
+    line(ctx, zigzag);
+  }
+  for (const y of loose ? [-length, 0] : [-length]) {
+    ctx.fillStyle = p.solid;
+    box(ctx, -18, y - 9, 36, 17, 8);
+    ctx.fill();
+    ctx.fillStyle = cap;
+    box(ctx, -14, y - 5, 28, 9, 4.5);
+    ctx.fill();
+  }
+}
+
+/** A wooden box that somebody's filled too full. It says what's in it. */
 const drawToolbox: Artist = (ctx, g, { p, dark, now }) => {
-  const { out, rattle, springs } = toolboxPose(g, now);
+  const { out, rattle, springs, loose } = toolboxPose(g, now);
   const { half, tall } = TOOLBOX;
   const top = g.y - tall;
   const steel = moonlit('#dfe6f2', dark);
-  const red = moonlit('#e63946', dark);
-  const caps = ['#ffd23f', '#2ec4b6', '#ff8c42'].map((c) => moonlit(c, dark));
+  const wood = moonlit('#d29a5b', dark);
+  const batten = moonlit('#b67b40', dark);
+  const [yellow, teal, orange] = ['#ffd23f', '#2ec4b6', '#ff8c42'].map((c) => moonlit(c, dark)) as [string, string, string];
+  ctx.save();
   ctx.translate(Math.sin(now * 57) * 2 * rattle, 0);
   // The lid's behind the springs once it's open.
   ctx.save();
   ctx.translate(g.x + half - 2, top + 3);
   ctx.rotate(Math.min(1, out) * LID + rattle * (0.05 + Math.abs(Math.sin(now * 29)) * 0.08));
-  ctx.strokeStyle = p.solid;
-  ctx.lineWidth = 6;
-  box(ctx, -half - 18, -28, 40, 20, 8);
-  ctx.stroke();
   ctx.fillStyle = p.solid;
-  box(ctx, -half * 2 + 2, -14, half * 2 + 2, 18, [8, 8, 3, 3]);
+  box(ctx, -half * 2 - 2, -13, half * 2 + 8, 17, 4);
   ctx.fill();
-  ctx.fillStyle = red;
-  box(ctx, -half * 2 + 6, -10, half * 2 - 6, 10, [5, 5, 1, 1]);
+  ctx.fillStyle = wood;
+  box(ctx, -half * 2 + 2, -9, half * 2, 9, 1.5);
   ctx.fill();
   ctx.restore();
   if (out > 0.02) {
     springs.forEach(({ from, to }, i) => {
-      const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
       ctx.save();
       ctx.translate(...from);
       ctx.rotate(Math.atan2(to[0] - from[0], from[1] - to[1]));
-      const coils = 9;
-      const zigzag = Array.from({ length: coils + 1 }, (_, k): Point => [k % 2 ? 10 : -10, (-length * k) / coils]);
-      for (const [color, w] of [[p.solid, 11], [steel, 5]] as const) {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = w;
-        line(ctx, zigzag);
-      }
-      ctx.fillStyle = p.solid;
-      box(ctx, -18, -length - 11, 36, 17, 8);
-      ctx.fill();
-      ctx.fillStyle = caps[i]!;
-      box(ctx, -14, -length - 7, 28, 9, 4.5);
-      ctx.fill();
+      drawSpring(ctx, p, Math.hypot(to[0] - from[0], to[1] - from[1]), steel, i ? orange : yellow);
       ctx.restore();
     });
   }
+  // Two planks, with a batten down each side.
   ctx.fillStyle = p.solid;
-  box(ctx, g.x - half, top, half * 2, tall, 6);
+  box(ctx, g.x - half, top, half * 2, tall, 4);
   ctx.fill();
-  ctx.fillStyle = red;
-  box(ctx, g.x - half + 4, top + 4, half * 2 - 8, tall - 8, 3);
-  ctx.fill();
+  ctx.fillStyle = wood;
+  for (const y of [top + 4, top + 34]) ctx.fillRect(g.x - half + 4, y, half * 2 - 8, 26);
+  ctx.fillStyle = batten;
+  for (const x of [g.x - half + 4, g.x + half - 16]) ctx.fillRect(x, top + 4, 12, tall - 8);
   ctx.fillStyle = p.solid;
-  ctx.fillRect(g.x - half, top + 19, half * 2, 4);
-  ctx.fillStyle = steel;
-  for (const dx of [-34, 22]) {
-    box(ctx, g.x + dx, top + 13, 12, 16, 3);
-    ctx.fill();
-  }
+  for (const x of [g.x - half + 10, g.x + half - 10]) for (const y of [top + 17, top + 47]) circle(ctx, x, y, 2.5);
+  ctx.font = `900 14px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('SPRINGS', g.x, top + 47, half * 2 - 36);
+  ctx.restore();
+  if (!loose) return;
+  const long = LOOSE.half * 2 - 16;
+  const length = long * (1 - 0.35 * loose.squash);
+  ctx.translate(loose.x, loose.y);
+  ctx.rotate(loose.angle);
+  // Pressed down from the top, as it's standing on its other end.
+  ctx.translate(0, long / 2);
+  drawSpring(ctx, p, length, steel, teal, true);
 };
 
 export const POPUPS_ART = {

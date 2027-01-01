@@ -1,7 +1,7 @@
 import { clamp01, ease } from '../../maths.ts';
-import { airTime, FALL } from '../fall.ts';
+import { airTime, FALL, fallTime } from '../fall.ts';
 import { FLOOR } from '../space.ts';
-import { disc, type Gadget, type Rules, type Shape, since } from './gadget.ts';
+import { disc, type Gadget, type Rules, type Shape, since, type Spot } from './gadget.ts';
 
 /** Things that pop up: how they behave. */
 
@@ -66,25 +66,51 @@ export function recordPoses(g: Gadget, time: number): { x: number; y: number; tu
   return poses;
 }
 
-/** A toolbox's three springs: which way each leans, how long it is for each unit of size, and how it wobbles. */
-const SPRINGS = [{ lean: -0.62, long: 0.86, wobble: 13 }, { lean: 0.03, long: 1, wobble: 11 }, { lean: 0.6, long: 0.8, wobble: 15 }] as const;
+/** The springs that stay in the box: how far along, which way each leans, how long it is for each unit of size, and how it wobbles. */
+const SPRINGS = [{ dx: -26, lean: -0.55, long: 0.92, wobble: 13 }, { dx: 26, lean: 0.5, long: 0.84, wobble: 15 }] as const;
 
-export const TOOLBOX = { half: 62, tall: 46 };
+export const TOOLBOX = { half: 50, tall: 64, rattles: 0.65 };
 
-/** How far round its lid swings. */
-export const LID = 1.95;
+/** How far round its lid swings. Then it stays open. */
+export const LID = 2.4;
 
-export function toolboxPose(g: Gadget, time: number): { out: number; rattle: number; springs: { from: [number, number]; to: [number, number] }[] } {
-  const t = since(g, time) - 0.65;
-  const rattle = t < 0 ? clamp01((t + 0.65) / 0.2) : 0;
-  const out = t < 0 ? 0 : t < 1.35 ? 1 - Math.exp(-t * 8) * Math.cos(t * 17) : 1 - ease(clamp01((t - 1.35) / 0.35));
-  const springs = SPRINGS.map(({ lean, long, wobble }, i) => {
-    const a = lean + (t > 0 ? Math.sin(t * wobble) * 0.24 * Math.exp(-t * 1.6) : 0);
-    const from: [number, number] = [g.x + (i - 1) * 32, g.y - TOOLBOX.tall + 14];
+/** The one that gets away: how long it is, how far along it lands, then how high and how far each hop is. */
+export const LOOSE = { half: 28, lands: 138, hops: [{ high: 78, far: 26 }, { high: 24, far: 11 }] } as const;
+
+/** Where it is this long after the lid flew up. Hop counts its landings, squash is how pressed down it is. */
+function loosePose(g: Gadget, t: number): { x: number; y: number; angle: number; hop: number; squash: number } {
+  const from = g.y - TOOLBOX.tall;
+  const top = from - g.size + 10;
+  const ground = FLOOR - LOOSE.half;
+  const up = fallTime(from - top);
+  const air = up + fallTime(ground - top);
+  if (t < air) {
+    const u = t / air;
+    // Once head over heels.
+    return { x: g.x + LOOSE.lands * u, y: top + (FALL / 2) * (t - up) ** 2, angle: ease(u) * Math.PI * 2, hop: 0, squash: 0 };
+  }
+  let [x, left, hop] = [g.x + LOOSE.lands, t - air, 1];
+  for (const { high, far } of LOOSE.hops) {
+    const time = airTime(high * 4);
+    const u = left / time;
+    if (u < 1) return { x: x + far * u, y: ground - high * 4 * u * (1 - u), angle: 0, hop, squash: Math.max(0, 1 - left / 0.09) };
+    [x, left, hop] = [x + far, left - time, hop + 1];
+  }
+  return { x, y: ground, angle: 0, hop, squash: Math.exp(-left * 5) * Math.cos(left * 26) * 0.6 };
+}
+
+/** It rattles as the plane gets near, then its lid flies up. Two springs stay in it, wobbling, and the third bounces right out. */
+export function toolboxPose(g: Gadget, time: number) {
+  const t = g.t - TOOLBOX.rattles;
+  const rattle = g.t >= 0 && t < 0 ? clamp01(g.t / 0.2) : 0;
+  const out = t < 0 ? 0 : 1 - Math.exp(-t * 8) * Math.cos(t * 17);
+  const springs = SPRINGS.map(({ dx, lean, long, wobble }, i) => {
+    const a = lean + (t > 0 ? Math.sin(t * wobble) * 0.24 * Math.exp(-t * 1.6) + Math.sin(time * 2.6 + i * 2) * 0.035 : 0);
+    const from: Spot = [g.x + dx, g.y - TOOLBOX.tall + 14];
     const length = g.size * long * out;
-    return { from, to: [from[0] + Math.sin(a) * length, from[1] - Math.cos(a) * length] as [number, number] };
+    return { from, to: [from[0] + Math.sin(a) * length, from[1] - Math.cos(a) * length] as Spot };
   });
-  return { out, rattle, springs };
+  return { out, rattle, springs, loose: t < 0 ? null : loosePose(g, t) };
 }
 
 /** Things that pop up. */
@@ -126,13 +152,19 @@ export const POPUPS_RULES = {
     },
   },
   toolbox: {
+    notices: 560,
     scary: true,
     shapes(g, time) {
-      const { out, springs } = toolboxPose(g, time);
-      const crate: Shape = [g.x - TOOLBOX.half + 22, g.y - 23, g.x + TOOLBOX.half - 22, g.y - 23, 23];
+      const { out, springs, loose } = toolboxPose(g, time);
+      const crate: Shape = [g.x - TOOLBOX.half + 32, g.y - 32, g.x + TOOLBOX.half - 32, g.y - 32, 32];
+      if (!loose || out <= 0.1) return [crate];
       const lid = Math.min(1, out) * LID;
       const [hx, hy] = [g.x + TOOLBOX.half - 2, g.y - TOOLBOX.tall - 2];
-      return out > 0.1 ? [crate, [hx, hy, hx - Math.cos(lid) * 112, hy - Math.sin(lid) * 112, 8], ...springs.map(({ from, to }): Shape => [...from, ...to, 13])] : [crate];
+      const [dx, dy] = [Math.sin(loose.angle) * (LOOSE.half - 11), Math.cos(loose.angle) * (LOOSE.half - 11)];
+      return [
+        crate, [hx, hy, hx - Math.cos(lid) * 94, hy - Math.sin(lid) * 94, 7], ...springs.map(({ from, to }): Shape => [...from, ...to, 13]),
+        [loose.x - dx, loose.y + dy, loose.x + dx, loose.y - dy, 13],
+      ];
     },
   },
 } satisfies Partial<Rules>;

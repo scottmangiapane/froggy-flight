@@ -24,14 +24,14 @@ export const TRINKETS = [[52, 40], [28, 52], [42, 50], [34, 44], [40, 46], [30, 
 /** How far the frog's tongue reaches: further than a real frog's, as that's more fun. */
 export const TONGUE = 104;
 
-type Hanging = 'pipes' | 'beam' | 'chandelier' | 'lanterns' | 'flowers' | 'pinata' | 'exitsign' | 'rings' | 'bicycle';
+type Hanging = 'pipes' | 'beam' | 'chandelier' | 'lanterns' | 'flowers' | 'pinata' | 'exitsign' | 'rings' | 'bicycle' | 'hungtv';
 
 /** What hangs from each room's ceiling. At least two, as the same one never comes twice running. */
 const HANGINGS: Record<Exclude<Theme, 'outside'>, readonly Hanging[]> = {
   living: ['chandelier', 'flowers'], library: ['chandelier', 'lanterns'], music: ['chandelier', 'lanterns'], bedroom: ['lanterns', 'chandelier'],
-  workshop: ['bicycle', 'pipes'], office: ['exitsign', 'pipes'], gym: ['rings', 'pipes'], kitchen: ['pipes', 'flowers'],
-  bathroom: ['pipes', 'flowers'], laundry: ['pipes', 'flowers'], playroom: ['pinata', 'lanterns'], greenhouse: ['flowers', 'lanterns'],
-  attic: ['beam', 'chandelier'], garage: ['bicycle', 'pipes'],
+  workshop: ['bicycle', 'pipes'], office: ['exitsign', 'pipes'], gym: ['rings', 'pipes', 'hungtv'], kitchen: ['pipes', 'flowers'],
+  bathroom: ['pipes', 'flowers'], laundry: ['pipes', 'flowers', 'hungtv'], playroom: ['pinata', 'lanterns'], greenhouse: ['flowers', 'lanterns'],
+  attic: ['beam', 'chandelier'], garage: ['bicycle', 'pipes', 'hungtv'],
 };
 
 function pickHanging(w: World): Hanging {
@@ -49,6 +49,10 @@ export function addHanging(w: World, centre: number, bottom: number): void {
     w.solids.push({ kind, x: centre - 98, y: CEILING, w: 46, h: bottom - 34 - CEILING }, { kind, x: centre + 52, y: CEILING, w: 46, h: bottom - CEILING });
   } else if (kind === 'pipes') {
     w.solids.push({ kind, x: centre - 63, y: CEILING, w: 126, h: bottom - CEILING });
+  } else if (kind === 'hungtv') {
+    const h = Math.min(118, bottom - CEILING - 12);
+    w.solids.push({ kind: 'cord', x: centre - 8, y: CEILING, w: 16, h: bottom - h - CEILING + 4 });
+    w.solids.push({ kind, x: centre - 88, y: bottom - h, w: 176, h, look: Math.floor(w.rng() * LOOKS) });
   } else {
     w.gadgets.push(newGadget({ kind, x: centre, y: bottom, size: 0, period: 2.8, phase: w.rng(), look: Math.floor(w.rng() * LOOKS) }));
   }
@@ -129,6 +133,9 @@ export interface Obstacle {
   build: (kit: Kit) => void;
 }
 
+/** No vent's left out if the last one's further back than this. A bird after a long washing line once had no way past. */
+const LONGEST_GLIDE = 850;
+
 /** Tools for adding one obstacle, d being how hard things are by now. */
 export function kitFor(w: World, pattern: string, isNew: boolean, d: number) {
   const { rng } = w;
@@ -148,7 +155,8 @@ export function kitFor(w: World, pattern: string, isNew: boolean, d: number) {
   /** Sets the start of the obstacle, after a vent. */
   const vent = (room = mix(190, 130, d), optional = false) => {
     // Vents get rarer, but never before something that needs height, or twice running.
-    if (optional && hadVent && rng() < 0.25 + d * 0.75) {
+    const since = w.cursor - (w.vents.at(-1)?.x ?? 0);
+    if (optional && hadVent && since < LONGEST_GLIDE && rng() < 0.25 + d * 0.75) {
       w.cursor += 40;
       return w.cursor;
     }

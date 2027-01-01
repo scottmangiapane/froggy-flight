@@ -215,7 +215,7 @@ function drawThings(frame: Frame): void {
   each(frame, world.cats, SPOT, (c, p) => {
     // Bugs lose their charm once there's a crash to look at.
     const bug = (watched.down ?? 0) < 2 ? bugNear(world.bugs, c, now) : null;
-    drawCat(ctx, c, p, now, time, bug, [(watched.x - c.x) / 150, (watched.y - c.y + 60) / 150], watched.down !== undefined);
+    drawCat(ctx, c, p, now, time, bug, watched, watched.down !== undefined);
   });
   each(frame, world.swings, [250, 250], (s, p, dark) => drawSwing(ctx, s, p, now, dark));
   const flownTo = (b: Bird) => birdPose(b, now).x;
@@ -240,7 +240,7 @@ function drawFlight(frame: Frame): void {
     else if (b.state !== 'caught') drawBug(ctx, b.kind, pose, p, dark, time);
   });
   for (const room of world.rooms) {
-    if (room.theme === 'outside' && visible(frame, room.x0, room.x1)) drawWeather(ctx, room, left, right, time, now);
+    if (room.theme === 'outside' && visible(frame, room.x0, room.x1)) drawWeather(ctx, room, [left, right, frame.top], time, now);
   }
   each(frame, world.storms, WIDTH, (s, _, dark) => drawGust(ctx, s, gustPower(s, now), time, dark));
   if (crashTime === null) drawTongue(ctx, scene, p, here.dark);

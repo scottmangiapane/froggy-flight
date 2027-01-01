@@ -110,7 +110,7 @@ export function drawGlasshouse(ctx: Ctx, p: Palette, [x0, x1, y0]: [number, numb
   for (const [i, x] of spaced(x0, x1, 74)) {
     const at = x + evenly(i) * 50;
     const u = (time * (0.1 + evenly(i * 3) * 0.12) + evenly(i * 7)) % 1;
-    const y = y0 + 50 + u * (height - 60);
+    const y = y0 + u * (height - 10);
     const trail = 18 + evenly(i * 5) * 30;
     ctx.fillRect(at - 1.5, y - trail, 3, trail);
     circle(ctx, at, y, 4);
@@ -258,7 +258,7 @@ export function drawBricks(ctx: Ctx, x: number, y: number, h: number, p: Palette
 }
 
 /** Rain and wind, in front of everything. */
-export function drawWeather(ctx: Ctx, room: Room, left: number, right: number, time: number, now: number): void {
+export function drawWeather(ctx: Ctx, room: Room, [left, right, top]: [number, number, number], time: number, now: number): void {
   const x0 = Math.max(room.x0, left - 20);
   const x1 = Math.min(room.x1, right + 20);
   const height = FLOOR - CEILING;
@@ -266,7 +266,7 @@ export function drawWeather(ctx: Ctx, room: Room, left: number, right: number, t
   const calm = room.x1 - SHELTER;
   ctx.save();
   ctx.beginPath();
-  ctx.rect(x0, CEILING - 20, x1 - x0, height + 20);
+  ctx.rect(x0, top, x1 - x0, FLOOR - top);
   ctx.clip();
 
   // Rain, on its own way down as the plane goes through it.
@@ -276,11 +276,14 @@ export function drawWeather(ctx: Ctx, room: Room, left: number, right: number, t
   ctx.lineWidth = 3;
   ctx.globalAlpha = 0.5;
   const span = right - left + 160;
-  for (let i = 0; i < 64; i++) {
-    const u = (time * (1.5 + evenly(i * 3) * 0.5) + i * 0.381) % 1;
-    const drift = i * 137.3 + u * 130 - left * 1;
+  // It falls from above whatever's in view, however much sky that is, and is just as fast and thick on any screen.
+  const fall = FLOOR - top + 30;
+  const taller = fall / 534;
+  for (let i = 0; i < Math.round(64 * taller); i++) {
+    const u = ((time * (1.5 + evenly(i * 3) * 0.5)) / taller + i * 0.381) % 1;
+    const drift = i * 137.3 + u * 130 * taller - left * 1;
     const x = left - 80 + (((drift % span) + span) % span);
-    const y = CEILING - 40 + u * (height + 40);
+    const y = top - 30 + u * fall;
     line(ctx, [[x, y], [x + 9, y + 27]]);
   }
 

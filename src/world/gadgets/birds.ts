@@ -53,12 +53,12 @@ const LOOP = { back: 170, y: 410, r: 108 };
 
 const TIN = { takesOff: 0.35, loops: 1.5, along: 400, rests: 19 };
 
-/** Winds up, takes off, goes once round and a bit more, then falls out of the sky. Angle is which way its beak points, 0 being left. */
-export function tinbirdPose(g: Gadget): { x: number; y: number; angle: number; winding: number; flying: boolean; spent: boolean } {
+/** Winds up, takes off, goes once round and a bit more, then falls out of the sky. Angle is which way its beak points, 0 being left, and power how hard it's flapping. */
+export function tinbirdPose(g: Gadget): { x: number; y: number; angle: number; winding: number; flying: boolean; spent: boolean; power: number } {
   // Some have more to wind up, or they'd all be at the top of their loop as the plane gets there.
   const winds = 0.45 + 0.6 * g.phase;
   const ground = FLOOR - TIN.rests;
-  const start = { x: g.x, y: ground, angle: 0, winding: g.t < 0 ? 0 : clamp01(g.t / winds), flying: false, spent: false };
+  const start = { x: g.x, y: ground, angle: 0, winding: g.t < 0 ? 0 : clamp01(g.t / winds), flying: false, spent: false, power: 0 };
   let t = g.t - winds;
   if (t <= 0) return start;
   const cx = g.x - LOOP.back;
@@ -68,12 +68,12 @@ export function tinbirdPose(g: Gadget): { x: number; y: number; angle: number; w
     const [x1, x2] = [cx + LOOP.r, cx + LOOP.r];
     const x = (1 - u) ** 2 * g.x + 2 * (1 - u) * u * x1 + u * u * x2;
     const y = (1 - u) ** 2 * ground + 2 * (1 - u) * u * ground + u * u * LOOP.y;
-    return { ...start, x, y, angle: u * (Math.PI / 2), winding: 0, flying: true };
+    return { ...start, x, y, angle: u * (Math.PI / 2), winding: 0, flying: true, power: 1 };
   }
   t -= TIN.takesOff;
   if (t < TIN.loops) {
     const a = (t / TIN.loops) * Math.PI * 2.5;
-    return { ...start, x: cx + Math.cos(a) * LOOP.r, y: LOOP.y - Math.sin(a) * LOOP.r, angle: Math.PI / 2 - a, winding: 0, flying: true };
+    return { ...start, x: cx + Math.cos(a) * LOOP.r, y: LOOP.y - Math.sin(a) * LOOP.r, angle: Math.PI / 2 - a, winding: 0, flying: true, power: 1 - 0.55 * (t / TIN.loops) };
   }
   t -= TIN.loops;
   const fall = ground - (LOOP.y - LOOP.r);

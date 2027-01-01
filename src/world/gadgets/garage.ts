@@ -217,7 +217,7 @@ export const GARAGE_RULES = {
     shapes: (g) => [
       [g.x - 112, FLOOR - 86, g.x + 112, FLOOR - 86, 36], [g.x - 30, FLOOR - 146, g.x + 46, FLOOR - 146, 36],
       [g.x - 66, FLOOR - 124, g.x - 128, FLOOR - 196, 7], [g.x - 90, FLOOR - 50, g.x - 90, FLOOR, 14], [g.x + 94, FLOOR - 36, g.x + 94, FLOOR - 36, 34],
-      [g.x + 120, FLOOR - 20, g.x + 226, FLOOR - 20, 15], [g.x + 226, FLOOR - 24, g.x + 226, FLOOR - 42, 11],
+      [g.x + 118, FLOOR - 35, g.x + 180, FLOOR - 35, 16], [g.x + 193, FLOOR - 24, g.x + 193, FLOOR - 44, 8],
     ],
   },
   rollerdoor: {

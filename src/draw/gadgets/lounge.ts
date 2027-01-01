@@ -173,7 +173,7 @@ const drawCattree: Artist = (ctx, g, light) => {
     ctx.save();
     ctx.translate(g.x - 5 * side, holeY + 1);
     ctx.scale(-side, 1);
-    drawCatHead(ctx, p, [-0.8, (plane.y - holeY) / 160]);
+    drawCatHead(ctx, p, [((g.x - plane.x) * side) / 160, (plane.y - holeY) / 160]);
     ctx.restore();
   }
   ctx.restore();

@@ -5,7 +5,7 @@ import { beat, disc, type Gadget, type Rules, type Shape, type Spot } from './ga
 /** What hangs from ceilings and fills doorways, so staying high isn't always the answer: how it behaves. */
 
 /** How far out a slow ceiling fan's blades reach, and how far down each paper plane hangs from one. */
-const FAN_PLANES = { reach: 100, drops: [54, 92, 72] };
+const FAN_PLANES = { reach: 100, drops: [92, 150, 120] };
 
 /** Paper planes going round under a fan. Turn is which way each faces: 1 to the right, -1 to the left, 0 straight at you or away. */
 export function fanPlanes(g: Gadget, time: number): { x: number; y: number; turn: number; depth: number }[] {

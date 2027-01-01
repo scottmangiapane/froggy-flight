@@ -3,7 +3,8 @@ import type { Solid } from '../../world/furniture.ts';
 import { CEILING, FLOOR } from '../../world/space.ts';
 import { blend, INK, night, type Palette } from '../palettes.ts';
 import { box, circle, type Ctx, drawGlow, FONT, line, oval, type Point, polygon } from '../shapes.ts';
-import { drawScreen, type SolidArt } from './kit.ts';
+import type { SolidArt } from './kit.ts';
+import { drawScreen } from './screens.ts';
 
 /** Furniture for workshops, gyms and offices. */
 
@@ -78,7 +79,7 @@ export const WORK_SOLIDS = {
     box(ctx, s.x, s.y, s.w, s.h - 22, 8);
     ctx.fill();
     if (dark) drawGlow(ctx, s.x + s.w / 2, s.y + 45, 150, '#a5e8ff');
-    drawScreen(ctx, s.x + 7, s.y + 7, s.w - 14, s.h - 36, [4, 5, 0, 1, 2][s.look ?? 0]!, time);
+    drawScreen(ctx, [s.x + 7, s.y + 7, s.w - 14, s.h - 36], 'computer', s.look ?? 0, time);
   },
   printer(ctx, s, { p, dark }) {
     box(ctx, s.x, s.y, s.w, s.h, [12, 12, 5, 5]);
