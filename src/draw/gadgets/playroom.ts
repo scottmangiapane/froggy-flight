@@ -4,6 +4,7 @@ import {
   balloonPose, CANNON, cannonAim, cannonBall, cannonFuse, dronePose, jackPose, KID, kidSpeed, mobilePoses, TRAIN, trainX,
 } from '../../world/gadgets/playroom.ts';
 import { CEILING, CHILD, FLOOR } from '../../world/space.ts';
+import { drawNotes } from '../notes.ts';
 import { blend, INK, moonlit, night, whiteIn } from '../palettes.ts';
 import { drawPersonBody, figure } from '../people.ts';
 import { box, circle, type Ctx, curve, drawGlow, FONT, line, oval, type Point, polygon } from '../shapes.ts';
@@ -254,6 +255,7 @@ const drawMobile: Artist = (ctx, g, { p, dark, now }) => {
       }
     }
   }
+  drawNotes(ctx, g.x - 145, g.y + 20, now, dark);
 };
 
 const drawBlock: Artist = (ctx, g, { p, dark }) => {

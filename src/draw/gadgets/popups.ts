@@ -2,6 +2,7 @@ import {
   bookPose, duckPose, FOLD, JUKEBOX, jukeboxWarning, LID, LOOSE, recordPoses, SPOUT, TOOLBOX, toolboxPose, TOWERS,
 } from '../../world/gadgets/popups.ts';
 import { CEILING, FLOOR } from '../../world/space.ts';
+import { drawNotes } from '../notes.ts';
 import { blend, INK, moonlit, type Palette } from '../palettes.ts';
 import { box, circle, type Ctx, drawGlow, FONT, line, oval, type Point } from '../shapes.ts';
 import { type Artist, EDGE, eye, type GadgetArt, inked, ovalPath, shape } from './kit.ts';
@@ -208,6 +209,7 @@ const drawJukebox: Artist = (ctx, g, { p, dark, now }) => {
     ctx.fill();
   }
   if (dark) drawGlow(ctx, g.x, top + 80, 190, '#ffb3c8');
+  drawNotes(ctx, g.x - half - 12, top + 40, now, dark);
 };
 
 /** A spring this long, standing on the origin, with a cap on its top and, if it's come loose, one below. */

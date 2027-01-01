@@ -180,6 +180,8 @@ White noise sounds like static, so they're made of softer noise (`softNoise`): w
 Some air can always be heard. Without it, each vent stood out more.
 To judge a change, record the same flight before and after in an `OfflineAudioContext`, with `suspend` calling `update` each frame, as hums can't be stopped ahead of time.
 
+Whatever plays a tune has notes drifting out of it (`drawNotes`), and the background music makes way for it (`bandNear`). Give anything new both.
+
 ## The player's own music
 
 Coming back to the game always looks for it afresh (`lookForMusic` in `src/main.ts`), whatever the music button last said, then every second until the first press.

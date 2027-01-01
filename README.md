@@ -24,6 +24,7 @@ and the dog in `world/`, whose bark rattles the plane in `flight/`.
 - `draw/`: everything you see. `render.ts` draws each frame from the back to the front, `room.ts` the empty room, and `backdrop.ts` fits things on its walls without overlaps
   - `furniture/`, `decor/` (wall art) and `gadgets/`: one file for each group of rooms, a `kit.ts` they share, and an `index.ts` that gathers them
   - `shapes.ts`, `palettes.ts`, `soft.ts` and `strokes.ts`: shapes, colours, soft edges, and quicker lines for TVs
+  - `notes.ts`: the notes that drift out of anything playing music
 - `flight/`: `plane.ts` (tune the feel here), `run.ts` (one attempt and its score), `hits.ts` (collisions), and the frog's escape and recovery
 - `level/`: endless generation. `patterns.ts` says what each kind of room can have, `obstacles/` builds it, and `garden.ts` makes what's between houses
 - `world/`: what's in the houses and how it all moves, with no drawing. `space.ts` has the sizes that everything uses

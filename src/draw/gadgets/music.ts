@@ -1,6 +1,7 @@
 import { clamp } from '../../maths.ts';
 import { metronomeAngle, slideEnd, tubaBell, tubaPower } from '../../world/gadgets/music.ts';
 import { CEILING } from '../../world/space.ts';
+import { drawNotes } from '../notes.ts';
 import { night, whiteIn } from '../palettes.ts';
 import { features, skinIn } from '../people.ts';
 import { box, circle, curve, line, oval, polygon } from '../shapes.ts';
@@ -91,6 +92,7 @@ const drawTuba: Artist = (ctx, g, light) => {
   }
   limb(ctx, g, light, [g.x - 27, g.y - 47], [bell.x + 8, g.y - 20], -12);
   limb(ctx, g, light, [g.x + 27, g.y - 47], [g.x + 14, g.y - 6], 22);
+  drawNotes(ctx, bell.x + 20, bell.y - 34, now, dark, power);
 };
 
 const drawTrombone: Artist = (ctx, g, light) => {
@@ -141,16 +143,7 @@ const drawTrombone: Artist = (ctx, g, light) => {
   ctx.stroke();
   limb(ctx, g, light, [g.x + 27, g.y - 47], [g.x - 40, y + 4], 26);
   limb(ctx, g, light, [g.x - 27, g.y - 47], [Math.max(end + 42, g.x - 150), y + 6], 10);
-  // Notes drift out.
-  ctx.fillStyle = ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 4;
-  for (const i of [0, 1]) {
-    const u = (now * 0.55 + i / 2) % 1;
-    ctx.globalAlpha = Math.sin(u * Math.PI) * 0.9 * airIn(dark);
-    const [nx, ny] = [g.x - 140 - u * 70, y - 60 - u * 70 + Math.sin(u * 9) * 8];
-    oval(ctx, nx, ny, 8, 6, -0.4);
-    line(ctx, [[nx + 7, ny], [nx + 7, ny - 26], [nx + 17, ny - 20]]);
-  }
+  drawNotes(ctx, g.x - 140, y - 60, now, dark);
 };
 
 const drawMetronome: Artist = (ctx, g, { p, dark, now }) => {

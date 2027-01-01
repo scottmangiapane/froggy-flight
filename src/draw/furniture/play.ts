@@ -1,5 +1,6 @@
 import { clamp } from '../../maths.ts';
 import { FLOOR } from '../../world/space.ts';
+import { drawNotes } from '../notes.ts';
 import { blend } from '../palettes.ts';
 import { box, circle, line, polygon } from '../shapes.ts';
 import type { SolidArt } from './kit.ts';
@@ -25,6 +26,8 @@ export const PLAY_SOLIDS = {
     }
     ctx.fillStyle = p.solid;
     for (let i = 1; i < keys; i++) if (i % 7 !== 3 && i % 7 !== 0) ctx.fillRect(s.x + 7 + i * w - 4, s.y + 62, 8, 13);
+    // Clear of whatever's standing on it.
+    drawNotes(ctx, s.x + 40, s.y - 22, time, dark);
   },
   speaker(ctx, s, { p, dark, time }) {
     box(ctx, s.x, s.y, s.w, s.h, 8);
@@ -44,6 +47,7 @@ export const PLAY_SOLIDS = {
       ctx.fillStyle = p.accent;
       circle(ctx, middle, y, r * (0.3 + thump * 0.09));
     }
+    drawNotes(ctx, middle, s.y - 22, time, dark);
   },
   planter(ctx, s, { p, dark, time }) {
     // A raised bed of vegetables, tops and all, inside its outline.
