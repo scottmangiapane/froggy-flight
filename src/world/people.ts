@@ -96,6 +96,9 @@ export function startle(p: Person, time: number): void {
   if (p.grabs || p.startledAt < 0) p.startledAt = time;
 }
 
+/** Whether they've dropped their phone. They stop where they are, and stand looking down at it. */
+export const lostPhone = (p: Person): boolean => !p.grabs && p.startledAt >= 0;
+
 export const DISH_NOTICE = 460;
 const FUMBLE_SECONDS = 0.35;
 const DISH_THROW = 820;

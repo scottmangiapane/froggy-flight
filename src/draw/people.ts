@@ -1,7 +1,7 @@
 import type { Plane } from '../flight/plane.ts';
 import { FALL } from '../world/fall.ts';
 import type { Solid } from '../world/furniture.ts';
-import { type Person, personPose } from '../world/people.ts';
+import { lostPhone, type Person, personPose } from '../world/people.ts';
 import { FLOOR, SEAT } from '../world/space.ts';
 import { blend, clothIn, INK, moonlit, night, type Palette } from './palettes.ts';
 import { box, circle, type Ctx, drawGlow, line, type Point } from './shapes.ts';
@@ -177,14 +177,16 @@ export function drawPersonBody(ctx: Ctx, person: Person, dark: boolean, plane: W
   const reaction = reactionOf(person, worldTime);
   const phase = personPose(person).phase;
   const alert = phase === 'windup' || phase === 'grab' || reaction === 'gasp';
-  const lostPhone = !person.grabs && person.startledAt >= 0;
+  const lost = lostPhone(person);
   const walking = person.walk > 0 && person.t < 0;
-  const stride = walking ? Math.sin(worldTime * cadence) * 17 : 0;
+  // Whoever drops their phone stops in their tracks, with their feet coming together.
+  const pace = !walking ? 0 : lost ? Math.max(0, 1 - (worldTime - person.startledAt) / 0.2) : 1;
+  const stride = Math.sin(worldTime * cadence) * 17 * pace;
   // Sitting, the knees are at the chair's edge; standing, the legs start at the hip.
   const hip = person.standing ? person.y + 78 : SEAT + 4;
   const foot = person.standing ? FLOOR - 7 : FLOOR - 14;
   ctx.save();
-  ctx.translate(person.x, walking ? -Math.abs(Math.cos(worldTime * cadence)) * 3 : 0);
+  ctx.translate(person.x, -Math.abs(Math.cos(worldTime * cadence)) * 3 * pace);
   ctx.lineCap = 'round';
   const trousers = shade(TROUSERS[person.look % 4]!);
   // Sitting, the knees come forward and apart.
@@ -228,8 +230,8 @@ export function drawPersonBody(ctx: Ctx, person: Person, dark: boolean, plane: W
   const blink = seen?.mouth !== 'focus' && seen?.mouth !== 'scared' && blinking(person.look, worldTime);
   drawHead(ctx, headY, skin, hair, look.style === 1, seen ? { ...seen, blink } : {
     blink,
-    gaze: watching ? Math.atan2(plane.y - headY, plane.x - person.x) : lostPhone ? 1.9 : 2.3,
-    mouth: reaction === 'gasp' ? 'gasp' : alert ? 'open' : reaction === 'fist' || lostPhone ? 'frown' : 'smile',
+    gaze: watching ? Math.atan2(plane.y - headY, plane.x - person.x) : lost ? 1.9 : 2.3,
+    mouth: reaction === 'gasp' ? 'gasp' : alert ? 'open' : reaction === 'fist' || lost ? 'frown' : 'smile',
   });
   if (reaction === 'fist') {
     // Cross eyebrows.
@@ -270,6 +272,13 @@ export function drawPersonArm(ctx: Ctx, person: Person, p: Palette, dark: boolea
     idleX = toward(idleX, person.x + 31, ease * (1 - settle));
     idleY = toward(idleY, cheekY, ease * (1 - settle));
     open = 0;
+  } else if (lostPhone(person)) {
+    // Then both arms drop to their sides: still held up, the empty hand looked like someone checking a watch.
+    const drop = Math.min(1, (since - GASP_SECONDS) / 0.3);
+    const cheekY = person.y - 74;
+    handX = person.x - 31 - 9 * drop;
+    idleX = person.x + 31 + 9 * drop;
+    handY = idleY = cheekY + (idleY - cheekY) * drop;
   }
   drawArm(ctx, [person.x + 27, shoulderY], [idleX, idleY], 14, 0, p.solid, sleeve, skin);
   // The other one straightens as it reaches.
@@ -277,7 +286,7 @@ export function drawPersonArm(ctx: Ctx, person: Person, p: Palette, dark: boolea
   drawArm(ctx, [person.x - 27, shoulderY], [handX, handY], bend, open, p.solid, sleeve, skin);
   if (!person.grabs) {
     // Absorbed in a phone.
-    const dropped = person.startledAt >= 0;
+    const dropped = lostPhone(person);
     // Once dropped, it tumbles to the floor and stays there.
     const landing = FLOOR - 9 - (pose.handY - 18);
     const fall = dropped ? Math.min(landing, (FALL / 2) * since * since) : 0;

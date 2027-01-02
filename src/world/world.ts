@@ -10,7 +10,7 @@ import {
   type Fan, fanPower, type Stove, STOVE_DRAFT, stoveHeat, type Swing, type Toaster, type Vacuum, VACUUM_DRAFT, VACUUM_HEIGHT, vacuumX,
   type Vent,
 } from './machines.ts';
-import { aim, DISH_NOTICE, type Dishwasher, type Person, PERSON_NOTICE, PERSON_WINDUP, startle, WALK_RATE } from './people.ts';
+import { aim, DISH_NOTICE, type Dishwasher, lostPhone, type Person, PERSON_NOTICE, PERSON_WINDUP, startle, WALK_RATE } from './people.ts';
 import { DRYER_REACH, dryerPose, type Performer } from './performers.ts';
 import { CEILING, FLOOR, jet, rush, type Theme, type Wind } from './space.ts';
 import { DRIZZLE, gustPower, SHELTER, type Storm, updraft, UPDRAFT_LIFT, WINDOW_INSET } from './weather.ts';
@@ -208,7 +208,7 @@ export function stepWorld(w: World, plane: Plane, dt: number): void {
   const { x: planeX, y: planeY } = plane;
   w.time += dt;
   for (const p of w.people) {
-    if (p.t < 0) p.x = p.home + Math.sin(w.time * WALK_RATE + p.phase) * p.walk;
+    if (p.t < 0 && !lostPhone(p)) p.x = p.home + Math.sin(w.time * WALK_RATE + p.phase) * p.walk;
     if (p.t >= 0) p.t += dt;
     else if (p.grabs && p.x - planeX < PERSON_NOTICE && p.x > planeX) p.t = 0;
     if (p.t >= 0 && p.t < PERSON_WINDUP) aim(p, plane);
