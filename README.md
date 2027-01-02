@@ -34,7 +34,7 @@ and the dog in `world/`, whose bark rattles the plane in `flight/`.
   - `shapes.ts`, `palettes.ts`, `soft.ts` and `strokes.ts`: shapes, colours, soft edges, and quicker lines for TVs
   - `notes.ts`: the notes that drift out of anything playing music
 - `flight/`: `plane.ts` (tune the feel here), `run.ts` (one attempt and its score), `hits.ts` (collisions), and the frog's escape and recovery
-- `level/`: endless generation. `patterns.ts` says what each kind of room can have, `obstacles/` builds it, and `garden.ts` makes what's between houses
+- `level/`: endless generation. `past.ts` remembers what earlier flights met, so that everything gets a turn. `patterns.ts` says what each kind of room can have, `obstacles/` builds it, and `garden.ts` makes what's between houses
 - `world/`: what's in the houses and how it all moves, with no drawing. `space.ts` has the sizes that everything uses
   - `gadgets/`: anything that moves in its own way. The files match those in `draw/gadgets/`
 - `maths.ts`: small sums

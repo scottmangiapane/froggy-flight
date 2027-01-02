@@ -9,6 +9,7 @@ import { LANDED, LAUNCH_SECONDS } from '../flight/intro.ts';
 import { HOP_OUT, HOP_REACH } from '../flight/recovery.ts';
 import { type Catch, createRun, FLIGHT_Y, type Run, score, stepRun } from '../flight/run.ts';
 import { extendWorld } from '../level/level.ts';
+import { type Past, remember } from '../level/past.ts';
 import { FALL } from '../world/fall.ts';
 import type { BedKind } from '../world/furniture.ts';
 import { FLOOR, type Theme } from '../world/space.ts';
@@ -90,8 +91,10 @@ export class Game {
     private readonly input: Input,
     private readonly sound: Sound,
     private readonly records: Readonly<{ [M in Mode]: Scores }>,
+    /** What earlier flights met, either way of flying. */
+    private past: Past,
   ) {
-    this.run = newRun(this.beginner, false);
+    this.run = newRun(this.beginner, false, this.past);
     this.opening = openingOf(this.run);
     // Nobody can turn or fold a phone and fly at the same time.
     display.onTurn = () => this.pause();
@@ -178,7 +181,7 @@ export class Game {
     this.chosen = null;
     if (this.state !== 'waiting') return this.restart();
     // The same room, but with different things in it.
-    this.run = createRun(this.run.seed, false, this.mode === 'unfrogiving');
+    this.run = createRun(this.run.seed, false, this.mode === 'unfrogiving', this.past);
     this.wipe = 1;
     this.launch();
   }
@@ -392,6 +395,8 @@ export class Game {
     this.sound.play('crumple');
     const final = score(this.run);
     const { record } = this;
+    this.past = remember(this.past, this.run.world, this.run.plane.x);
+    void platform.save('past', JSON.stringify(this.past));
     void platform.save(record.saves.tally, record.counter.ended(this.run, this.flown));
     this.unlocked = this.mode === 'usual' && record.best < UNLOCKS && final >= UNLOCKS;
     if (final > this.best) {
@@ -431,7 +436,7 @@ export class Game {
 
   private restart(): void {
     this.chosen = null;
-    this.run = newRun(this.beginner, this.mode === 'unfrogiving', this.opening);
+    this.run = newRun(this.beginner, this.mode === 'unfrogiving', this.past, this.opening);
     this.unlocked = false;
     this.passed = null;
     this.flown = 0;
@@ -470,9 +475,9 @@ const BOUNCES: Record<BedKind, SoundName[]> = {
 };
 
 /** A random course that opens in a different kind of room from the last one. */
-function newRun(gentle: boolean, flatOut: boolean, lastOpening?: Theme): Run {
+function newRun(gentle: boolean, flatOut: boolean, past: Past, lastOpening?: Theme): Run {
   for (;;) {
-    const run = createRun(Math.floor(Math.random() * 2 ** 32), gentle, flatOut);
+    const run = createRun(Math.floor(Math.random() * 2 ** 32), gentle, flatOut, past);
     if (openingOf(run) !== lastOpening) return run;
   }
 }

@@ -8,6 +8,7 @@ import { createRun, stepRun, type Run } from '../src/flight/run.ts';
 import { extendWorld } from '../src/level/level.ts';
 import { dominoEnd } from '../src/world/dominoes.ts';
 import { type ListName, trimWorld, type World } from '../src/world/world.ts';
+import { earlier } from './earlier.ts';
 
 const RUNS = Number(process.argv[2] ?? 60);
 const DISTANCE = Number(process.argv[3] ?? 40000);
@@ -62,7 +63,8 @@ function clone(run: Run): Run {
 
 /** Returns how far the search got. */
 function solve(seed: number, maxStates: number): number {
-  const level = createRun(seed, false, FLAT_OUT).world;
+  const past = earlier(seed, FLAT_OUT);
+  const level = createRun(seed, false, FLAT_OUT, past).world;
   extendWorld(level, DISTANCE + 5000);
   /** Copies of everything between here and there, as only having what's nearby keeps stepping and copying fast. */
   const between = (from: number, to: number) => {
@@ -70,7 +72,7 @@ function solve(seed: number, maxStates: number): number {
     return Object.fromEntries(NEARBY.map((name) => [name, inside<{ x: number }>(level[name])])) as Pick<World, (typeof NEARBY)[number]>;
   };
 
-  const start = createRun(seed, false, FLAT_OUT);
+  const start = createRun(seed, false, FLAT_OUT, past);
   start.world = { ...level, ...between(-Infinity, 1500) };
   let states = [start];
   let loadedTo = 1500;

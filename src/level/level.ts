@@ -7,7 +7,8 @@ import type { World } from '../world/world.ts';
 import { addOutside } from './garden.ts';
 import { addHanging, addUnder, addVent, kitFor, type Obstacle, TONGUE } from './obstacles/kit.ts';
 import { type ObstacleName, OBSTACLES, type Pattern, PATTERNS } from './patterns.ts';
-import { addRoom, THEMES } from './rooms.ts';
+import { dealRooms, NO_PAST, overdue } from './past.ts';
+import { addRoom } from './rooms.ts';
 
 /** Endless generation: which rooms come next, and what is in them. */
 
@@ -23,9 +24,9 @@ function random(seed: number): () => number {
 }
 
 /** Gentle is for beginners: the first room has bugs to follow, then only things that keep still. */
-export function createWorld(seed: number, gentle = false, flatOut = false): World {
+export function createWorld(seed: number, gentle = false, flatOut = false, past = NO_PAST): World {
   const rng = random(seed);
-  const upcoming = shuffle(THEMES, rng);
+  const upcoming = dealRooms(past, rng);
   const theme = upcoming.pop()!;
   const palette = Math.floor(rng() * PALETTE_COUNT);
   const world: World = {
@@ -51,6 +52,8 @@ export function createWorld(seed: number, gentle = false, flatOut = false): Worl
     mustHave: '',
     hadVent: false,
     seen: new Map(),
+    met: new Map(),
+    past,
     rooms: [{ x0: -2000, x1: Infinity, index: 0, palette, theme, dark: false }],
     solids: [],
     vents: [],
@@ -126,6 +129,22 @@ const STILL = 0.6;
 /** How often, once things get going, anything at all can come next and something's hung after it instead, if it leaves the middle open. */
 const FOLLOWED = 0.6;
 
+/** Picks one at random, the heavier the likelier. */
+function pick(choices: [ObstacleName, Pattern][], weigh: (name: ObstacleName, p: Pattern) => number, rng: () => number): ObstacleName {
+  let left = rng() * choices.reduce((sum, [name, p]) => sum + weigh(name, p), 0);
+  for (const [name, p] of choices) {
+    left -= weigh(name, p);
+    if (left < 0) return name;
+  }
+  return choices[0]![0];
+}
+
+/** Whether two obstacles block the same heights, so that swapping them doesn't change how hard it is or where people can stay. */
+function alike(a: Obstacle, b: Obstacle): boolean {
+  const blocks = a.low || a.middle || a.pairs;
+  return !a.low === !b.low && !a.middle === !b.middle && !a.pairs === !b.pairs && !a.tiring === !b.tiring && (!blocks || !a.gentle === !b.gentle);
+}
+
 function choosePattern(w: World, d: number, followed: boolean): ObstacleName {
   const { theme } = w.rooms[w.rooms.length - 1]!;
   if (theme === 'outside') throw new Error('There are no obstacles outside');
@@ -149,14 +168,13 @@ function choosePattern(w: World, d: number, followed: boolean): ObstacleName {
     const blocking = choices.filter(([name]) => OBSTACLES[name][blocks] || (OBSTACLES[name].pairs && d > 0.35));
     if (blocking.length > 0) choices = blocking;
   }
-  const weigh = (name: string, p: Pattern) => p.weight / (1 + (w.seen.get(name) ?? 0) * STALE) * (w.inRoom.has(name) ? AGAIN : 1)
-    * (OBSTACLES[name as ObstacleName].gentle ? mix(1, STILL, Math.min(1, d)) : 1);
-  let pick = w.rng() * choices.reduce((sum, [name, p]) => sum + weigh(name, p), 0);
-  for (const [name, p] of choices) {
-    pick -= weigh(name, p);
-    if (pick < 0) return name;
-  }
-  return choices[0]![0];
+  const weigh = (name: ObstacleName, p: Pattern) => p.weight / (1 + (w.seen.get(name) ?? 0) * STALE) * (w.inRoom.has(name) ? AGAIN : 1)
+    * (OBSTACLES[name].gentle ? mix(1, STILL, Math.min(1, d)) : 1);
+  const picked = pick(choices, weigh, w.rng);
+  // Storms are worth having often, so they keep their turns.
+  if (picked === 'storm') return picked;
+  const swaps = choices.filter(([name]) => name !== 'storm' && alike(OBSTACLES[picked], OBSTACLES[name]));
+  return pick(swaps, (name, p) => weigh(name, p) * overdue(w.past, name), w.rng);
 }
 
 /** Hangs something in the gap after an obstacle, where there'd only be empty space. It has no vent, so it's up to the plane to have kept enough height. */
@@ -183,6 +201,7 @@ function addChunk(w: World): void {
   const followed = d > 0.35 && w.sinceMiddle === 0 && w.rng() < FOLLOWED;
   const pattern = choosePattern(w, d, followed);
   w.lastPattern = pattern;
+  if (!w.met.has(pattern)) w.met.set(pattern, w.cursor);
   const isNew = !w.seen.has(pattern);
   w.seen.set(pattern, (w.seen.get(pattern) ?? 0) + 1);
   w.inRoom.add(pattern);
@@ -230,5 +249,5 @@ function addWall(w: World): void {
 
   const room = w.rooms[w.rooms.length - 1]!;
   room.x1 = x + WALL_WIDTH / 2;
-  addRoom(w, x + WALL_WIDTH, room);
+  addRoom(w, x + WALL_WIDTH, room, flap);
 }

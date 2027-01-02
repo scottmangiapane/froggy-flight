@@ -2,7 +2,6 @@ import { PALETTE_COUNT } from '../draw/palettes.ts';
 import { mix, shuffle } from '../maths.ts';
 import { indoorDifficulty, type Theme } from '../world/space.ts';
 import type { Room, World } from '../world/world.ts';
-import type { ObstacleName } from './patterns.ts';
 
 /** Which kind of room comes next. */
 
@@ -12,10 +11,8 @@ export const THEMES: readonly Theme[] = [
   'playroom', 'music', 'laundry', 'greenhouse', 'attic',
 ];
 
-/** Rooms that often start with something to watch. Left to chance, it's hardly ever picked, as it doesn't block the way. */
-const SCREENS: Partial<Record<Theme, { name: ObstacleName; chance: number }>> = {
-  living: { name: 'tv', chance: 0.4 }, bedroom: { name: 'tv', chance: 0.15 }, office: { name: 'desk', chance: 0.5 },
-};
+/** How often a garage starts with the car that's being mended, not the family's. Left to chance, it's hardly ever picked. Never after a flap, as planes come through too low to get over it. */
+const MENDED = 0.4;
 
 /** The next room's theme, never the same one twice running. */
 function nextTheme(w: World, previous: Theme): Theme {
@@ -25,13 +22,11 @@ function nextTheme(w: World, previous: Theme): Theme {
 }
 
 /** Starts the next room, which goes well with the last one. */
-export function addRoom(w: World, x: number, last: Room): void {
+export function addRoom(w: World, x: number, last: Room, flap = false): void {
   // One house in every three ends with its garage.
   if (w.garages.length === 0) w.garages = shuffle([true, false, false], w.rng);
   const theme = w.roomsLeft === 0 && w.garages.pop() ? 'garage' : nextTheme(w, last.theme);
-  if (theme === 'garage') w.mustHave = 'car';
-  const screen = SCREENS[theme];
-  if (screen && w.rng() < screen.chance) w.mustHave = screen.name;
+  if (theme === 'garage') w.mustHave = !flap && w.rng() < MENDED ? 'repair' : 'car';
   // Any colours but the last room's.
   const palette = (last.palette + 1 + Math.floor(w.rng() * (PALETTE_COUNT - 1))) % PALETTE_COUNT;
   if (w.darkness.length === 0) w.darkness = shuffle([true, false, false], w.rng);

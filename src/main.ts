@@ -5,6 +5,7 @@ import { Loop } from './app/loop.ts';
 import { platform } from './app/platform.ts';
 import { Counter } from './app/tally.ts';
 import { Sound } from './audio/sound.ts';
+import { recall } from './level/past.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Missing #game canvas');
@@ -15,7 +16,7 @@ const load = async (saves: Scores['saves']): Promise<Scores> => ({
 });
 const records = { usual: await load({ best: 'best', tally: 'tally' }), unfrogiving: await load({ best: 'bestUnfrogiving', tally: 'tallyUnfrogiving' }) };
 const sound = new Sound((await platform.load('sound')) !== 'off', (await platform.load('music')) !== 'off');
-const game = new Game(new Display(canvas), new Input(canvas), sound, records);
+const game = new Game(new Display(canvas), new Input(canvas), sound, records, recall(await platform.load('past')));
 
 window.addEventListener('blur', () => game.pause());
 platform.onBack(() => game.back());

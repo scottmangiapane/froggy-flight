@@ -156,7 +156,7 @@ export const SHARED_OBSTACLES = {
     gentle: true,
     pairs: true,
     build({ w, d, rng, range, bug, vent, finish }) {
-      const x = vent(undefined, true);
+      const x = vent(undefined, true, true);
       const y = range(mix(440, 425, d), mix(490, 470, d));
       const width = range(220, 320);
       addTable(w, x, y, width);

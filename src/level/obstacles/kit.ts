@@ -163,6 +163,9 @@ export interface Obstacle {
 /** No vent's left out if the last one's further back than this. A bird after a long washing line once had no way past. */
 const LONGEST_GLIDE = 850;
 
+/** Nor if it's further back than this and they've just had to duck, for anything too tall to get over from there. */
+const DUCKED_GLIDE = 680;
+
 /** Once things get going, there's only this much of the usual room to recover between obstacles. */
 const CLOSER = 0.3;
 
@@ -183,10 +186,11 @@ export function kitFor(w: World, pattern: string, isNew: boolean, d: number) {
   const bookcase = (bx: number, width: number, height: number) =>
     w.solids.push({ kind: 'bookcase', x: bx, y: FLOOR - height, w: width, h: height });
   /** Sets the start of the obstacle, after a vent. */
-  const vent = (room = mix(190, 130, d), optional = false) => {
+  const vent = (room = mix(190, 130, d), optional = false, tall = false) => {
     // Vents get rarer, but never before something that needs height, or twice running.
     const since = w.cursor - (w.vents.at(-1)?.x ?? 0);
-    if (optional && hadVent && since < LONGEST_GLIDE && rng() < 0.25 + d * 0.75) {
+    const longest = tall && w.sinceLow === 0 ? DUCKED_GLIDE : LONGEST_GLIDE;
+    if (optional && hadVent && since < longest && rng() < 0.25 + d * 0.75) {
       w.cursor += 40;
       return w.cursor;
     }

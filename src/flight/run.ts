@@ -1,4 +1,5 @@
 import { createWorld, extendWorld } from '../level/level.ts';
+import type { Past } from '../level/past.ts';
 import { type BugKind, bugPose } from '../world/animals.ts';
 import { type Bed, BED_KINDS, bedTop, type PullCord } from '../world/furniture.ts';
 import { SPIDER_RADIUS, spiderY } from '../world/gadgets/attic.ts';
@@ -76,11 +77,11 @@ export interface Run {
   crashed: boolean;
 }
 
-export function createRun(seed: number, gentle = false, flatOut = false): Run {
+export function createRun(seed: number, gentle = false, flatOut = false, past?: Past): Run {
   const run: Run = {
     seed,
     plane: createPlane(0, FLIGHT_Y),
-    world: createWorld(seed, gentle, flatOut),
+    world: createWorld(seed, gentle, flatOut, past),
     bonus: 0,
     streak: 0,
     lastCatch: null,

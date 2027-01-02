@@ -81,7 +81,8 @@ Nor do they follow anything `tiring`, which ends a long way from its vent: a ket
 The airer is long and low, so it never skips its vent.
 Nor does the toolbox, as its springs stay up: with lamps and toolboxes made common, half of levels had no way past one that did.
 The tuba doesn't either, for the same reason.
-Nothing skips its vent more than `LONGEST_GLIDE` after the last one.
+Nothing skips its vent more than `LONGEST_GLIDE` after the last one, or `DUCKED_GLIDE` for a table just after something to duck under:
+pipes down to 434, 700 after a vent, then a table up to 437 couldn't be passed, and even 260 more room between them didn't help, as planes had run out of height.
 
 ## Getting harder
 
@@ -141,7 +142,7 @@ Three or more in a row that leave it open went from 13% of the time to 3%. Mark 
 spiders, tubas and flytraps look as if they do, but don't. Whatever hangs uses `lowEnough`, so it reaches the middle when that's its job.
 Measure this over hundreds of levels: 40 gave a completely wrong answer. Clothes lines start lower early on, as higher ones left no way past just after the vent.
 These limits leave little room for plain furniture: once things get going, whatever's marked neither `low` nor `middle` is hardly ever picked, whatever its weight.
-Televisions had all but vanished (6% of levels had a screen by 10,000, and doubling their weight barely helped), so some rooms are dealt one to start with (`SCREENS` in `src/level/rooms.ts`), which took that to 29%.
+Televisions had all but vanished (6% of levels had a screen by 10,000, and doubling their weight barely helped). Rooms were dealt them for a while, but aren't any more: they're in 17% of flights without it, or 18% with.
 A few hang from the ceiling (`hungtv`), but only in gyms, laundries and garages: they look odd at home, and should stay about 1 in 4 of all screens.
 Every room needs a few of them, or the same one keeps coming back. Balloons and bubbles don't count, as they only bounce.
 
@@ -298,7 +299,7 @@ with a bug just outside. Doors always swing away from the plane: swung towards i
 ## The garage
 
 One house in every three ends with one (dealt from `garages`, like dark rooms), and it's never found anywhere else, as its big door leads outside.
-It always has a car first (`mustHave`). Both cars are about as tall as they can be: 280 to 290, which leaves about 205 over the top.
+It always has a car first (`mustHave`): the one being mended a third of the time (`MENDED`), as left to chance it was in only 4% of garages. Never after a puppy's flap, though: planes come through so low that it sometimes couldn't be passed, and moving it further away made that worse. Both cars are about as tall as they can be: 280 to 290, which leaves about 205 over the top.
 Making them half as big again left the family's car no harder (a fallible test player hit about 2% of them either way), and took the one being mended from about 4% to 10%.
 Only the `mattress` on its roof bounces, and touching the car is a crash, because anything that bounces has to look soft or springy.
 Bicycles are nearly as tall as the gap `pairUp` needs, so they rarely have anything hung over them. One on the ceiling, like the hanging plant, never goes above 340, as its top would be through the ceiling.
@@ -313,6 +314,16 @@ To prove a tidy-up changes nothing, run `npm run fingerprint` before and after (
 the levels, flights, pictures and sounds. It also lists anything drawn with a missing number or colour. The type checker didn't notice four collision checks
 with their arguments swapped, but this did. If only pictures differ, something's usually inheriting a line's ends or colour from whatever was drawn before it.
 So set `lineCap` and colours before drawing anything.
+
+## Seeing everything
+
+Real flights are short: half end before 9,000, after two or three rooms. Each used to start afresh, so some things were hardly ever seen: two thirds of people would have met no bed in 30 flights.
+So the game remembers (`src/level/past.ts`, saved as `past`): rooms dealt but not reached come next time, and whatever's been missed for longest is likelier.
+That only ever swaps something for another that's `alike`, blocking the same heights. Without that rule, plain furniture crept in, and the top was left open twice running 13% of the time rather than 9%.
+Different things met in 30 flights went from 77 to about 85 of 124, with heights, stillness and how hard it is unchanged. Storms keep their turns, as they're worth having often: letting them be swapped too made it 92, but they fell from 40% of flights to 12%.
+Rooms with one more obstacle each were tried. They made it about 15% harder at normal, as there's less space between houses, for only 2 more things in 30 flights. One fewer was easier, and showed less.
+Leaving out the other rules for choosing was tried as well, and they're all still needed: without `STALE` or `AGAIN`, repeats more than double; without `STILL`, or with every weight the same, far more keeps still; without `FOLLOWED`, only 71 things are met.
+To judge changes, replay the distances in a real `tally`, 30 flights at a time, each with the last one's `past`. Counting single levels misses all this. The checks make up earlier flights (`scripts/earlier.ts`), so they see levels like real ones.
 
 ## Randomness
 

@@ -1,3 +1,4 @@
+import type { Past } from '../level/past.ts';
 import type { Plane } from '../flight/plane.ts';
 import type { Treat } from '../level/garden.ts';
 import { clamp, clamp01 } from '../maths.ts';
@@ -48,6 +49,10 @@ export interface World {
   hadVent: boolean;
   /** Patterns met so far, so each new thing is first seen on its own. */
   seen: Map<string, number>;
+  /** Where each pattern first came up, to remember for the next flight. */
+  met: Map<string, number>;
+  /** What earlier flights met. */
+  past: Past;
   /** Themes still to come, in a random order. */
   upcoming: Theme[];
   /** What's still to come outside, in a random order, before anything comes round again. */

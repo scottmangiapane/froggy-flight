@@ -22,6 +22,7 @@ import { type Toaster, toasterHeat, toastPoses } from '../src/world/machines.ts'
 import { ballPose, type Performer } from '../src/world/performers.ts';
 import { FLOOR, type Theme, turnOf } from '../src/world/space.ts';
 import type { ListName } from '../src/world/world.ts';
+import { earlier } from './earlier.ts';
 
 const SECONDS = Number(process.argv[2] ?? 60);
 const MAX = process.argv[3] === 'max';
@@ -307,6 +308,8 @@ interface Report {
 
 /** Flies one level. */
 function test(seed: number): Report {
+  // Before anything's noted, as these aren't flown.
+  const before = earlier(seed);
   const spans: { name: string; from: number; to: number }[] = [];
   for (const name of Object.keys(OBSTACLES) as ObstacleName[]) {
     OBSTACLES[name].build = (kit) => {
@@ -315,7 +318,7 @@ function test(seed: number): Report {
       spans.push({ name, from, to: kit.w.cursor });
     };
   }
-  const run = createRun(seed);
+  const run = createRun(seed, false, false, before);
   if (MAX) {
     // Starts again a very long way along.
     for (const name of [...STILL, ...CHANGES]) run.world[name].length = 0;
