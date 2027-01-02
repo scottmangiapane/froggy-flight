@@ -1,5 +1,6 @@
 import { clamp, scatter } from '../../maths.ts';
 import { INK } from '../palettes.ts';
+import { CAT } from '../pets.ts';
 import { box, circle, type Ctx, line, oval, type Point, polygon } from '../shapes.ts';
 
 /** What's on television, and on everybody's computer. */
@@ -289,7 +290,7 @@ const SHOWS = {
   /** A meeting. One of them's a cat. */
   meeting: ['#20233a', (ctx, w, h, time) => {
     const [cw, ch] = [w / 2, h / 2];
-    const people = [['#f6c9a4', '#7a3e1d', '#3a6ea5'], ['#8a5535', '#1d2440', '#f4803c'], ['#3b3f5c', '#3b3f5c', '#7b4fa3'], ['#c98d5f', '#e0a030', '#2a9d8f']] as const;
+    const people = [['#f6c9a4', '#7a3e1d', '#3a6ea5'], ['#8a5535', '#1d2440', '#f4803c'], [CAT.cream, CAT.dark, '#7b4fa3'], ['#c98d5f', '#e0a030', '#2a9d8f']] as const;
     const talking = Math.floor(time / 2.3) % 4;
     people.forEach(([skin, hair, wall], i) => {
       const [x0, y0] = [(i % 2) * cw, Math.floor(i / 2) * ch];
@@ -305,8 +306,14 @@ const SHOWS = {
       else circle(ctx, x, y - 3, 12);
       ctx.fillStyle = skin;
       circle(ctx, x, y, 11);
-      ctx.fillStyle = i === 2 ? '#ffe066' : INK;
-      for (const side of [-1, 1]) circle(ctx, x + side * 4, y - 1, i === 2 ? 2.8 : 1.8);
+      if (i === 2) {
+        ctx.fillStyle = CAT.patch;
+        circle(ctx, x + 5, y - 1, 5.5);
+        ctx.fillStyle = CAT.eye;
+        for (const side of [-1, 1]) circle(ctx, x + side * 4, y - 1, 3);
+      }
+      ctx.fillStyle = INK;
+      for (const side of [-1, 1]) circle(ctx, x + side * 4, y - 1, 1.8);
       ctx.fillStyle = i === 2 ? '#ff8fab' : '#7a2331';
       if (i === talking) oval(ctx, x, y + 5, 3.5, 1 + Math.abs(Math.sin(time * 9)) * 2.5);
       else ctx.fillRect(x - 3, y + 4.5, 6, 1.6);

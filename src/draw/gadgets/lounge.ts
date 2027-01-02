@@ -3,7 +3,7 @@ import { BOWL, fishPose, POOL, poolPose, sheepPoses, TREE, treePose } from '../.
 import { CHILD, FLOOR } from '../../world/space.ts';
 import { INK, moonlit, night, whiteIn } from '../palettes.ts';
 import { crashFace, drawHead, drawPersonBody, type Face, features, figure, GASP_SECONDS, hairIn, skinIn } from '../people.ts';
-import { drawCatHead } from '../pets.ts';
+import { CAT, drawCatCollar, drawCatHead, drawCatLeg, furIn } from '../pets.ts';
 import { box, circle, FONT, line, outline, oval, type Point, polygon } from '../shapes.ts';
 import { type Artist, type GadgetArt, limb } from './kit.ts';
 
@@ -102,7 +102,7 @@ const drawFish: Artist = (ctx, g, { p, dark, now }) => {
 
 const drawCattree: Artist = (ctx, g, light) => {
   const { p, dark, plane, now } = light;
-  const { out, wiggle, x, y, holeY } = treePose(g);
+  const { out, wiggle, x, y, holeY, headX, headY } = treePose(g);
   const side = g.side ?? 1;
   const top = holeY - TREE.box / 2;
   const rope = night('#e0b98a', dark);
@@ -144,36 +144,57 @@ const drawCattree: Artist = (ctx, g, light) => {
     const look = Math.atan2(plane.y - holeY, plane.x - g.x);
     const shut = (now + g.phase * 9) % 3.7 < 0.13;
     for (const eye of [-1, 1]) {
-      ctx.fillStyle = '#ffe066';
+      ctx.fillStyle = CAT.eye;
       if (shut) ctx.fillRect(g.x + eye * 11 - 7, holeY - 1, 14, 3);
       else {
         circle(ctx, g.x + eye * 11, holeY, 7.5);
         ctx.fillStyle = INK;
-        oval(ctx, g.x + eye * 11 + Math.cos(look) * 3, holeY + Math.sin(look) * 3, 2.6, 6);
+        circle(ctx, g.x + eye * 11 + Math.cos(look) * 2.6, holeY + Math.sin(look) * 2.6, 4.4);
       }
     }
   } else {
+    // Out it leans, with its arm behind its shoulder.
+    const [dx, dy] = [headX - g.x, headY - holeY];
     if (out > 0) {
-      const from: Point = [g.x + 17 * side, holeY + 12];
-      ctx.lineCap = 'round';
-      for (const [color, w] of [[whiteIn(dark), 27], [p.cat, 21]] as const) {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = w;
-        line(ctx, [from, [x, y]]);
-      }
-      // Claws.
+      const from: Point = [g.x + dx * 0.45, holeY + dy * 0.45 + 8];
+      // Claws, and the paw they're on.
       const aim = Math.atan2(y - from[1], x - from[0]);
-      ctx.fillStyle = '#ffffff';
-      for (const turn of [-0.55, 0, 0.55]) {
+      const claws = [-0.6, 0, 0.6].map((turn): Point[] => {
         const [cx, cy] = [Math.cos(aim + turn), Math.sin(aim + turn)];
-        polygon(ctx, [[x + cx * 9 - cy * 3.5, y + cy * 9 + cx * 3.5], [x + cx * 20, y + cy * 20], [x + cx * 9 + cy * 3.5, y + cy * 9 - cx * 3.5]]);
-      }
+        return [[x + cx * 9 - cy * 4, y + cy * 9 + cx * 4], [x + cx * 23, y + cy * 23], [x + cx * 9 + cy * 4, y + cy * 9 - cx * 4]];
+      });
+      ctx.strokeStyle = p.solid;
+      ctx.lineWidth = 6;
+      ctx.lineJoin = 'round';
+      for (const claw of claws) outline(ctx, claw);
+      drawCatLeg(ctx, p, dark, from, [x, y], 21);
+      ctx.fillStyle = whiteIn(dark);
+      for (const claw of claws) polygon(ctx, claw);
     }
-    // Out it comes, looking whichever way you are.
+    ctx.lineCap = 'round';
+    const far = Math.hypot(dx, dy);
+    const shoulders = 22;
+    for (const [color, w] of [[p.solid, shoulders * 2 + 7], [furIn(CAT.fur, dark), shoulders * 2]] as const) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = w;
+      line(ctx, [[g.x, holeY + 2], [g.x + dx * 0.6, holeY + 2 + dy * 0.6]]);
+    }
+    // Its other paw rests on the rim.
+    const resting = Math.min(1, far / 24);
+    drawCatLeg(ctx, p, dark, [g.x + dx * 0.5, holeY + 8 + dy * 0.5], [g.x + side * 4 * resting, holeY + 8 + 20 * resting], 13);
     ctx.save();
-    ctx.translate(g.x - 5 * side, holeY + 1);
+    ctx.translate(headX, headY);
+    // Along its neck, then across it.
+    drawCatCollar(ctx, dark, Math.atan2(2 - dy, -dx), (cx, cy) => {
+      const t = clamp01(((cx + dx) * dx + (cy + dy - 2) * dy) / Math.max(1, far * far) / 0.6) * 0.6;
+      return Math.hypot(cx + dx - dx * t, cy + dy - 2 - dy * t) < shoulders;
+    });
+    ctx.restore();
+    // Looking whichever way you are.
+    ctx.save();
+    ctx.translate(headX, headY);
     ctx.scale(-side, 1);
-    drawCatHead(ctx, p, [((g.x - plane.x) * side) / 160, (plane.y - holeY) / 160]);
+    drawCatHead(ctx, p, dark, [((headX - plane.x) * side) / 160, (plane.y - headY) / 160]);
     ctx.restore();
   }
   ctx.restore();

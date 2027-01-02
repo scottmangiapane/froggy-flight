@@ -1,8 +1,8 @@
 import { type Bird, birdPose, type Bug, type BugKind, bugPose, type Cat, catPose, type Mouse } from '../world/animals.ts';
 import { CEILING, FLOOR } from '../world/space.ts';
 import { blend, INK, type Palette } from './palettes.ts';
-import { drawCatHead } from './pets.ts';
-import { box, circle, type Ctx, drawGlow, line, outline, type Point, polygon } from './shapes.ts';
+import { CAT, drawCatCollar, drawCatHead, drawCatLeg, drawCatTag, furIn } from './pets.ts';
+import { box, circle, type Ctx, drawGlow, line, outline, oval, type Point, polygon } from './shapes.ts';
 
 /** Bugs, birds, mice and cats. */
 
@@ -268,10 +268,31 @@ export function bugNear(bugs: Bug[], cat: Cat, worldTime: number): { x: number; 
   return best;
 }
 
+/** Down one side of a sitting cat: where a curve between these gets to, t of the way along. */
+const along = (t: number, [a, b, c, d]: readonly [number, number, number, number]) =>
+  (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t ** 2 * c + t ** 3 * d;
+
+/** Each side of a sitting cat, from its neck to the floor: across, then down. */
+const SIDES = [[[0, -16, -24, -22], [-58, -58, -40, -3.5]], [[0, 20, 30, 27], [-58, -54, -24, -3.5]]] as const;
+
+/** Whether a place is inside a sitting cat's body. */
+function inSitting(x: number, y: number): boolean {
+  if (y < -58 || y > -3.5) return false;
+  const [across, down] = SIDES[x < 0 ? 0 : 1]!;
+  let [low, high] = [0, 1];
+  for (let i = 0; i < 9; i++) {
+    const t = (low + high) / 2;
+    if (along(t, down) < y) low = t;
+    else high = t;
+  }
+  return Math.abs(x) < Math.abs(along(low, across));
+}
+
 export function drawCat(
   ctx: Ctx,
   cat: Cat,
   p: Palette,
+  dark: boolean,
   worldTime: number,
   time: number,
   bug: { x: number; y: number } | null,
@@ -282,27 +303,55 @@ export function drawCat(
   const pose = catPose(cat, worldTime);
   ctx.save();
   ctx.translate(pose.x, pose.y);
-  ctx.fillStyle = p.cat;
-  ctx.strokeStyle = p.cat;
-  ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+  const [fur, brown, cream] = [CAT.fur, CAT.dark, CAT.cream].map((color) => furIn(color, dark)) as [string, string, string];
+  /** Its tail, then its body, each with an outline. */
+  const shape = (tail: () => void, body: () => void) => {
+    ctx.lineCap = 'round';
+    for (const [color, w] of [[p.solid, 16], [brown, 9]] as const) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      tail();
+      ctx.stroke();
+    }
+    ctx.strokeStyle = p.solid;
+    ctx.lineWidth = 7;
+    ctx.fillStyle = fur;
+    ctx.beginPath();
+    body();
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fill();
+  };
 
   let headX = -4;
   let headY = -60;
   /** How far it's turned in the air. */
   let turned = 0;
+  /** Its middle and size, when it's lying flat. */
+  let body = [0, 0, 1, 1] as [number, number, number, number];
   if (pose.phase === 'sit') {
     const swish = Math.sin(time * 3 + cat.x) * 12;
-    ctx.lineWidth = 9;
-    ctx.beginPath();
-    ctx.moveTo(14, -7);
-    ctx.bezierCurveTo(52, -4, 52, -34, 42 + swish, -48);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(-22, 0);
-    ctx.bezierCurveTo(-24, -40, -16, -58, 0, -58);
-    ctx.bezierCurveTo(20, -54, 30, -24, 27, 0);
-    ctx.fill();
+    shape(() => {
+      ctx.moveTo(14, -7);
+      ctx.bezierCurveTo(52, -4, 52, -34, 42 + swish, -48);
+    }, () => {
+      ctx.moveTo(-22, -3.5);
+      ctx.bezierCurveTo(-24, -40, -16, -58, 0, -58);
+      ctx.bezierCurveTo(20, -54, 30, -24, 27, -3.5);
+    });
+    // A white chest, and dark legs with white paws.
+    ctx.fillStyle = cream;
+    oval(ctx, -6, -28, 10, 15);
+    for (const x of [-18, -4]) {
+      ctx.fillStyle = brown;
+      box(ctx, x, -21, 11, 15, 5);
+      ctx.fill();
+      ctx.fillStyle = cream;
+      box(ctx, x - 1, -11, 13, 8, 4);
+      ctx.fill();
+    }
     if (bug) {
       // Two quick swats, then a pause to think about it.
       const beat = (time * 0.9 + cat.x) % 1;
@@ -312,47 +361,56 @@ export function drawCat(
       const up = bug.y + 34;
       const angle = Math.atan2(up, side * Math.max(Math.abs(bug.x), Math.abs(up) * 0.7));
       const reach = 14 + swat * 48;
-      ctx.lineWidth = 12;
-      line(ctx, [[side * 14, -32], [side * 14 + Math.cos(angle) * reach, -32 + Math.sin(angle) * reach]]);
+      drawCatLeg(ctx, p, dark, [side * 14, -32], [side * 14 + Math.cos(angle) * reach, -32 + Math.sin(angle) * reach]);
       headX += side * 5;
     }
   } else if (pose.phase === 'crouch') {
     const wiggle = Math.sin(time * 38) * 3;
-    ctx.lineWidth = 9;
-    ctx.beginPath();
-    ctx.moveTo(30, -14);
-    ctx.quadraticCurveTo(56, -20, 56 + wiggle, -46);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(6 + wiggle, -17, 36, 18, 0, 0, Math.PI * 2);
-    ctx.fill();
+    shape(() => {
+      ctx.moveTo(30, -14);
+      ctx.quadraticCurveTo(56, -20, 56 + wiggle, -46);
+    }, () => ctx.ellipse(6 + wiggle, -19, 36, 16, 0, 0, Math.PI * 2));
+    ctx.fillStyle = brown;
+    oval(ctx, 16 + wiggle, -25, 15, 7);
+    ctx.fillStyle = cream;
+    for (const x of [-22, 1]) {
+      box(ctx, x + wiggle, -11, 17, 7.5, 3.5);
+      ctx.fill();
+    }
     headX = -28;
     headY = -26;
+    body = [6 + wiggle, -19, 36, 16];
   } else {
     ctx.translate(0, -24);
     turned = (0.5 - pose.u) * 1.5;
     ctx.rotate(turned);
-    ctx.lineWidth = 12;
-    line(ctx, [[-22, 4], [-50, -8]]);
-    line(ctx, [[-20, 8], [-46, 14]]);
-    line(ctx, [[22, 6], [46, 20]]);
-    ctx.lineWidth = 9;
-    ctx.beginPath();
-    ctx.moveTo(28, -4);
-    ctx.quadraticCurveTo(52, -10, 62, 6);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 38, 17, 0, 0, Math.PI * 2);
-    ctx.fill();
+    drawCatLeg(ctx, p, dark, [-22, 4], [-50, -8]);
+    drawCatLeg(ctx, p, dark, [-20, 8], [-46, 14]);
+    drawCatLeg(ctx, p, dark, [22, 6], [46, 20]);
+    shape(() => {
+      ctx.moveTo(28, -4);
+      ctx.quadraticCurveTo(52, -10, 62, 6);
+    }, () => ctx.ellipse(0, 0, 38, 17, 0, 0, Math.PI * 2));
+    ctx.fillStyle = brown;
+    oval(ctx, 11, -7, 16, 7);
+    ctx.fillStyle = cream;
+    oval(ctx, -3, 10, 19, 5);
     headX = -32;
     headY = -13;
+    body = [0, 0, 38, 17];
   }
 
   ctx.translate(headX, headY);
+  if (pose.phase !== 'sit') {
+    const [bx, by, rx, ry] = body;
+    drawCatCollar(ctx, dark, Math.atan2(by - headY, bx - headX), (x, y) => ((x + headX - bx) / rx) ** 2 + ((y + headY - by) / ry) ** 2 < 1);
+  }
   if (pose.phase === 'sit') {
     // Half asleep, until it sees a bug.
     const gaze = bug ? [bug.x / 60, (bug.y + 60) / 60] as const : [(target.x - pose.x) / 150, (target.y - pose.y + 60) / 150] as const;
-    drawCatHead(ctx, p, gaze, bug || watching ? 1 : 0.5);
+    drawCatCollar(ctx, dark, Math.PI / 2, (x, y) => inSitting(x + headX, y + headY));
+    drawCatTag(ctx, p, dark);
+    drawCatHead(ctx, p, dark, gaze, bug || watching ? 1 : 0.5);
   } else {
     // Going for the plane, it never takes its eyes off it, and keeps its head up however it's turning.
     ctx.rotate(-turned);
@@ -360,7 +418,7 @@ export function drawCat(
     const dx = target.x - pose.x - (headX * cos - headY * sin);
     const dy = target.y - pose.y - (turned === 0 ? headY : headX * sin + headY * cos - 24);
     const far = Math.max(1, Math.hypot(dx, dy));
-    drawCatHead(ctx, p, [dx / far, dy / far]);
+    drawCatHead(ctx, p, dark, [dx / far, dy / far]);
   }
   ctx.restore();
 }

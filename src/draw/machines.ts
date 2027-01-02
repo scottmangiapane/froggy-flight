@@ -106,7 +106,7 @@ export function drawSockPupPaws(ctx: Ctx, t: Toaster, p: Palette, worldTime: num
     ctx.fillStyle = p.solid;
     box(ctx, t.x + side * 40 - 12, t.y - 9, 24, 22, 10);
     ctx.fill();
-    ctx.fillStyle = furIn(DOG.cream, dark);
+    ctx.fillStyle = furIn(DOG.tan, dark);
     box(ctx, t.x + side * 40 - 8.5, t.y - 5.5, 17, 15, 7);
     ctx.fill();
   }

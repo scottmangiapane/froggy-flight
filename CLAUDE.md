@@ -36,6 +36,7 @@ Fitting art on a wall took 3 to 7 ms on a fast Mac and 16 to 24 ms slowed down, 
 does it a little each frame, before it's in view. Anything else slow that happens now and then needs the same.
 The wall rules look fussy, but each was tested by leaving it out: without moving art along, or trying another piece, about 3 in 10 pieces are lost;
 looking at one moment instead of five nearly doubles the overlaps, and leaving no margin for `DEPTH` makes six times as many.
+Chrome holds every page to 30 fps when a laptop's battery is at 20% or less, so plug in before measuring.
 Nothing's redrawn while paused (`alreadyDrawn`), so anything new that shows or changes then must be added to `shows`. Hums stop once they've faded.
 The Android app only keeps the screen on during a flight (`keepAwake`).
 Measure in a Chrome profile without extensions. Wappalyzer doubled drawing time and dropped frames for the first 30 seconds after each load,
@@ -186,6 +187,16 @@ If someone doesn't fit, change what they're next to. Cars have to look as if a g
 The same goes for other things people use: a bicycle's saddle is level with their hips, and the tyre being pumped up is as big as the cars' wheels. If one grows, compare it with the rest of its room.
 Anything round and neat on top of something round looks like a head of hair, as the hanging plant did twice. Big leaves that point every way don't.
 Hands are plain circles. Only whoever's grabbing at the plane has fingers (`open` in `drawArm`), so that fingers always mean danger.
+
+## The pets
+
+There's one dog and one cat, wherever they turn up. They began as the real Zoe and Maya, but looking good and matching each other matters more than a likeness.
+The dog and puppy are scruffy and wheat-coloured, with a tan muzzle and legs, a nearly black back, dark ears that fold over at the tips, and a red collar with a pink bone.
+The cat is brown, with dark ears, legs and tail, white paws, a pale face with a black patch over one pale blue eye, and a pink collar. Use those on any new ones (`DOG` and `CAT` in `src/draw/pets.ts`),
+even if only eyes show, as in the loft's hatch. More colours around its eyes muddled its expression.
+Fluff is separate triangles (`tufts`), as TVs are slow at shapes with inward corners. Long, thin tufts looked like a hedgehog.
+Collars use `drawCollar`, which finds the body's edges and stops exactly there. Plain arcs left gaps or stuck out.
+The cat in the cat tree only leans out as far as its shoulders: any further and it looked like a worm. A pale edge on just its arm in the dark looked as if it glowed.
 
 ## Fading
 

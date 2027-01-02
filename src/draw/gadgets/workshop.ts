@@ -2,7 +2,7 @@ import { BENCH, CANOE, canoePose, SAW, sawPose } from '../../world/gadgets/works
 import { CEILING, FLOOR } from '../../world/space.ts';
 import { clothIn, night } from '../palettes.ts';
 import { drawArm, drawPersonBody, features, figure, skinIn, TROUSERS } from '../people.ts';
-import { drawCatHead } from '../pets.ts';
+import { CAT, drawCatHead, furIn } from '../pets.ts';
 import { box, circle, curve, line, outline, oval, type Point, polygon } from '../shapes.ts';
 import type { Artist, GadgetArt } from './kit.ts';
 
@@ -93,16 +93,18 @@ const drawCanoe: Artist = (ctx, g, { p, dark, now, plane }) => {
   // Somebody's already using it. They slide towards the low end.
   const slid = (Math.max(0, tilt) / CANOE.tilt) * 40;
   const awake = g.size > 0 && g.t > 0.5;
-  ctx.strokeStyle = p.cat;
-  ctx.lineWidth = 10;
   ctx.lineCap = 'round';
   const flick = Math.sin(now * (awake ? 6 : 1.6)) * 8;
   const tail = g.x + 40 - slid * 2;
-  if (awake) curve(ctx, [tail, y - 48], [tail - 10, y - 86], [tail + 8 + flick, y - 108]);
-  else curve(ctx, [tail, y - 48], [tail + 14, y - 88], [tail + 30 + flick * 0.5, y - 74]);
+  for (const [color, w] of [[p.solid, 17], [furIn(CAT.dark, dark), 10]] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = w;
+    if (awake) curve(ctx, [tail, y - 48], [tail - 10, y - 86], [tail + 8 + flick, y - 108]);
+    else curve(ctx, [tail, y - 48], [tail + 14, y - 88], [tail + 30 + flick * 0.5, y - 74]);
+  }
   ctx.save();
   ctx.translate(g.x - 24 + slid, y - (awake ? 71 : 57 + Math.sin(now * 1.8) * 1.5));
-  drawCatHead(ctx, p, [(plane.x - g.x) / 150, (plane.y - y) / 150], awake ? 1 : 0);
+  drawCatHead(ctx, p, dark, [(plane.x - g.x) / 150, (plane.y - y) / 150], awake ? 1 : 0);
   ctx.restore();
   ctx.fillStyle = night(WOOD, dark);
   const hull = [...along(0), ...[...SIDE].reverse(), ...SIDE.map(([dx, up]): Point => [-dx, up])].map(([dx, up]): Point => [g.x + dx, y - up]);

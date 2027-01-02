@@ -218,10 +218,10 @@ function drawThings(frame: Frame): void {
   each(frame, world.people, [200, 200], (o, p, dark) => drawPersonArm(ctx, o, p, dark, now));
   each(frame, world.dishwashers, [300, 200], (o, p, dark) => drawDishwashing(ctx, o, p, dark, time));
   each(frame, world.cords, SPOT, (c, p, dark) => drawPullCord(ctx, c, p, now, time, dark));
-  each(frame, world.cats, SPOT, (c, p) => {
+  each(frame, world.cats, SPOT, (c, p, dark) => {
     // Bugs lose their charm once there's a crash to look at.
     const bug = (watched.down ?? 0) < 2 ? bugNear(world.bugs, c, now) : null;
-    drawCat(ctx, c, p, now, time, bug, watched, watched.down !== undefined);
+    drawCat(ctx, c, p, dark, now, time, bug, watched, watched.down !== undefined);
   });
   each(frame, world.swings, [250, 250], (s, p, dark) => drawSwing(ctx, s, p, now, dark));
   const flownTo = (b: Bird) => birdPose(b, now).x;

@@ -29,20 +29,33 @@ export function fishPose(g: Gadget, time: number): { x: number; y: number; angle
 }
 
 /** A cat in a box on a post. It takes a swipe as you arrive, then turns round and takes another from behind. */
-export const TREE = { half: 58, box: 92, reach: 126 };
+export const TREE = { half: 58, box: 92, reach: 114 };
 
 const SWIPE = { notice: 270, wait: 0.42, again: 0.24, out: 0.1, hold: 0.1, back: 0.25 };
 
 /** How long it wriggles first. It's quicker the second time. */
 const wriggle = (g: Gadget) => (g.side === 1 ? SWIPE.again : SWIPE.wait);
 
-/** How far its paw is out, from 0 to 1, and where the paw is. */
-export function treePose(g: Gadget): { out: number; wiggle: number; x: number; y: number; holeY: number } {
+/**
+ * How far its paw is out, from 0 to 1, and where the paw and its head are. It hides until it has noticed you, leans out a little as it gets ready,
+ * and a little further as it swipes. Much further and it looked like a worm. It's back inside before it turns round.
+ */
+export function treePose(g: Gadget): { out: number; wiggle: number; x: number; y: number; holeY: number; headX: number; headY: number } {
   const holeY = FLOOR - g.size + TREE.box / 2;
   const t = g.t - wriggle(g);
   const out = g.t < 0 || t < 0 ? 0 : t < SWIPE.out ? ease(t / SWIPE.out) : ease(clamp01(1 - (t - SWIPE.out - SWIPE.hold) / SWIPE.back));
   const aim = g.aim ?? -0.8;
-  return { out, wiggle: g.t >= 0 && t < 0 ? g.t / wriggle(g) : 0, x: g.x + Math.cos(aim) * TREE.reach * out, y: holeY + Math.sin(aim) * TREE.reach * out, holeY };
+  const side = g.side ?? 1;
+  const [cos, sin] = [Math.cos(aim), Math.sin(aim)];
+  const wiggle = g.t >= 0 && t < 0 ? g.t / wriggle(g) : 0;
+  // Which way it'll swipe isn't settled while it leans, so that's always the same.
+  const lean = (g.t < 0 ? 0 : t < 0 ? ease(wiggle) : t < SWIPE.out ? 1 : out) * (1 - out);
+  return {
+    out, wiggle, x: g.x + cos * TREE.reach * out, y: holeY + sin * TREE.reach * out, holeY,
+    // Above its arm, or behind it if that's straight up.
+    headX: g.x + side * 24 * lean + (cos * 38 + side * sin * 18) * out,
+    headY: holeY - 7 * lean + (sin * 38 - side * cos * 18) * out,
+  };
 }
 
 /** Goes for where the plane's heading, first in front of the tree and then behind it. */
@@ -135,11 +148,12 @@ export const LOUNGE_RULES = {
   cattree: {
     scary: true,
     shapes(g) {
-      const { out, x, y, holeY } = treePose(g);
+      const { out, wiggle, x, y, holeY, headX, headY } = treePose(g);
       return [
         [g.x - TREE.half + 24, holeY - 22, g.x + TREE.half - 24, holeY - 22, 24], [g.x - TREE.half + 24, holeY + 22, g.x + TREE.half - 24, holeY + 22, 24],
         [g.x, holeY + 40, g.x, FLOOR - 10, 17], [g.x - 50, FLOOR - 10, g.x + 50, FLOOR - 10, 10],
         ...(out > 0.1 ? [[g.x, holeY, x, y, 11] as Shape] : []),
+        ...(out > 0 || wiggle > 0 ? [[g.x, holeY, headX, headY, 20] as Shape] : []),
       ];
     },
     step: stepTree,

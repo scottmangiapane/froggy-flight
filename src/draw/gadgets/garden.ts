@@ -9,12 +9,26 @@ import { FLOOR } from '../../world/space.ts';
 import { updraftSpin } from '../../world/weather.ts';
 import { blend, INK } from '../palettes.ts';
 import { drawPersonBody, features, figure } from '../people.ts';
-import { DOG } from '../pets.ts';
+import { DOG, drawCollar, tufts } from '../pets.ts';
 import { box, circle, type Ctx, curve, line, outline, oval, type Point, polygon } from '../shapes.ts';
 import { softAir, softSpray } from '../soft.ts';
 import { type Artist, type GadgetArt, type Light, limb } from './kit.ts';
 
 /** How everything that moves in the garden between houses looks. */
+
+/** The dog's scruffy head: a tuft on top, and a ruff behind its cheek. */
+const DOG_FLUFF = tufts(21, [
+  [-2.05, 28, 0.28], [-1.6, 32, 0.28], [-1.15, 28, 0.28], [0.05, 28, 0.28], [0.5, 27, 0.28],
+]);
+
+/** Its tag's shaped like a bone. */
+function drawTag(ctx: Ctx, x: number, y: number, solid: string): void {
+  for (const [color, grow] of [[solid, 2.5], ['#ff8fab', 0]] as const) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x - 4, y - 1.5 - grow, 8, 3 + grow * 2);
+    for (const side of [-1, 1]) for (const dy of [-1.8, 1.8]) circle(ctx, x + side * 4.5, y + dy, 2.3 + grow);
+  }
+}
 
 const drawDog: Artist = (ctx, g, { p, plane, now }) => {
   const top = FLOOR - g.size;
@@ -38,35 +52,38 @@ const drawDog: Artist = (ctx, g, { p, plane, now }) => {
   ctx.translate(g.x, top - power * 7);
   // It turns round to watch you go.
   if (plane.x > g.x + 20) ctx.scale(-1, 1);
-  const { fur, cream, ear } = DOG;
+  const { fur, tan, saddle, ear, fold, tongue } = DOG;
   const wag = Math.sin(now * 15) * 0.35;
-  ctx.lineCap = 'round';
-  const limbs = () => {
+  ctx.lineCap = ctx.lineJoin = 'round';
+  const legs = () => {
     for (const x of [-22, -10, 26, 38]) line(ctx, [[x, -28], [x - 1, -5 + power * 7]]);
-    line(ctx, [[40, -44], [58 + wag * 6, -66 + wag * 14]]);
   };
+  const tail = () => line(ctx, [[40, -44], [58 + wag * 6, -66 + wag * 14]]);
   ctx.strokeStyle = p.solid;
   ctx.lineWidth = 18;
-  limbs();
+  legs();
+  tail();
   ctx.fillStyle = p.solid;
   box(ctx, -38, -62, 84, 46, 23);
   ctx.fill();
-  ctx.strokeStyle = fur;
   ctx.lineWidth = 10;
-  limbs();
-  ctx.fillStyle = fur;
+  ctx.strokeStyle = saddle;
+  tail();
+  ctx.strokeStyle = tan;
+  legs();
+  ctx.fillStyle = tan;
   box(ctx, -34, -58, 76, 38, 19);
   ctx.fill();
-  ctx.fillStyle = cream;
-  circle(ctx, 14, -44, 11);
+  // Dark all along its back, with shaggy edges.
+  ctx.fillStyle = saddle;
+  box(ctx, -34, -58, 76, 22, [19, 19, 0, 0]);
+  ctx.fill();
+  for (const x of [-20, -6, 8, 22]) polygon(ctx, [[x - 8, -37], [x + 8, -37], [x + 3, -28]]);
   ctx.translate(-34, -66);
   // The collar stays on the neck, however far back the head goes.
-  ctx.strokeStyle = '#e63946';
-  ctx.lineWidth = 7;
-  ctx.lineCap = 'butt';
-  ctx.beginPath();
-  ctx.arc(0, 0, 30, 0.4, 1.5);
-  ctx.stroke();
+  // Its body is a box with round ends, 76 by 38.
+  drawCollar(ctx, '#e63946', 34, 0.9, (x, y) => Math.hypot(x - Math.min(57, Math.max(19, x)), y - 27) < 19);
+  drawTag(ctx, 12, 39, p.solid);
   // Its head tips back to bark, and its jaw drops.
   ctx.rotate(power * 0.3);
   const jaw = (draw: () => void) => {
@@ -76,36 +93,51 @@ const drawDog: Artist = (ctx, g, { p, plane, now }) => {
     draw();
     ctx.restore();
   };
-  ctx.fillStyle = p.solid;
+  // Its ear sticks up and folds over at the tip, and flies back as it barks.
+  const [foldX, foldY] = [15 + power * 5, -36 + power * 3];
+  const earShape: Point[] = [[1, -20], [foldX, foldY], [20, -9]];
+  const earTip: Point[] = [[foldX - 6, foldY + 7], [foldX, foldY], [foldX + 15, foldY + 19 - power * 9], [foldX + 3, foldY + 15]];
+  const beard: Point[] = [[-27, 4], [-9, 4], [-21, 15]];
+  ctx.fillStyle = ctx.strokeStyle = p.solid;
+  ctx.lineWidth = 8;
   circle(ctx, 0, 0, 27);
+  for (const shape of [...DOG_FLUFF, earShape, earTip]) outline(ctx, shape);
   box(ctx, -44, -7, 40, 21, 10);
   ctx.fill();
   jaw(() => {
     box(ctx, -32, -4, 34, 15, 7);
     ctx.fill();
+    outline(ctx, beard);
     // The inside of its mouth, back where the jaws meet.
     polygon(ctx, [[0, -6], [-24, -power * 14], [-24, 2], [0, 4]]);
-    ctx.fillStyle = '#e4577a';
+    ctx.fillStyle = tongue;
     if (power > 0.15) polygon(ctx, [[-4, -3], [-23, 1 - power * 7], [-23, 1], [-4, 2]]);
   });
   ctx.fillStyle = fur;
   circle(ctx, 0, 0, 23);
-  ctx.fillStyle = cream;
+  for (const shape of DOG_FLUFF) polygon(ctx, shape);
   jaw(() => {
     box(ctx, -28, 0, 26, 7, 3.5);
     ctx.fill();
+    polygon(ctx, beard);
   });
-  box(ctx, -40, -3, 34, 13, 6);
+  ctx.fillStyle = tan;
+  box(ctx, -40, -3, 36, 13, 6);
+  ctx.fill();
+  // A dark smudge runs up from its nose.
+  ctx.fillStyle = saddle;
+  box(ctx, -38, -3, 17, 5, 2.5);
   ctx.fill();
   ctx.fillStyle = INK;
-  circle(ctx, -39, -2, 5.5);
+  circle(ctx, -39, -2, 6.5);
   ctx.fillStyle = '#ffffff';
   circle(ctx, -8, -8, 7);
   ctx.fillStyle = INK;
   circle(ctx, -10, -8, 3.8);
-  // A floppy ear.
   ctx.fillStyle = ear;
-  oval(ctx, 14, -2 - power * 4, 9, 19, -0.25 - power * 0.5);
+  polygon(ctx, earShape);
+  ctx.fillStyle = fold;
+  polygon(ctx, earTip);
   ctx.restore();
 
   // Each bark on its way: solid enough to dodge, and it hits only where it's drawn.

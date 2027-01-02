@@ -13,6 +13,7 @@ import {
   blinking, crashFace, drawArm, drawHead, drawPersonBody, drawSleeve, drawSurprise, features, figure, GASP_SECONDS, hairIn, skinIn,
   TROUSERS, type Watched,
 } from './people.ts';
+import { drawCatLeg } from './pets.ts';
 import { STILL } from './scene.ts';
 import { box, circle, type Ctx, drawGlow, line, outline, type Point, polygon } from './shapes.ts';
 import { DARK_AIR, softSpray } from './soft.ts';
@@ -369,12 +370,10 @@ const PERFORMERS: Record<Performer['kind'], (ctx: Ctx, a: Performer, stage: Stag
       ctx.restore();
     }
     const annoyed = startledAt >= 0 && worldTime - startledAt < 2.2;
-    drawCat(ctx, { x: a.x - 6, y: a.y, jump: 0, t: -1 }, p, worldTime, worldTime, annoyed ? { x: 0, y: 140 } : null, plane, plane.down !== undefined);
+    drawCat(ctx, { x: a.x - 6, y: a.y, jump: 0, t: -1 }, p, dark, worldTime, worldTime, annoyed ? { x: 0, y: 140 } : null, plane, plane.down !== undefined);
     // The paw doing the pushing.
-    ctx.strokeStyle = p.cat;
-    ctx.lineWidth = 12;
     const paw = book.f > 0 ? Math.max(0, 1 - book.f * 3) : 1;
-    line(ctx, [[a.x - 22, a.y - 30], [a.x - 30 + (book.x + 30 - a.x + 30) * paw, a.y - 14]]);
+    drawCatLeg(ctx, p, dark, [a.x - 22, a.y - 30], [a.x - 30 + (book.x + 30 - a.x + 30) * paw, a.y - 14]);
   },
   cuckoo(ctx, a, { p, dark, worldTime }) {
     const { y, out, warning } = cuckooPose(a, worldTime);

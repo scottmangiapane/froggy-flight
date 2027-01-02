@@ -10,17 +10,16 @@ export interface Palette {
   solid: string;
   accent: string;
   bright: string;
-  cat: string;
 }
 
 /** All bright, so a dark-looking room always means the lights are off. */
 const PALETTES: Palette[] = [
-  { wall: '#ffd8b5', decor: '#ffc795', decor2: '#ffe6cd', floor: '#e76f51', solid: '#264653', accent: '#2a9d8f', bright: '#e63946', cat: '#22233b' },
-  { wall: '#8fd9d1', decor: '#77cbc3', decor2: '#aee6df', floor: '#1f7a8c', solid: '#5a2a5e', accent: '#ff6b6b', bright: '#fff07c', cat: '#22233b' },
-  { wall: '#ffb3c1', decor: '#ff9fb1', decor2: '#ffcbd5', floor: '#a4133c', solid: '#3c1642', accent: '#ff7b00', bright: '#1d7874', cat: '#22233b' },
-  { wall: '#ffe066', decor: '#ffd43b', decor2: '#ffec99', floor: '#f08c00', solid: '#364fc7', accent: '#e64980', bright: '#e03131', cat: '#22233b' },
-  { wall: '#b8c0ff', decor: '#a3adfb', decor2: '#ced4ff', floor: '#5f3dc4', solid: '#2b1a5a', accent: '#f783ac', bright: '#ffec99', cat: '#22233b' },
-  { wall: '#a9d8f5', decor: '#93c9ec', decor2: '#cbe8fa', floor: '#1d5fa8', solid: '#6a1b3d', accent: '#ff8c42', bright: '#e63946', cat: '#22233b' },
+  { wall: '#ffd8b5', decor: '#ffc795', decor2: '#ffe6cd', floor: '#e76f51', solid: '#264653', accent: '#2a9d8f', bright: '#e63946' },
+  { wall: '#8fd9d1', decor: '#77cbc3', decor2: '#aee6df', floor: '#1f7a8c', solid: '#5a2a5e', accent: '#ff6b6b', bright: '#fff07c' },
+  { wall: '#ffb3c1', decor: '#ff9fb1', decor2: '#ffcbd5', floor: '#a4133c', solid: '#3c1642', accent: '#ff7b00', bright: '#1d7874' },
+  { wall: '#ffe066', decor: '#ffd43b', decor2: '#ffec99', floor: '#f08c00', solid: '#364fc7', accent: '#e64980', bright: '#e03131' },
+  { wall: '#b8c0ff', decor: '#a3adfb', decor2: '#ced4ff', floor: '#5f3dc4', solid: '#2b1a5a', accent: '#f783ac', bright: '#ffec99' },
+  { wall: '#a9d8f5', decor: '#93c9ec', decor2: '#cbe8fa', floor: '#1d5fa8', solid: '#6a1b3d', accent: '#ff8c42', bright: '#e63946' },
 ];
 
 /** Blends two #rrggbb colours. */
@@ -61,14 +60,13 @@ const DARK_PALETTES: Palette[] = PALETTES.map((p) => ({
   solid: '#070918',
   accent: blend(p.accent, '#0d1130', 0.76),
   bright: blend(p.bright, '#ffffff', 0.35),
-  cat: '#070918',
 }));
 
 export const PALETTE_COUNT = PALETTES.length;
 
 /** A stormy night, but light enough to see by. */
 const OUTSIDE: Palette = {
-  wall: '#4a5a94', decor: '#3e4c82', decor2: '#5d6fac', floor: '#23594a', solid: '#12152f', accent: '#ffb347', bright: '#ff6b6b', cat: '#0b0d20',
+  wall: '#4a5a94', decor: '#3e4c82', decor2: '#5d6fac', floor: '#23594a', solid: '#12152f', accent: '#ffb347', bright: '#ff6b6b',
 };
 
 /** Not one of the colours a room can have. */

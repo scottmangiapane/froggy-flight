@@ -140,7 +140,7 @@ export const LOUNGE_DECOR = {
       polygon(ctx, [[x + 154, 266], [x + 166, 266], [x + 169, 292], [x + 160, 300], [x + 151, 292]]);
     });
   },
-  /** Very dignified. Its eyes follow you. */
+  /** The cat, looking very dignified. Its eyes follow you. */
   catPainting(ctx, x, { p, scene }) {
     const look = (clamp01((scene.run.plane.x - x - 80) / 600 + 0.5) - 0.5) * 8;
     hang(ctx, scene, x + 80, 119, 245, () => {
@@ -149,14 +149,21 @@ export const LOUNGE_DECOR = {
       // A ruff.
       ctx.fillStyle = blend(p.decor2, p.decor, 0.45);
       for (let i = 0; i < 7; i++) circle(ctx, x + 44 + i * 12, 283 + Math.sin((i / 6) * Math.PI) * 9, 11);
-      ctx.fillStyle = p.decor;
+      // Dark ears, a pale face, and a dark patch over one eye.
+      const patch = blend(p.decor, INK, 0.22);
+      ctx.fillStyle = patch;
       for (const side of [-1, 1]) polygon(ctx, [[x + 80 + side * 37, 238], [x + 80 + side * 35, 188], [x + 80 + side * 8, 212]]);
+      ctx.fillStyle = p.decor;
       oval(ctx, x + 80, 242, 39, 34);
+      ctx.fillStyle = blend(p.decor2, p.decor, 0.4);
+      oval(ctx, x + 77, 249, 29, 25);
+      ctx.fillStyle = patch;
+      oval(ctx, x + 97, 237, 17, 18);
       ctx.fillStyle = p.decor2;
-      for (const side of [-1, 1]) oval(ctx, x + 80 + side * 16, 236, 10, 8);
-      polygon(ctx, [[x + 75, 251], [x + 85, 251], [x + 80, 257]]);
+      for (const side of [-1, 1]) oval(ctx, x + 80 + side * 16, 236, 10, 9);
       ctx.fillStyle = blend(p.decor, INK, 0.35);
-      for (const side of [-1, 1]) oval(ctx, x + 80 + side * 16 + look, 236, 3.4, 7);
+      polygon(ctx, [[x + 75, 252], [x + 85, 252], [x + 80, 258]]);
+      for (const side of [-1, 1]) circle(ctx, x + 80 + side * 16 + look, 236, 5.6);
     });
   },
   /** Shelves of books, almost to the ceiling. */

@@ -7,7 +7,7 @@ import {
 import { CEILING, CHILD } from '../../world/space.ts';
 import { blend, CORD_IN_DARK, INK, moonlit, night, whiteIn } from '../palettes.ts';
 import { blinking, drawArm, drawHead, features, hairIn, skinIn } from '../people.ts';
-import { drawPupHead } from '../pets.ts';
+import { CAT, drawPupHead } from '../pets.ts';
 import { box, circle, type Ctx, curve, drawGlow, line, outline, oval, type Point, polygon } from '../shapes.ts';
 import { type Artist, frightened, type GadgetArt, inked, type Light, star } from './kit.ts';
 
@@ -510,10 +510,10 @@ const drawLadder: Artist = (ctx, g, { p, dark, now }) => {
   ctx.fillStyle = dark ? '#05060f' : '#2b2140';
   ctx.fillRect(g.x - 4, CEILING - 31, hatch + 8, 31);
   if (open > 0.4 && now % 3.1 > 0.14) {
-    ctx.fillStyle = '#ffe066';
+    ctx.fillStyle = CAT.eye;
     for (const dx of [62, 80]) circle(ctx, g.x + dx, CEILING - 9, 6);
     ctx.fillStyle = INK;
-    for (const dx of [62, 80]) oval(ctx, g.x + dx - 1, CEILING - 8, 2, 4.5);
+    for (const dx of [62, 80]) circle(ctx, g.x + dx - 1, CEILING - 8, 3.6);
   }
   ctx.save();
   ctx.translate(g.x, CEILING);
