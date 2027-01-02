@@ -60,7 +60,7 @@ export interface Scene {
 }
 
 export const scaleOf = ({ width, height }: Display): number =>
-  Math.min(height / WORLD_HEIGHT, width / (width > height ? MIN_VIEW_WIDTH : MIN_VIEW_WIDTH_UPRIGHT));
+  Math.min(height / WORLD_HEIGHT, width / (width >= height ? MIN_VIEW_WIDTH : MIN_VIEW_WIDTH_UPRIGHT));
 
 /** The part of the world that's on screen while flying. */
 export function viewOf(display: Display, planeX: number): { left: number; right: number } {
