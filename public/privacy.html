@@ -31,18 +31,30 @@
         color: #ffffff;
         text-decoration: none;
       }
-      .back:focus-visible { outline: 4px solid #26324a; outline-offset: 3px; }
+      /* Like the game's own buttons. The outline only shows in high contrast, which leaves out shadows. */
+      .back:focus-visible {
+        outline: 4px solid transparent;
+        outline-offset: 3px;
+        box-shadow: 0 0 0 1.5px #1f5c36, 0 0 0 5.5px #ffd43b, 0 0 0 7px #1f5c36;
+      }
     </style>
   </head>
   <body>
     <main>
-      <!-- Focused, so a TV remote's centre button goes straight back. -->
-      <a class="back" href="./index.html" autofocus>Back to the game</a>
+      <a class="back" href="./index.html">Back to the game</a>
+      <script>
+        // Opened with a remote or keyboard, so its centre button or Enter goes straight back. Otherwise nothing starts selected.
+        if (location.hash === '#chosen') document.querySelector('.back').focus({ focusVisible: true });
+      </script>
       <h1>Froggy Flight privacy policy</h1>
-      <p>Last changed January 1, 2027</p>
+      <p>Last changed January 2, 2027</p>
       <p>
         Froggy Flight is made by Scott Mangiapane. This covers the app and the website, froggyflight.com.
         <strong>The game doesn't collect or share any personal information.</strong> It has no accounts, ads or tracking.
+      </p>
+      <p>
+        You can check this yourself: the game's source code is at
+        <a href="https://github.com/scottmangiapane/froggy-flight">github.com/scottmangiapane/froggy-flight</a>.
       </p>
 
       <h2>What's saved on your device</h2>

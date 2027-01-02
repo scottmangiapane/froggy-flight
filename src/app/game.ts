@@ -137,7 +137,7 @@ export class Game {
     };
     input.onPressKey = () => {
       if (!this.showsSound || !this.chosen) return false;
-      if (this.chosen === 'privacy') openPrivacy();
+      if (this.chosen === 'privacy') openPrivacy('#chosen');
       else if (this.chosen === 'mode') this.switchMode();
       else if (this.chosen === 'fullScreen') platform.fullScreen?.toggle();
       else this.nextSound();
@@ -455,7 +455,7 @@ export class Game {
 const CHOICES: readonly Choice[] = [null, 'mode', 'fullScreen', 'sound', 'privacy'];
 
 /** It comes with the game, so it opens without a connection. Coming back loads the game again, so it's only offered before the first flight. */
-const openPrivacy = (): void => window.location.assign('privacy.html');
+const openPrivacy = (hash: '' | '#chosen' = ''): void => window.location.assign(`privacy.html${hash}`);
 
 /** What each soft thing sounds like. */
 const BOUNCES: Record<BedKind, SoundName[]> = {
