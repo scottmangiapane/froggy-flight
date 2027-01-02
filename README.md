@@ -39,7 +39,7 @@ and the dog in `world/`, whose bark rattles the plane in `flight/`.
   - `gadgets/`: anything that moves in its own way. The files match those in `draw/gadgets/`
 - `maths.ts`: small sums
 
-`public/` is copied into the build as it is. `privacy.html` there is the privacy policy, on the website and in the app.
+`public/` is copied into the build as it is. `privacy.html` there is the privacy policy, on the website and in the app. It links to `licenses.html`, for the libraries the game comes with: update that if they change.
 
 `store/` has the pictures for the Google Play page. The screenshots are from real flights, in Roboto, as Android shows it. The `tv-` and `foldable-` ones were taken on Android's emulators.
 

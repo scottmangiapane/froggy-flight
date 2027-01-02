@@ -1,0 +1,32 @@
+/* For the pages beside the game: privacy.html and licenses.html. */
+body {
+  margin: 0;
+  background: #ffe066;
+  color: #26324a;
+  font: 18px/1.5 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+}
+main {
+  max-width: 38em;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top, 0px) + 24px) calc(env(safe-area-inset-right, 0px) + 24px)
+    calc(env(safe-area-inset-bottom, 0px) + 48px) calc(env(safe-area-inset-left, 0px) + 24px);
+}
+h1 { line-height: 1.15; margin: 24px 0 8px; }
+h2 { font-size: 1.15em; margin: 28px 0 4px; }
+p, ul { margin: 0 0 12px; }
+a { color: #1f5c36; font-weight: 700; }
+.back {
+  display: inline-block;
+  padding: 10px 20px;
+  border-radius: 99px;
+  background: #1f5c36;
+  color: #ffffff;
+  text-decoration: none;
+}
+/* Like the game's own buttons. The outline only shows in high contrast, which leaves out shadows. */
+.back:focus-visible {
+  outline: 4px solid transparent;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 1.5px #1f5c36, 0 0 0 5.5px #ffd43b, 0 0 0 7px #1f5c36;
+}
+pre { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.5 ui-monospace, monospace; }
