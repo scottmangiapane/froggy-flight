@@ -14,8 +14,6 @@ const pingpong = (t: number) => Math.abs(((t % 2) + 2) % 2 - 1);
 /** Goes from 0 to 1 over and over, once in this many seconds. */
 const loop = (time: number, seconds: number) => (((time / seconds) % 1) + 1) % 1;
 
-const PAINT = ['#ff6b9d', '#ffd166', '#6cc4f5', '#5fd068'] as const;
-
 function face(ctx: Ctx, x: number, y: number, r: number): void {
   ctx.fillStyle = '#5fd068';
   oval(ctx, x, y, r * 1.35, r);
@@ -32,11 +30,20 @@ const SNAKE: Point[] = ([
   return Array.from({ length: steps + 1 }, (_, i): Point => [x0 + Math.sign(x1 - x0) * i, y0 + Math.sign(y1 - y0) * i]);
 });
 
-/** Falling blocks: each one's squares, and the column and row where it lands. Together they fill two rows. */
-const BLOCKS = [
-  { at: [0, 0], cells: [[0, 0], [1, 0], [2, 0], [0, 1]] }, { at: [3, 0], cells: [[0, 0], [1, 0], [0, 1], [1, 1]] }, { at: [5, 0], cells: [[0, 0], [1, 0], [2, 0], [1, 1]] },
-  { at: [0, 1], cells: [[1, 0], [2, 0], [1, 1], [0, 1]] }, { at: [2, 1], cells: [[3, 0], [3, 1], [2, 1], [1, 1]] }, { at: [6, 1], cells: [[1, 0], [1, 1], [0, 1]] },
-] as const;
+/** Chess pieces, as boxes on a square 10 wide: across, down, width and height. Each stands on the same base. */
+const PIECES = {
+  pawn: [[3.5, 3.4, 3, 2.6], [4.2, 6, 1.6, 1.5]],
+  rook: [[2.4, 2.2, 1.3, 1.8], [4.35, 2.2, 1.3, 1.8], [6.3, 2.2, 1.3, 1.8], [2.9, 4, 4.2, 3.5]],
+  knight: [[2, 3.4, 2.5, 1.9], [3.6, 2, 3.2, 3.3], [4.3, 5.3, 2.9, 2.2]],
+  bishop: [[4.3, 1.4, 1.4, 1.5], [3.4, 2.9, 3.2, 2.8], [4.2, 5.7, 1.6, 1.8]],
+  queen: [[2, 1.8, 1.3, 2.2], [4.35, 1.2, 1.3, 2.8], [6.7, 1.8, 1.3, 2.2], [2.4, 4, 5.2, 3.5]],
+  king: [[4.4, 0.4, 1.2, 3.1], [3.3, 1.2, 3.4, 1.1], [2.7, 3.5, 4.6, 4]],
+} as const;
+
+const BACK_ROW = ['rook', 'knight', 'bishop', 'queen', 'king', 'bishop', 'knight', 'rook'] as const;
+
+/** The Bongcloud, a famously bad opening: both kings stroll out at once. All in the kings' column, from one row to another. */
+const MOVES = [[6, 4], [1, 3], [7, 6], [0, 1]] as const;
 
 const SHOWS = {
   pong: ['#1b1b3a', (ctx, w, h, time) => {
@@ -183,22 +190,32 @@ const SHOWS = {
     ctx.fillStyle = '#b8f2a5';
     cell(head, 0.5);
   }],
-  blocks: ['#1e1b3a', (ctx, w, h, time) => {
-    const size = Math.floor(h / 9);
-    const left = (w - size * 8) / 2;
-    ctx.fillStyle = '#2d2955';
-    ctx.fillRect(left, 0, size * 8, h);
-    const at = loop(time, BLOCKS.length * 1.3 + 1.2) * (BLOCKS.length + 1.2 / 1.3);
-    // Once they're all down, the full rows flash.
-    const done = at > BLOCKS.length && Math.floor(time * 8) % 2 === 0;
-    BLOCKS.forEach((b, i) => {
-      if (at < i) return;
-      const drop = Math.max(0, Math.ceil((1 - (at - i) / 0.75) * 9));
-      for (const [x, y] of b.cells) {
-        ctx.fillStyle = done && b.at[1] + y < 2 ? '#ffffff' : PAINT[i % 4]!;
-        ctx.fillRect(left + (b.at[0] + x) * size + 1, h - (b.at[1] + y + 1 + drop) * size + 1, size - 2, size - 2);
+  chess: ['#1e1b3a', (ctx, w, h, time) => {
+    const size = h / 8;
+    const left = (w - h) / 2;
+    const fill = (color: string, column: number, row: number) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(left + column * size, row * size, size, size);
+    };
+    ctx.fillStyle = '#b9b3ea';
+    ctx.fillRect(left, 0, h, h);
+    for (let i = 0; i < 32; i++) fill('#6a62b3', (i % 4) * 2 + (i % 8 < 4 ? 1 : 0), Math.floor(i / 4));
+    // A move every 0.8 seconds, then time to take in what they've done.
+    const at = loop(time, 5.6) * 7 - 0.6;
+    const last = Math.min(Math.floor(at), MOVES.length - 1);
+    if (last >= 0) for (const row of MOVES[last]!) fill('#ffd166', 4, row);
+    for (let i = 0; i < 32; i++) {
+      const column = i % 8;
+      const home = [0, 1, 6, 7][Math.floor(i / 8)]!;
+      let row: number = home;
+      const move = MOVES.findIndex(([from]) => column === 4 && from === home);
+      if (move >= 0) row += (MOVES[move]![1] - home) * clamp((at - move) / 0.4, 0, 1);
+      ctx.fillStyle = home < 4 ? INK : '#ffffff';
+      const kind = home === 0 || home === 7 ? BACK_ROW[column]! : 'pawn';
+      for (const [x, y, across, down] of [...PIECES[kind], [2.2, 7.5, 5.6, 1.5]]) {
+        ctx.fillRect(left + (column + x! / 10) * size, row * size + (y! / 10) * size, (across! / 10) * size, (down! / 10) * size);
       }
-    });
+    }
   }],
   /** Rain tonight, rain tomorrow, and rain the day after. */
   forecast: ['#4d96d9', (ctx, w, h, time) => {
@@ -343,8 +360,8 @@ const SHOWS = {
 
 type ShowName = keyof typeof SHOWS;
 
-const TELEVISION: readonly ShowName[] = ['pong', 'rocket', 'screensaver', 'forecast', 'flight', 'race', 'fish', 'football', 'pond', 'snake', 'blocks'];
-const COMPUTER: readonly ShowName[] = ['typing', 'meeting', 'chart', 'cards', 'pong', 'snake', 'screensaver', 'blocks', 'flight', 'forecast'];
+const TELEVISION: readonly ShowName[] = ['pong', 'rocket', 'screensaver', 'forecast', 'flight', 'race', 'fish', 'football', 'pond', 'snake', 'chess'];
+const COMPUTER: readonly ShowName[] = ['typing', 'meeting', 'chart', 'cards', 'pong', 'snake', 'screensaver', 'chess', 'flight', 'forecast'];
 
 /** Something to watch. Look picks what. */
 export function drawScreen(ctx: Ctx, [x, y, w, h]: [number, number, number, number], on: 'television' | 'computer', look: number, time: number): void {

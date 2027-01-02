@@ -178,6 +178,8 @@ Anything that can be hit, or that pushes the plane like a storm window, has to s
 
 Art on walls is one thing you'd know at a glance, with two or three small details: usually 10 to 25 shapes. Detail creeps up with each new piece, so compare it with older ones side by side.
 
+Screens (`src/draw/furniture/screens.ts`) once showed falling blocks, but Tetris's owners have won in court over lookalikes, so it's chess now. Keep anything on them generic or our own.
+
 Outlines are the same thickness all round. For anything but circles, ovals and boxes, stroke the shape itself with round joins:
 a slightly bigger copy drawn behind comes out thick in some places and thin in others. Details inside stop exactly at the edges.
 
