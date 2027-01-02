@@ -278,7 +278,7 @@ const drawCannon: Artist = (ctx, g, { p, dark, now }) => {
   const ball = cannonBall(g, now);
   const fuse = cannonFuse(g, now);
   const kick = ball ? Math.max(0, 1 - ball.f * 5) : 0;
-  const aim = cannonAim(g);
+  const aim = cannonAim(g, now);
   const hinge: Point = [g.x + CANNON.hinge.x, FLOOR - CANNON.hinge.up];
   if (ball) {
     // A puff of smoke, then the ball: soft foam, with a stripe.

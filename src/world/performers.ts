@@ -1,7 +1,7 @@
 import { clamp01, ease, mix } from '../maths.ts';
 import { airTime, fallTime } from './fall.ts';
 import { bedGive } from './furniture.ts';
-import { cycle, FLOOR } from './space.ts';
+import { cycle, FLOOR, howHigh } from './space.ts';
 
 /** People with something to do. */
 
@@ -19,6 +19,9 @@ export interface Performer {
   y: number;
   period: number;
   phase: number;
+  /** How much their throws vary. See Turns. */
+  wild?: number;
+  rolls?: readonly number[];
   /** See LOOKS. */
   look: number;
   /** World time they last got a fright, or -9. */
@@ -61,14 +64,20 @@ export const TOSS = 330;
 
 export const BALL_RADIUS = 14;
 
-/** A paper ball on its way to the basket. f is 0 while it's still in hand. */
-export function ballPose(a: Performer, time: number): { x: number; y: number; f: number; windup: number } {
+/** How low the flattest throw goes, next to the highest. */
+const FLATTEST = 0.35;
+
+/** A paper ball on its way to the basket. f is 0 while it's still in hand. Lob is 1 for a high throw, from a raised hand, and 0 for a flat one. */
+export function ballPose(a: Performer, time: number): { x: number; y: number; f: number; windup: number; lob: number } {
   const c = cycle(a, time);
-  const flight = airTime(1250);
+  const high = howHigh(a, time, FLATTEST);
+  const rise = 1250 * high;
+  const lob = (high - FLATTEST) / (1 - FLATTEST);
+  const flight = airTime(rise);
   const hold = a.period - flight - 0.05;
   // High enough to fly under, and slow enough to see coming.
   const f = clamp01((c - hold) / flight);
-  return { x: a.x - 52 - (TOSS - 52) * f, y: mix(a.y - 104, FLOOR - 58, f) - 1250 * f * (1 - f), f, windup: clamp01(c / hold) };
+  return { x: a.x - 52 - (TOSS - 52) * f, y: mix(a.y - mix(52, 104, lob), FLOOR - 58, f) - rise * f * (1 - f), f, windup: clamp01(c / hold), lob };
 }
 
 export const DRYER_REACH = 340;

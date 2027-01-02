@@ -71,6 +71,7 @@ A `weave` needs the vent in its gap: without it, one straight after a cat flap c
 (`npm run check:levels 16 60000`), so run some of those too. Moving its furniture further away made it worse, as slow planes just sink.
 Something tall needs room after it (`finish`) before anything that hangs low. A vent in between makes that worse, as it holds the plane up.
 A swinging lamp is at least 360 past whatever came before: any closer without a vent, and only 1 in 10 to 4 in 10 planes just past that got by. At 420 it's too easy.
+After a vent it's 310 further on. At 230, planes came off the vent fast and high with no time to see which way it was swinging.
 A low way out is always followed by a vent: without one, anything solid and wide just after it can't be passed.
 Robot vacuums and kettles bring their own rising air instead of a vent, so they're `ventless` and never come first in a room: straight after a flap, about 1 in 50 had no way past.
 Nor do they follow anything `tiring`, which ends a long way from its vent: a kettle after a ladder that had skipped its vent couldn't be passed. Leave `weave` out of those, as it has a second vent.
@@ -78,6 +79,48 @@ The airer is long and low, so it never skips its vent.
 Nor does the toolbox, as its springs stay up: with lamps and toolboxes made common, half of levels had no way past one that did.
 The tuba doesn't either, for the same reason.
 Nothing skips its vent more than `LONGEST_GLIDE` after the last one.
+
+## Getting harder
+
+Indoors has its own curve (`indoorDifficulty`), which starts at 0 so beginners don't notice. Gardens keep the gentler `difficulty`.
+Its half-way point was first 3800, and is now 2200, as `check:fair` showed there was room for it. Speed keeps to the gentler `difficulty`, and never more than 1.6 times (`SPEED_UP`): at 1.8, rising sooner, it no longer felt like a paper plane, and people noticed it speeding up. Small steps make a big difference, so run that after each.
+It also brings obstacles closer together (`CLOSER`), and things that keep still get rarer (`STILL`).
+To judge how hard it is, don't count a test player's crashes: a minute of flying has too few to tell versions apart. At each moment try 22 ways of flying on, as far as a phone shows, and count how many survive.
+Weaves were 13% of obstacles and a fifth of the way, as few other things block both the top and the middle. Making repeats rarer didn't help, only cutting their weight did.
+
+People who've played a lot know every trap, so some never go the same way twice (`strays.ts`): the tennis ball machine aims at you, then holds still before it fires, and the rocket and lumpy ball follow `rolls`.
+Never use `Math.random`: everything has to come from the seed, or levels can't be checked. A test player mustn't see rolls that haven't shown yet.
+Whatever varies shows it first: the cannon tips, the pan dips, and a hand is held high or low. Throws vary more with distance (`wild`, `howHigh`).
+A deadly balloon was considered, but balloons are friendly here.
+
+## Fair, not just possible
+
+The aim: someone skilled, who knows how everything behaves but not what's coming or which way random things will go, could fly for ever. Learning each thing's rhythm is part of the fun, so the check is allowed to know those.
+It's now about one unfair crash every 280,000 at max, and rarer in normal flights. If that gets much lower, something new is unfair; if there's room, things can be made harder.
+`npm run check:levels` knows everything in advance, so it only proves there's some way through. `npm run check:fair [seconds] [normal|max] [obstacles]` flies like a person who knows the game:
+it can't see past the edge of a phone (880), reacts 0.27 seconds late, and has to guess any `rolls` that haven't shown. It replays each crash to say why. Run both after changing obstacles, and name the ones you changed, as each only comes up a few times otherwise.
+It knows its own flight perfectly, which nobody does. `even` in place of names makes everything come up about equally often, and the last line shows what leaves the most room for error. Anything new that varies needs adding to `shown` and `varies` there.
+**Never fix what it finds by adding lift.** Flying well is the point of the game: how low, how slow and how steep you take a vent is worth about 160 units of height over the next 700.
+A vent nearly twice as wide, or two in a row, makes up for any sort of flying, and then only dodging matters. Both were tried, and people said so straight away.
+Most of those vents were never needed: the test pilot was flying badly. It has to value height and speed together (`energy`), as diving swaps one for the other, and plan for everything it can see (`THINKS`).
+What does work is space: a lamp down to 460 just before a table up to 416 couldn't be passed at all, nor could planes at the ceiling get down to a lamp with no vent before it. Both only needed more room.
+So when it says "no way out" but "Possible: true", improve the pilot before touching the level.
+Storms blow planes at whatever's next, so they need more room after them as it gets harder, not less.
+Dodging something thrown by going under it does the same, if whoever threw it is standing behind: give those a vent partway, as `hoops` has.
+A long line to fly over is worse than a tall one, as planes sink onto its far end.
+
+## Hard, not just fair
+
+`check:fair` never slips, so it can't say how hard the game is: a version it liked let a good player score 2817 at max on their first go. For that, run `npm run check:fair 30 max all 0.22`.
+Its last number makes it lose track now and then, like a person. At 0.22 it crashed every 4,076 on a version where 30 real flights at max averaged 4,676 (best score 959), so compare new versions with that. It's now about 3,300 (the pilot has got a little better since). 58 later flights at max, with more speed and vents, averaged 6,092, with 10 of them over 1000.
+Check it against real flights again (the `tally`) whenever there are more of them.
+It also counts obstacles passed without coming down from two thirds of the way up, which is how good players avoid most things. Keep that under about 7%, and never two in a row: making things fairer once took it from 4% to 9%, and that alone made the game feel soft.
+`BLOCKED` (`src/level/level.ts`) is what keeps it down. It counts furniture with something hung over it (`pairs`), which keeps variety up: without that, the same things came back within five obstacles 23% of the time, rather than 8%. So count repeats too.
+Make it harder with the shape of the way through, not with more things thrown. Once things that keep still fell from 27% of obstacles to 16%, it felt as if only timing the next one mattered. They're now about 35%.
+Packing things closer together (`CLOSER`) hardly changes how hard it is.
+Blocking that strip by choosing only things that do crowded out the characters, and rooms felt empty though the count had gone up: cats, sheep and the knight turned up less than once in ten flights.
+So often anything can come, and something's hung after it instead (`follow`), with low furniture under most things that hang (`addUnder`). Nothing's hung after something `low`, or far from a vent (`RUNS_OUT`), or planes run out of height.
+If someone says it's empty, count how often each thing turns up, not just how many there are.
 
 ## Birds and pop-ups
 
@@ -203,8 +246,8 @@ and the type checker doesn't notice. Sizes that everything needs go in `src/worl
 ## Outside
 
 Every few rooms, `addOutside` in `src/level/garden.ts` puts a garden between two front doors: a room with the theme 'outside'.
-It has no vents. An updraft across the whole garden every 3.4 seconds keeps the plane up instead.
-It was every 4 seconds and stronger, with more wind from behind, which was a bit hard: a fallible test player crashed in 14% of gardens, and now in 9%.
+It has no vents. An updraft across the whole garden every 2.6 seconds keeps the plane up instead.
+It was every 3.4 seconds and a quarter stronger, which punished people too much when one caught them out. The lift over time is the same. Before that, it was every 4 seconds and stronger, with more wind from behind, which was a bit hard: a fallible test player crashed in 14% of gardens, and now in 9%.
 It must fade near the next house (`SHELTER`), or it throws planes at the wall above the door.
 Someone it leaves low down can't always get over what's next (about 1 in 5 tries from mid-height or lower for the dog, umbrella and tube man). That's accepted: staying high is up to the player.
 Geese fly just low enough to stop anyone hugging the top, in a line that's all in view. 65 lower, about 1 in 5 planes couldn't get past them and then a clothes line.
@@ -228,7 +271,7 @@ It always has a car first (`mustHave`). Both cars are about as tall as they can 
 Making them half as big again left the family's car no harder (a fallible test player hit about 2% of them either way), and took the one being mended from about 4% to 10%.
 Only the `mattress` on its roof bounces, and touching the car is a crash, because anything that bounces has to look soft or springy.
 Bicycles are nearly as tall as the gap `pairUp` needs, so they rarely have anything hung over them. One on the ceiling, like the hanging plant, never goes above 340, as its top would be through the ceiling.
-Tyres are never bouncy, as the one that's being pumped up is deadly.
+Tyres are never bouncy, as the one that's being pumped up is deadly. It's pumped up quickly, or planes are past before it gets away.
 The door starts down as you get near and always stops with room to get under, so being late is only tighter, never impossible.
 It stops low (a gap of 190, down to 160), which needs about 700 between it and the vent before it: any closer and a plane that's still high can't dive in time.
 Whoever lives there used to be a racing driver. Keep the car, number and colours our own.

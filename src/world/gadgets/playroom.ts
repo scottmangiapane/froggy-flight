@@ -1,6 +1,6 @@
-import { clamp01, mix } from '../../maths.ts';
+import { clamp01, ease, mix } from '../../maths.ts';
 import { airTime, FALL } from '../fall.ts';
-import { CEILING, FLOOR } from '../space.ts';
+import { CEILING, FLOOR, howHigh } from '../space.ts';
 import { beat, child, disc, type Gadget, type Rules, type Shape } from './gadget.ts';
 
 /** How everything that moves in playrooms behaves. */
@@ -32,24 +32,32 @@ export function mobilePoses(g: Gadget, time: number): { x: number; y: number; de
 
 export const CANNON = { reach: 470, ball: 17, hinge: { x: 10, up: 42 }, wheel: 21, prop: 78 };
 
+/** How high its next shot goes. The barrel takes a moment to tip from where it was for the last. */
+function cannonHigh(g: Gadget, time: number): number {
+  const [now, before] = [time, time - g.period].map((at) => g.size * howHigh(g, at, 0.5)) as [number, number];
+  return mix(before, now, ease(clamp01((beat(g, time) * g.period) / 0.4)));
+}
+
 /** How far its barrel's tipped up from level: exactly the way its ball sets off. */
-export const cannonAim = (g: Gadget): number => Math.atan2(g.size * 4 + CANNON.ball - CANNON.hinge.up, CANNON.reach + CANNON.hinge.x);
+export const cannonAim = (g: Gadget, time: number): number =>
+  Math.atan2(cannonHigh(g, time) * 4 + CANNON.ball - CANNON.hinge.up, CANNON.reach + CANNON.hinge.x);
 
 /** The ball, in the air or bouncing off across the floor, or null while it's loading. there fades as it goes. */
 export function cannonBall(g: Gadget, time: number): { x: number; y: number; f: number; there: number } | null {
-  const flight = airTime(g.size * 4);
+  const high = cannonHigh(g, time);
+  const flight = airTime(high * 4);
   const c = beat(g, time) * g.period - (g.period - flight - 0.5);
   if (c < 0) return null;
   const f = c / flight;
   const { hinge } = CANNON;
   // From the barrel's hinge, so it's hidden until it's out of the end.
-  if (f <= 1) return { x: mix(g.x + hinge.x, g.x - CANNON.reach, f), y: mix(FLOOR - hinge.up, FLOOR - CANNON.ball, f) - g.size * 4 * f * (1 - f), f, there: 1 };
+  if (f <= 1) return { x: mix(g.x + hinge.x, g.x - CANNON.reach, f), y: mix(FLOOR - hinge.up, FLOOR - CANNON.ball, f) - high * 4 * f * (1 - f), f, there: 1 };
   const u = c - flight;
   return { x: g.x - CANNON.reach - u * 250, y: FLOOR - CANNON.ball - Math.max(0, 300 * u - (FALL / 2) * u * u), f, there: clamp01((0.5 - u) / 0.15) };
 }
 
 /** 0 to 1 as the fuse burns down. */
-export const cannonFuse = (g: Gadget, time: number) => clamp01((beat(g, time) * g.period) / (g.period - airTime(g.size * 4) - 0.5));
+export const cannonFuse = (g: Gadget, time: number) => clamp01((beat(g, time) * g.period) / (g.period - airTime(cannonHigh(g, time) * 4) - 0.5));
 
 /** How long, and how fast, the child with the drone runs. A little slower than a plane. */
 export const KID = { fright: 0.35, seconds: 3, speed: 215 };
@@ -120,7 +128,7 @@ export const PLAYROOM_RULES = {
     scary: true,
     shapes(g, time) {
       const ball = cannonBall(g, time);
-      const [x, y, aim] = [g.x + CANNON.hinge.x, FLOOR - CANNON.hinge.up, cannonAim(g)];
+      const [x, y, aim] = [g.x + CANNON.hinge.x, FLOOR - CANNON.hinge.up, cannonAim(g, time)];
       return [
         [x - Math.cos(aim) * 68, y - Math.sin(aim) * 68, x, y, 23], disc(g.x + 4, FLOOR - CANNON.wheel, CANNON.wheel),
         [x, y, g.x + CANNON.prop, FLOOR - 6, 6],

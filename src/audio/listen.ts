@@ -15,6 +15,7 @@ import { screenY } from '../world/gadgets/overhead.ts';
 import { CANNON, cannonBall, jackPose, kidSpeed, TRAIN, trainX } from '../world/gadgets/playroom.ts';
 import { bookPose, duckPose, jukeboxWarning, LOOSE, recordPoses, toolboxPose } from '../world/gadgets/popups.ts';
 import { CANOE, sawPose } from '../world/gadgets/workshop.ts';
+import { crazyPose, rocketPose } from '../world/gadgets/strays.ts';
 import { fanPower, flameHeight, sizzle, sockPup, swingPose, toastPoses, vacuumX } from '../world/machines.ts';
 import { dishPose, personPose } from '../world/people.ts';
 import { ballPose, catBookPose, cuckooPose, performerPose, pillowChild, pillowPose } from '../world/performers.ts';
@@ -389,6 +390,24 @@ export class Listener {
         const ball = cannonBall(g, now);
         on('fire', ball !== null, 'pop', 1.3);
         on('land', ball !== null && ball.f > 1, 'boing', 0.5, g.x - CANNON.reach);
+        break;
+      }
+      case 'server':
+        each('serve', g.served?.length ?? 0, 'pock', 1.3);
+        on('spots', g.t >= 0, 'tick', 0.7);
+        break;
+      case 'rocket': {
+        const { x, turn, flying, spent } = rocketPose(g);
+        on('lit', g.t >= 0, 'sizzle', 0.9);
+        on('away', flying, 'pop', 1.1);
+        if (flying) this.each(g, 'turn', turn, 'slideUp', x, 0.45);
+        on('down', spent, 'clatter', 0.7, x);
+        break;
+      }
+      case 'crazyball': {
+        const { x, bounces } = crazyPose(g, now);
+        on('oops', g.t >= 0, 'gasp', 0.8);
+        this.each(g, 'bounce', bounces, 'boing', x, 0.6);
         break;
       }
       case 'skipper':

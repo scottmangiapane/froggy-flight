@@ -1,6 +1,6 @@
 import { clamp01, ease, mix } from '../../maths.ts';
 import { airTime, FALL } from '../fall.ts';
-import { FLOOR } from '../space.ts';
+import { FLOOR, howHigh } from '../space.ts';
 import { along, beat, type Curve, disc, type Gadget, person, type Rules } from './gadget.ts';
 
 /** People and animals with their hands full: how they behave. */
@@ -8,9 +8,11 @@ import { along, beat, type Curve, disc, type Gadget, person, type Rules } from '
 /** The pancake, going round over the pan. */
 export function pancakePose(g: Gadget, time: number): { x: number; y: number; f: number; flick: number } {
   const b = beat(g, time);
-  const toss = 1 - airTime(g.size * 4) / g.period;
+  const high = howHigh(g, time, 0.45);
+  const toss = 1 - airTime(g.size * high * 4) / g.period;
   const f = clamp01((b - toss) / (1 - toss));
-  return { x: g.x - 98, y: FLOOR - 146 - g.size * 4 * f * (1 - f), f, flick: b < toss ? clamp01((b - toss) / 0.14 + 1) : 0 };
+  // The pan dips further for a higher toss.
+  return { x: g.x - 98, y: FLOOR - 146 - g.size * high * 4 * f * (1 - f), f, flick: b < toss ? clamp01((b - toss) / 0.2 + 1) * mix(0, 1.8, high) : 0 };
 }
 
 /** How far the basket is from the player. */

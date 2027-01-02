@@ -47,7 +47,7 @@ export interface World {
   /** Whether the last obstacle had a vent before it. */
   hadVent: boolean;
   /** Patterns met so far, so each new thing is first seen on its own. */
-  seen: Set<string>;
+  seen: Map<string, number>;
   /** Themes still to come, in a random order. */
   upcoming: Theme[];
   /** What's still to come outside, in a random order, before anything comes round again. */

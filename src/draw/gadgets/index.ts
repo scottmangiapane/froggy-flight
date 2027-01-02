@@ -13,6 +13,7 @@ import { drawDiscoSpots, MUSIC_ART } from './music.ts';
 import { drawProjection, OVERHEAD_ART } from './overhead.ts';
 import { PLAYROOM_ART } from './playroom.ts';
 import { POPUPS_ART } from './popups.ts';
+import { STRAYS_ART } from './strays.ts';
 import { WORKSHOP_ART } from './workshop.ts';
 
 /** Draws any gadget, using the artwork in the files beside this one. */
@@ -52,4 +53,5 @@ const ARTISTS: Record<GadgetKind, Artist> = {
   ...BUSY_ART,
   ...BIRDS_ART,
   ...POPUPS_ART,
+  ...STRAYS_ART,
 };

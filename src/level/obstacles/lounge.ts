@@ -34,15 +34,6 @@ export const LOUNGE_OBSTACLES = {
       finish(x + width);
     },
   },
-  birdSofa: {
-    build({ w, range, bug, finish }) {
-      const x = w.cursor + 60;
-      const width = addBed(w, 'sofa', x, 340);
-      w.birds.push({ x: x + width + 260, y: range(245, 315), offset: 0, t: -1, targetY: 0, fledAt: -1 });
-      bug(x + width + 90, range(365, 420));
-      finish(x + width + 260, 60);
-    },
-  },
   parrot: {
     low: true,
     build({ range, bug, vent, gadget, finish }) {
@@ -168,17 +159,6 @@ export const LOUNGE_OBSTACLES = {
       // Where there are clothes, there are moths.
       bug(x + 95, FLOOR - height - 80, 'moth');
       finish(x + 190);
-    },
-  },
-  bedCase: {
-    build({ w, d, range, bug, bookcase, finish }) {
-      const x = w.cursor + 60;
-      const width = addBed(w, 'bed', x, range(320, 380));
-      const caseX = x + width + 150;
-      const height = range(165, mix(190, 225, d));
-      bookcase(caseX, 100, height);
-      bug(caseX + 50, FLOOR - height - 75);
-      finish(caseX + 100, 170);
     },
   },
   bedFan: {

@@ -13,6 +13,7 @@ import { MUSIC_RULES } from './music.ts';
 import { OVERHEAD_RULES } from './overhead.ts';
 import { PLAYROOM_RULES } from './playroom.ts';
 import { POPUPS_RULES } from './popups.ts';
+import { STRAYS_RULES } from './strays.ts';
 import { WORKSHOP_RULES } from './workshop.ts';
 
 /** Every gadget's rules, gathered from the files beside this one. */
@@ -41,6 +42,7 @@ const RULES: Rules = {
   ...BUSY_RULES,
   ...BIRDS_RULES,
   ...POPUPS_RULES,
+  ...STRAYS_RULES,
 };
 
 export const pops = (g: Gadget): boolean => RULES[g.kind].pops ?? false;

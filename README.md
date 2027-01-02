@@ -11,6 +11,7 @@ On a game controller, A, X, Y, the triggers and bumpers, or up all climb. Start 
 - `npm run build`: type-check and build to `dist/`
 - `npm run preview`: serve the production build
 - `npm run check:levels`: search generated runs for impossible layouts (takes a while)
+- `npm run check:fair`: look for anything people couldn't react to in time, and say why. Add `60 max` for the hardest it gets
 - `npm run fingerprint`: codes for the levels, flights, pictures and sounds, which stay the same if a tidy-up changed nothing
 
 ## Layout
@@ -41,7 +42,7 @@ and the dog in `world/`, whose bark rattles the plane in `flight/`.
 4. Build an obstacle with it in `level/obstacles/`, and list that in `level/patterns.ts`.
 5. If it makes a noise, add that to `audio/listen.ts`.
 
-Then run `npm run check:levels`. Furniture and wall art work the same way, starting from `SolidKind` and `Decor`.
+Then run `npm run check:levels` and `npm run check:fair`. Furniture and wall art work the same way, starting from `SolidKind` and `Decor`.
 
 ## Website
 

@@ -139,29 +139,6 @@ const BEDS: Record<BedKind, (ctx: Ctx, b: Bed, bedding: Bedding) => void> = {
     ctx.stroke();
     ctx.restore();
   },
-  /** Polka dots, like the quilts, with a dimple where it's buttoned. */
-  pouf(ctx, b, { p, y, middle }) {
-    ctx.save();
-    squashDown(ctx, b, y);
-    sackPath(ctx, b);
-    ctx.fillStyle = p.accent;
-    ctx.fill();
-    ctx.strokeStyle = ctx.fillStyle = p.solid;
-    ctx.lineCap = 'round';
-    ctx.save();
-    ctx.clip();
-    ctx.fillStyle = p.decor2;
-    for (let row = 0; row < 3; row++) {
-      for (let k = -4; k <= 4; k++) circle(ctx, middle + (k + (row % 2) / 2) * 34, b.y + 16 + row * 25, 6);
-    }
-    ctx.restore();
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(middle - 24, b.y + 2);
-    ctx.quadraticCurveTo(middle, b.y + 14, middle + 24, b.y + 2);
-    ctx.stroke();
-    ctx.restore();
-  },
   /** Sheets of it, piled up anyhow. */
   foam(ctx, b, { p, dark, y }) {
     const tall = (FLOOR - y) / 4;

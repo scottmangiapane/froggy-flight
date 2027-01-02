@@ -29,7 +29,8 @@ export const OBSTACLES: Readonly<Record<ObstacleName, Obstacle>> = ALL;
 /** What each kind of room can have in it. */
 export const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<ObstacleName, Pattern>>> = {
   living: {
-    weave: { weight: 6, from: 0.25 },
+    crazyball: { weight: 3, from: 0.15 },
+    weave: { weight: 3, from: 0.25 },
     ladder: { weight: 3, from: 0.1 },
     hanging: { weight: 3, from: 0 },
     table: { weight: 2, from: 0 },
@@ -49,7 +50,6 @@ export const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<Obstacle
     parrot: { weight: 5, from: 0.1 },
     person: { weight: 3, from: 0.25 },
     storm: { weight: 17, from: 0.1 },
-    birdSofa: { weight: 2, from: 0.5, after: ['bird', 'sofa'] },
     cat: { weight: 3, from: 0.2 },
     vacuum: { weight: 3, from: 0.15 },
     vacuumCat: { weight: 10, from: 0.2 },
@@ -57,9 +57,10 @@ export const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<Obstacle
     squeeze: { weight: 1, from: 0.5 },
   },
   bedroom: {
+    rocket: { weight: 3, from: 0.15 },
     vacuumCat: { weight: 6, from: 0.2 },
     yoyo: { weight: 5, from: 0.05 },
-    weave: { weight: 6, from: 0.25 },
+    weave: { weight: 3, from: 0.25 },
     ladder: { weight: 3, from: 0.1 },
     hanging: { weight: 3, from: 0 },
     bed: { weight: 3, from: 0 },
@@ -79,13 +80,12 @@ export const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<Obstacle
     bird: { weight: 6, from: 0.15 },
     birds: { weight: 4, from: 0.45, after: ['bird'] },
     ceilingFan: { weight: 2, from: 0.3 },
-    bedCase: { weight: 2, from: 0.45, after: ['bed'] },
     bedFan: { weight: 9, from: 0.15 },
     swing: { weight: 2, from: 0.4 },
     cat: { weight: 1, from: 0.35 },
   },
   workshop: {
-    weave: { weight: 6, from: 0.25 },
+    weave: { weight: 3, from: 0.25 },
     hanging: { weight: 5, from: 0 },
     canoe: { weight: 3, from: 0 },
     toolbox: { weight: 4, from: 0 },
@@ -104,14 +104,13 @@ export const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<Obstacle
     person: { weight: 2, from: 0.25 },
     storm: { weight: 17, from: 0.1 },
     swing: { weight: 2, from: 0.4 },
-    fanTable: { weight: 2, from: 0.5, after: ['ceilingFan'] },
     squeeze: { weight: 2, from: 0.5 },
     birds: { weight: 3, from: 0.45, after: ['bird'] },
   },
   kitchen: {
     vacuumCat: { weight: 5, from: 0.2 },
     airer: { weight: 4, from: 0.05 },
-    weave: { weight: 6, from: 0.25 },
+    weave: { weight: 3, from: 0.25 },
     hanging: { weight: 3, from: 0 },
     toaster: { weight: 3, from: 0 },
     pans: { weight: 3, from: 0 },
@@ -130,6 +129,8 @@ export const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<Obstacle
     cat: { weight: 1, from: 0.35 },
   },
   gym: {
+    server: { weight: 3, from: 0.1 },
+    crazyball: { weight: 3, from: 0.1 },
     hanging: { weight: 3, from: 0 },
     ball: { weight: 3, from: 0 },
     chinups: { weight: 3, from: 0 },
@@ -145,7 +146,7 @@ export const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<Obstacle
     person: { weight: 1, from: 0.25 },
   },
   bathroom: {
-    weave: { weight: 6, from: 0.25 },
+    weave: { weight: 3, from: 0.25 },
     washing: { weight: 4, from: 0.1 },
     hanging: { weight: 3, from: 0 },
     shower: { weight: 4, from: 0 },
@@ -163,7 +164,7 @@ export const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<Obstacle
   },
   office: {
     vacuumCat: { weight: 5, from: 0.2 },
-    weave: { weight: 6, from: 0.25 },
+    weave: { weight: 3, from: 0.25 },
     screen: { weight: 6, from: 0 },
     hanging: { weight: 3, from: 0 },
     desk: { weight: 7, from: 0 },
@@ -180,8 +181,10 @@ export const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<Obstacle
     squeeze: { weight: 1, from: 0.5 },
   },
   playroom: {
+    rocket: { weight: 3, from: 0.05 },
+    crazyball: { weight: 3, from: 0.1 },
     yoyo: { weight: 6, from: 0 },
-    weave: { weight: 6, from: 0.25 },
+    weave: { weight: 3, from: 0.25 },
     storm: { weight: 17, from: 0.1 },
     hanging: { weight: 3, from: 0 },
     train: { weight: 5, from: 0 },
@@ -200,7 +203,7 @@ export const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<Obstacle
     cat: { weight: 1, from: 0.35 },
   },
   music: {
-    weave: { weight: 6, from: 0.25 },
+    weave: { weight: 3, from: 0.25 },
     storm: { weight: 17, from: 0.1 },
     hanging: { weight: 3, from: 0 },
     bird: { weight: 4, from: 0.15 },
@@ -229,7 +232,7 @@ export const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<Obstacle
     cat: { weight: 2, from: 0.3 },
   },
   greenhouse: {
-    weave: { weight: 6, from: 0.25 },
+    weave: { weight: 3, from: 0.25 },
     hanging: { weight: 3, from: 0 },
     flytrap: { weight: 5, from: 0 },
     sprinkler: { weight: 4, from: 0 },
@@ -243,6 +246,7 @@ export const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<Obstacle
     person: { weight: 1, from: 0.25 },
   },
   attic: {
+    rocket: { weight: 3, from: 0.05 },
     washing: { weight: 4, from: 0.1 },
     hanging: { weight: 3, from: 0 },
     bird: { weight: 4, from: 0.15 },
@@ -258,6 +262,7 @@ export const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<Obstacle
     storm: { weight: 17, from: 0.1 },
   },
   garage: {
+    server: { weight: 3, from: 0.1 },
     ladder: { weight: 3, from: 0.1 },
     car: { weight: 1, from: 0 },
     motorbike: { weight: 5, from: 0 },
@@ -274,7 +279,7 @@ export const PATTERNS: Record<Exclude<Theme, 'outside'>, Partial<Record<Obstacle
   },
   library: {
     vacuumCat: { weight: 5, from: 0.2 },
-    weave: { weight: 6, from: 0.25 },
+    weave: { weight: 3, from: 0.25 },
     storm: { weight: 17, from: 0.1 },
     hanging: { weight: 3, from: 0 },
     bird: { weight: 1, from: 0.15 },

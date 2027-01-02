@@ -3,14 +3,14 @@ import { BED_KINDS, type Solid } from '../../world/furniture.ts';
 import { AIRER } from '../../world/gadgets/laundry.ts';
 import { LADDER } from '../../world/gadgets/overhead.ts';
 import { CEILING, FLOOR, LOOKS, type Theme } from '../../world/space.ts';
-import { addBed, addCeilingFan, addHanging, addLamp, addPerson, addTable, type Obstacle, TRINKETS } from './kit.ts';
+import { addBed, addCeilingFan, addHanging, addLamp, addPerson, addTable, addUnder, type Obstacle, TRINKETS } from './kit.ts';
 
 /** Obstacles found in all sorts of rooms. */
 
-const cushion = (pattern: 'bed' | 'sofa' | 'pouf' | 'foam'): Obstacle['build'] => ({ w, range, bug, maybeCat, finish }) => {
+const cushion = (pattern: 'bed' | 'sofa' | 'foam'): Obstacle['build'] => ({ w, range, bug, maybeCat, finish }) => {
   // No vent: the bounce is the way back up.
   const x = w.cursor + 60;
-  const small = pattern === 'pouf' || pattern === 'foam';
+  const small = pattern === 'foam';
   const width = addBed(w, pattern, x, small ? 230 : range(300, 380));
   // At the far end, so there's still room to land.
   if (!small) maybeCat(x + width - 50, FLOOR - BED_KINDS[pattern].height, 0.3);
@@ -72,9 +72,10 @@ export const SHARED_OBSTACLES = {
     middle: true,
     build({ w, d, rng, range, bug, vent, finish, lowEnough }) {
       // Room to duck after the vent's lift: more than for a lamp, as these are wider.
-      const bottom = lowEnough(range(mix(300, 365, d), mix(345, 430, d)));
+      const bottom = lowEnough(range(mix(300, 375, d), mix(345, 445, d)));
       const x = vent(undefined, true) + 175 + Math.max(0, bottom - 370) * 1.2;
       const wider = addHanging(w, x + 95, bottom, true);
+      addUnder(w, x + 95 + wider / 2, bottom, d);
       if (rng() < 0.5) bug(x + 95 + wider / 2, bottom + range(75, 105));
       else bug(x + 270 + wider, bottom + range(70, 110));
       finish(x + 190 + wider, mix(190, 90, d));
@@ -88,7 +89,7 @@ export const SHARED_OBSTACLES = {
       const bottom = range(mix(350, 370, d), mix(380, 410, d));
       const x = vent() + 175;
       const wider = addHanging(w, x + 95, bottom, true);
-      const height = range(mix(225, 255, d), mix(250, 290, d));
+      const height = range(mix(225, 265, d), mix(250, 300, d));
       const { theme } = w.rooms[w.rooms.length - 1]!;
       const [kind, width] = TALL[theme] ?? ['bookcase', 110];
       const at = x + 190 + wider + mix(330, 270, d);
@@ -156,7 +157,7 @@ export const SHARED_OBSTACLES = {
     pairs: true,
     build({ w, d, rng, range, bug, vent, finish }) {
       const x = vent(undefined, true);
-      const y = range(430, 490);
+      const y = range(mix(440, 425, d), mix(490, 470, d));
       const width = range(220, 320);
       addTable(w, x, y, width);
       const cat = w.seen.has('cat') && rng() < d;
@@ -173,9 +174,11 @@ export const SHARED_OBSTACLES = {
     middle: true,
     build({ w, d, rng, range, bug, vent, finish, isNew, lowEnough }) {
       // Room to duck after the vent's lift, then a shorter wait for the next one.
-      const bottom = lowEnough(range(mix(285, 370, d), mix(355, 445, d)));
-      const x = vent(undefined, true) + 100 + Math.max(0, bottom - 390) * 1.2;
+      const bottom = lowEnough(range(mix(285, 370, d), mix(355, 440, d)));
+      // With no vent, whatever came before may have left planes at the ceiling, so there's longer to come down.
+      const x = vent(undefined, true) + (w.hadVent ? 100 : 200) + Math.max(0, bottom - 390) * 1.2;
       addLamp(w, x + 55, bottom);
+      addUnder(w, x + 55, bottom, d);
       // A pull cord for the lights: always on the first lamp, then on most.
       if (isNew || rng() < 0.7) {
         w.cords.push({ x: x + 55, top: bottom, bottom: bottom + 78, pulledAt: -9 });
@@ -183,7 +186,7 @@ export const SHARED_OBSTACLES = {
       // Moths circle the lamp, tempting you close to it.
       if (isNew || rng() < 0.6) bug(x + 55, bottom + 10, 'moth');
       else bug(x + 175, bottom + 85);
-      finish(x + 110, mix(190, 80, d));
+      finish(x + 110, mix(190, 200, d));
     },
   },
   cat: {
@@ -225,10 +228,6 @@ export const SHARED_OBSTACLES = {
   sofa: {
     gentle: true,
     build: cushion('sofa'),
-  },
-  pouf: {
-    gentle: true,
-    build: cushion('pouf'),
   },
   foam: {
     gentle: true,
@@ -290,7 +289,7 @@ export const SHARED_OBSTACLES = {
     middle: true,
     build({ w, d, rng, range, bug, vent, finish }) {
       // Time to see which way it's swinging, whatever it comes after.
-      const x = Math.max(vent(230, true), w.lastEnd + 360);
+      const x = Math.max(vent(310, true), w.lastEnd + 360);
       const length = range(mix(150, 178, d), mix(201, 241, d));
       w.swings.push({ kind: 'lamp', x, length, swing: mix(0.5, 0.75, d), period: mix(3.4, 2.7, d), phase: rng() });
       bug(x, CEILING + length + 95);
@@ -382,8 +381,9 @@ export const SHARED_OBSTACLES = {
       });
       bug(x + width * 0.52, range(285, 390));
       if (width === 760) bug(x + 640, range(260, 340));
-      if (width > 320 && !isNew && rng() < 0.5) bookcase(x + 340, 110, range(130, 190));
-      finish(x + width, 100);
+      if (width > 320 && !isNew && rng() < mix(0.5, 0.95, d)) bookcase(x + 340, 110, range(130, mix(190, 245, d)));
+      // It's blown planes along, so there's less time to see what's next.
+      finish(x + width, mix(100, 480, d));
     },
   },
   crates: {

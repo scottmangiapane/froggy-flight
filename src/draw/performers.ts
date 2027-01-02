@@ -1,4 +1,4 @@
-import { clamp01, scatter } from '../maths.ts';
+import { clamp01, mix, scatter } from '../maths.ts';
 import { BOOK_RADIUS, CASE_WIDTH, type Domino, DOMINO_WOBBLE, dominoPoses, dominoSway, flungBooks } from '../world/dominoes.ts';
 import { DISH_RADIUS, dishPose, type Dishwasher } from '../world/people.ts';
 import {
@@ -304,7 +304,7 @@ const PERFORMERS: Record<Performer['kind'], (ctx: Ctx, a: Performer, stage: Stag
     arm(a.look, [a.x + 27, a.y - 47], [a.x + 34, a.y - 2], 14);
     // Picks one up, aims, throws, and leaves the hand up to admire it.
     const raised = ball.f > 0 ? Math.max(0, 1 - Math.max(0, ball.f - 0.45) * 3) : ball.windup;
-    const hand: Point = [a.x - 38 - raised * 14, a.y - 6 - raised * 92];
+    const hand: Point = [a.x - 38 - raised * 14, a.y - 6 - raised * mix(40, 92, ball.lob)];
     arm(a.look, [a.x - 27, a.y - 47], hand, -14);
     const paper = (x: number, y: number, turn: number) => {
       const r = BALL_RADIUS;

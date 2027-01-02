@@ -6,6 +6,24 @@ import { addBed, addVent, type Obstacle } from './kit.ts';
 /** Obstacles for playrooms, music rooms, greenhouses and attics. */
 
 export const PLAY_OBSTACLES = {
+  rocket: {
+    middle: true,
+    build({ range, bug, vent, stray, finish }) {
+      const x = vent() + 330;
+      stray('rocket', x);
+      bug(x + 130, range(330, 420));
+      finish(x + 40);
+    },
+  },
+  crazyball: {
+    middle: true,
+    build({ range, bug, vent, stray, finish }) {
+      const x = vent() + 420;
+      stray('crazyball', x);
+      bug(x + 140, range(330, 410));
+      finish(x + 50);
+    },
+  },
   train: {
     build({ d, rng, range, bug, vent, gadget, finish }) {
       const x = vent(undefined, true) + 300;

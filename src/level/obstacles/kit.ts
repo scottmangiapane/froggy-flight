@@ -1,10 +1,10 @@
-import { mix } from '../../maths.ts';
+import { clamp01, mix } from '../../maths.ts';
 import type { BugKind } from '../../world/animals.ts';
-import { type Bed, BED_KINDS, type PlantKind } from '../../world/furniture.ts';
+import { type Bed, BED_KINDS, type PlantKind, type Solid } from '../../world/furniture.ts';
 import { type GadgetKind, newGadget } from '../../world/gadgets/gadget.ts';
 import type { Person } from '../../world/people.ts';
 import type { Performer } from '../../world/performers.ts';
-import { CEILING, FLOOR, LOOKS, type Theme } from '../../world/space.ts';
+import { CEILING, FLOOR, LOOKS, ROLLS, type Theme } from '../../world/space.ts';
 import type { World } from '../../world/world.ts';
 
 /** What obstacles are made with: furniture, vents, bugs, and the space around them. */
@@ -63,13 +63,33 @@ export function addHanging(w: World, centre: number, bottom: number, roomToGrow 
   return wider;
 }
 
+/** Something low for each room, to go on the floor under whatever hangs there. */
+const UNDER: Record<Exclude<Theme, 'outside'>, readonly [kind: Solid['kind'], width: number, height: number]> = {
+  living: ['media', 200, 78], library: ['trunk', 150, 84], music: ['trunk', 150, 84], bedroom: ['trunk', 160, 84],
+  workshop: ['crate', 92, 92], office: ['carton', 118, 88], gym: ['crate', 92, 92], kitchen: ['counter', 170, 104],
+  bathroom: ['cabinet', 150, 92], laundry: ['basket', 130, 96], playroom: ['crate', 92, 92], greenhouse: ['planter', 104, 90],
+  attic: ['trunk', 150, 90], garage: ['carton', 118, 88],
+};
+
+/** Without these, the floor was bare under everything that hangs, and rooms felt empty. They also make a gap to fly through. */
+export function addUnder(w: World, centre: number, bottom: number, d: number): void {
+  const { theme } = w.rooms[w.rooms.length - 1]!;
+  if (theme === 'outside' || d < 0.2 || w.rng() > 0.65) return;
+  const [kind, width, h] = UNDER[theme];
+  if (FLOOR - h - bottom < mix(230, 170, d)) return;
+  w.solids.push({ kind, x: centre - width / 2, y: FLOOR - h, w: width, h, look: Math.floor(w.rng() * 4) });
+}
+
+/** For anything that isn't the same each time: how much it varies, and its choices, made now so that levels can be checked. */
+export const varied = (w: World, d: number) => ({ wild: clamp01(d), rolls: Array.from({ length: ROLLS }, w.rng) });
+
 /** Height of kitchen worktops. */
 export const COUNTER = FLOOR - 104;
 
 export function addToaster(w: World, centre: number, d: number): void {
   const y = COUNTER - 50;
   w.solids.push({ kind: 'toaster', x: centre - 40, y, w: 80, h: 50 });
-  w.toasters.push({ kind: 'toast', x: centre, y, period: mix(3.4, 2.7, d), phase: w.rng() });
+  w.toasters.push({ kind: 'toast', x: centre, y, period: mix(3.4, 2.7, d), phase: w.rng(), ...varied(w, d) });
 }
 
 export function addStove(w: World, centre: number, d: number): void {
@@ -141,12 +161,15 @@ export interface Obstacle {
 /** No vent's left out if the last one's further back than this. A bird after a long washing line once had no way past. */
 const LONGEST_GLIDE = 850;
 
+/** Once things get going, there's only this much of the usual room to recover between obstacles. */
+const CLOSER = 0.3;
+
 /** Tools for adding one obstacle, d being how hard things are by now. */
 export function kitFor(w: World, pattern: string, isNew: boolean, d: number) {
   const { rng } = w;
   const range = (a: number, b: number) => mix(a, b, rng());
   /** Makes sure whatever hangs down to y reaches the middle, if the last thing left that open. */
-  const lowEnough = (y: number) => (w.sinceMiddle > 0 ? Math.max(y, mix(345, 385, d)) : y);
+  const lowEnough = (y: number) => (w.sinceMiddle > 0 ? Math.max(y, mix(345, 400, d)) : y);
   const { hadVent } = w;
   w.hadVent = false;
 
@@ -181,10 +204,14 @@ export function kitFor(w: World, pattern: string, isNew: boolean, d: number) {
   const counter = (cx: number, width: number) =>
     w.solids.push({ kind: 'counter', x: cx, y: COUNTER, w: width, h: FLOOR - COUNTER });
   const busy = (kind: Performer['kind'], cx: number, y: number, period: number) =>
-    w.performers.push({ kind, x: cx, y, period, phase: rng(), look: Math.floor(rng() * LOOKS), startledAt: -9 });
+    w.performers.push({ kind, x: cx, y, period, phase: rng(), look: Math.floor(rng() * LOOKS), startledAt: -9, ...varied(w, d) });
   const gadget = (kind: GadgetKind, gx: number, y: number, size: number, period = 1, look = Math.floor(rng() * LOOKS)) =>
-    w.gadgets.push(newGadget({ kind, x: gx, y, size, period, phase: rng(), look }));
-  const finish = (end: number, space = mix(330, 200, d)) => {
+    w.gadgets.push(newGadget({ kind, x: gx, y, size, period, phase: rng(), look, ...varied(w, d) }));
+  /** Something that goes its own way, decided in advance. */
+  const stray = (kind: GadgetKind, gx: number, period = 1) =>
+    w.gadgets.push(newGadget({ kind, x: gx, y: FLOOR, size: 0, period, phase: rng(), look: Math.floor(rng() * LOOKS), ...varied(w, d) }));
+  const finish = (end: number, usual = mix(330, 200, d)) => {
+    const space = usual * mix(1, CLOSER, clamp01(d));
     // Often a plant or a mirror in the gap that follows.
     const { theme } = w.rooms[w.rooms.length - 1]!;
     if (MIRRORED.includes(theme) && rng() < 0.22) {
@@ -203,5 +230,5 @@ export function kitFor(w: World, pattern: string, isNew: boolean, d: number) {
     w.lastEnd = end;
     w.cursor = end + space;
   };
-  return { w, d, rng, range, bug, bookcase, vent, maybeCat, counter, busy, gadget, finish, isNew, lowEnough };
+  return { w, d, rng, range, bug, bookcase, vent, maybeCat, counter, busy, gadget, stray, finish, isNew, lowEnough };
 }

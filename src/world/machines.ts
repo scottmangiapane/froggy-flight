@@ -1,6 +1,6 @@
-import { clamp01 } from '../maths.ts';
+import { clamp01, mix } from '../maths.ts';
 import { airTime } from './fall.ts';
-import { CEILING, cycle } from './space.ts';
+import { CEILING, cycle, dither, howHigh } from './space.ts';
 
 /** Vents, fans, vacuums, toasters, stoves and swinging lamps. */
 
@@ -49,6 +49,9 @@ export interface Toaster {
   y: number;
   period: number;
   phase: number;
+  /** How much its throws vary. See Turns. */
+  wild?: number;
+  rolls?: readonly number[];
 }
 
 /** A skillet that flares up. In between, its heat gives lift. */
@@ -99,18 +102,25 @@ export function stoveHeat(s: Stove, time: number): number {
 const TOAST_WARNING = 0.7;
 const TOAST_HEIGHT = 335;
 
-/** Rises from 0 to 1 while the toaster rattles before popping. */
+/** How high it'll pop this time, as a share of the most. */
+const toastHigh = (t: Toaster, time: number) => howHigh(t, time, 0.5);
+
+/** Seconds since it started to rattle, which isn't always at the same point. */
+const rattled = (t: Toaster, time: number) =>
+  cycle(t, time) - dither(t, time, t.period - TOAST_WARNING - 0.2 - airTime(TOAST_HEIGHT * 4));
+
+/** Rises from 0 while the toaster rattles before popping: to 1 if it's going to pop as high as it can, and less if not. */
 export function toasterHeat(t: Toaster, time: number): number {
-  const c = cycle(t, time);
-  return c < TOAST_WARNING ? c / TOAST_WARNING : 0;
+  const c = rattled(t, time);
+  return c > 0 && c < TOAST_WARNING ? (c / TOAST_WARNING) * mix(0.1, 1, toastHigh(t, time)) : 0;
 }
 
 /** The slices currently in the air. */
 export function toastPoses(t: Toaster, time: number): { x: number; y: number; angle: number }[] {
   const poses = [];
   for (const i of [0, 1]) {
-    const height = TOAST_HEIGHT - i * 90;
-    const u = (cycle(t, time) - TOAST_WARNING - i * 0.16) / airTime(height * 4);
+    const height = (TOAST_HEIGHT - i * 90) * toastHigh(t, time);
+    const u = (rattled(t, time) - TOAST_WARNING - i * 0.16) / airTime(height * 4);
     if (u <= 0 || u >= 1) continue;
     const side = i * 2 - 1;
     poses.push({
@@ -125,8 +135,9 @@ export function toastPoses(t: Toaster, time: number): { x: number; y: number; an
 /** The puppy in the washing, from 0 to 1: up to watch the socks it dug out, and down before they land on it. */
 export function sockPup(t: Toaster, time: number): number {
   if (t.kind !== 'sock') return 0;
-  const c = cycle(t, time) - TOAST_WARNING;
-  return clamp01((c - 0.22) / 0.16) * clamp01((1.34 - c) / 0.12);
+  const c = rattled(t, time) - TOAST_WARNING;
+  const lands = airTime(TOAST_HEIGHT * toastHigh(t, time) * 4);
+  return clamp01((c - 0.22) / 0.16) * clamp01((lands - 0.15 - c) / 0.12);
 }
 
 /** The middle of its head. */

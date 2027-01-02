@@ -30,6 +30,8 @@ export type GadgetKind =
   | 'chef' | 'skipper' | 'hoops'
   // Birds with ideas of their own
   | 'parrot' | 'hummingbird' | 'tinbird' | 'pigeons'
+  // Things that never go the same way twice
+  | 'server' | 'rocket' | 'crazyball'
   // Things that pop up
   | 'popupbook' | 'duck' | 'jukebox' | 'toolbox';
 
@@ -54,8 +56,20 @@ export interface Gadget {
   aim?: number;
   /** Which side of its tree a cat is swiping at: -1 before it, 1 after. */
   side?: -1 | 1;
-  /** How fast a miscued pool ball goes along, and up. */
+  /** How much its throws vary. See Turns. */
+  wild?: number;
+  /** Patternless numbers from 0 to 1 that decide how high it throws, or which way it goes. */
+  rolls?: readonly number[];
+  /** What's been fired, and when. Replaced rather than changed, as the level checker shares it. */
+  served?: readonly Serve[];
+  /** How fast a miscued pool ball, or the next serve, goes along, and up. */
   shot?: { speed: number; lift: number };
+}
+
+export interface Serve {
+  at: number;
+  speed: number;
+  lift: number;
 }
 
 /** One that's not been met yet. */

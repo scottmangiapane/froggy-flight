@@ -16,13 +16,13 @@ export interface Storm {
 }
 
 /** Outside, the wind swirls upwards this often, across the whole garden. */
-const UPDRAFT_PERIOD = 3.4;
+const UPDRAFT_PERIOD = 2.6;
 
 /** How hard it lifts, near the top. Lighter than a vent. */
-export const UPDRAFT_LIFT = 350;
+export const UPDRAFT_LIFT = 285;
 
-const UPDRAFT_WARNING = 0.7;
-const UPDRAFT_SECONDS = 1.6;
+const UPDRAFT_WARNING = 0.6;
+const UPDRAFT_SECONDS = 1.5;
 
 /** Enough rain to keep paper damp, though an updraft dries it a little. */
 export const DRIZZLE = 0.48;

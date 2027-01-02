@@ -1,6 +1,6 @@
 import { mix } from '../../maths.ts';
 import { CEILING, FLOOR, LOOKS, SEAT } from '../../world/space.ts';
-import { addBed, addHood, addPerson, addStove, addTable, addToaster, addVent, COUNTER, type Obstacle } from './kit.ts';
+import { addBed, addHood, addPerson, addStove, addTable, addToaster, addVent, COUNTER, type Obstacle, varied } from './kit.ts';
 
 /** Obstacles for kitchens, bathrooms and laundries. */
 
@@ -77,11 +77,12 @@ export const KITCHEN_OBSTACLES = {
     build({ d, rng, range, bug, vent, gadget, finish }) {
       // Always a vent, or there's no getting over it.
       const x = vent(230) + 50;
-      const count = 4 + Math.floor(rng() * 2);
+      // Any longer, and planes that got above it sank onto the far end.
+      const count = 3 + Math.floor(rng() * 2);
       const look = Math.floor(rng() * 5);
       // Across the middle, with room above and below. Any higher early on, and there's often no way past just after the vent.
       const y = range(mix(342, 315, d), mix(354, 335, d));
-      for (let i = 0; i < count; i++) gadget('washing', x + i * 98, y, range(76, mix(112, 138, d)), 1, look + i);
+      for (let i = 0; i < count; i++) gadget('washing', x + i * 98, y, range(76, mix(112, 126, d)), 1, look + i);
       if (rng() < 0.5) bug(x + ((count - 1) * 98) / 2, y - range(80, 100));
       else bug(x + (count - 1) * 98 + 130, range(400, 450));
       finish(x + (count - 1) * 98 + 50, mix(250, 150, d));
@@ -104,7 +105,7 @@ export const KITCHEN_OBSTACLES = {
       const x = vent(undefined, true);
       const y = FLOOR - 118;
       w.solids.push({ kind: 'basket', x, y: FLOOR - 118, w: 150, h: 118 });
-      w.toasters.push({ kind: 'sock', x: x + 75, y, period: mix(3.1, 2.4, d), phase: rng() });
+      w.toasters.push({ kind: 'sock', x: x + 75, y, period: mix(3.1, 2.4, d), phase: rng(), ...varied(w, d) });
       bug(x + 75, range(255, 340));
       finish(x + 150);
     },
@@ -127,7 +128,7 @@ export const KITCHEN_OBSTACLES = {
     build({ d, range, bug, vent, counter, gadget, finish }) {
       const x = vent() + 190;
       counter(x - 180, 250);
-      gadget('chef', x, FLOOR - 167, range(195, mix(215, 245, d)), mix(2.5, 2, d));
+      gadget('chef', x, FLOOR - 167, range(170, mix(185, 205, d)), mix(2.5, 2, d));
       bug(x + 160, range(320, 400));
       finish(x + 90);
     },

@@ -1,6 +1,6 @@
 import { clamp, clamp01, ease, mix } from '../../maths.ts';
 import { airTime, FALL } from '../fall.ts';
-import { CEILING, FLOOR } from '../space.ts';
+import { CEILING, FLOOR, ROLLS, turnOf } from '../space.ts';
 import { beat, child, disc, type Gadget, type Rules, type Shape, type Spot } from './gadget.ts';
 
 /** How everything that moves in the garage behaves. */
@@ -45,8 +45,9 @@ export function bikePose(g: Gadget, time: number) {
 /** A tyre being pumped up until it gets away. */
 export const TYRE = {
   radius: 46,
-  pump: 2,
-  hops: 2,
+  pump: 1.3,
+  hops: 3,
+  /** The fastest it goes along. Each hop has its own speed and height. */
   speed: 190,
   /** Where it's pumped up, from the child doing it. */
   from: -90,
@@ -62,14 +63,26 @@ export function tyrePose(g: Gadget, time: number): { x: number; y: number; r: nu
   const r = TYRE.radius * mix(0.55, 1, (Math.floor(full * 5) + ease(clamp01((full * 5) % 1))) / 5);
   const rest = { x: g.x + TYRE.from, y: FLOOR - r, r, full, there: clamp01(t / 0.35), hop: 0, spin: 0 };
   if (t < TYRE.pump) return rest;
-  const air = airTime(g.size * 4);
-  const hops = (t - TYRE.pump) / air;
-  const f = hops % 1;
-  const x = rest.x - TYRE.speed * (t - TYRE.pump);
-  const spin = (x - rest.x) / TYRE.radius;
+  let left = t - TYRE.pump;
+  let { x } = rest;
+  // It's pumped up so hard that no two bounces are alike.
+  const first = turnOf(g, time);
+  const roll = (i: number) => g.rolls?.[(first + i) % ROLLS] ?? 1;
+  for (let hop = 0; hop < TYRE.hops; hop++) {
+    const high = g.size * mix(0.4, 1, roll(hop * 2));
+    const speed = TYRE.speed * mix(0.45, 1, roll(hop * 2 + 1));
+    const air = airTime(high * 4);
+    if (left < air) {
+      const f = left / air;
+      x -= speed * left;
+      return { ...rest, x, y: rest.y - high * 4 * f * (1 - f), spin: (x - rest.x) / TYRE.radius, hop: hop + 1, there: 1 };
+    }
+    x -= speed * air;
+    left -= air;
+  }
   // Rolls away once it's run out of bounce.
-  if (hops >= TYRE.hops) return { ...rest, x, spin, hop: TYRE.hops + 1, there: clamp01(1 - (hops - TYRE.hops) * air / 0.35) };
-  return { ...rest, x, y: rest.y - g.size * 4 * f * (1 - f), spin, hop: Math.floor(hops) + 1, there: 1 };
+  x -= TYRE.speed * 0.6 * left;
+  return { ...rest, x, spin: (x - rest.x) / TYRE.radius, hop: TYRE.hops + 1, there: clamp01(1 - left / 0.35) };
 }
 
 /** How far an engine on a chain is swinging. */

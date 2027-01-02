@@ -70,8 +70,8 @@ function stepTree(g: Gadget, plane: Plane, dt: number): void {
 export const POOL = { from: 345, to: 55, spot: 165, height: 112, ball: 13 };
 
 /** Seconds spent pulling the cue right back, then from the miscue to where the ball meets the plane. */
-// This leaves about 0.3 s to react to a miscue. At a rise of 0.62 it was under 0.2, which is quicker than people are.
-const MISCUE = { ready: 0.5, rise: 0.72 };
+// At 0.72, dodging low at full speed left no way over the player.
+const MISCUE = { ready: 0.5, rise: 0.84 };
 
 /** Draw is how far back the cue is. F is 0 until the ball's hit, 1 as it lands, and more as it bounces off. */
 export function poolPose(g: Gadget, time: number): { x: number; y: number; f: number; draw: number } {

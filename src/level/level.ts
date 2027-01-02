@@ -2,10 +2,10 @@ import { PALETTE_COUNT } from '../draw/palettes.ts';
 import { mix, shuffle } from '../maths.ts';
 import { newGadget } from '../world/gadgets/gadget.ts';
 import { shapesOf } from '../world/gadgets/index.ts';
-import { CEILING, difficulty, FLOOR, WALL_WIDTH } from '../world/space.ts';
+import { CEILING, FLOOR, indoorDifficulty, WALL_WIDTH } from '../world/space.ts';
 import type { World } from '../world/world.ts';
 import { addOutside } from './garden.ts';
-import { addHanging, addVent, kitFor, TONGUE } from './obstacles/kit.ts';
+import { addHanging, addUnder, addVent, kitFor, type Obstacle, TONGUE } from './obstacles/kit.ts';
 import { type ObstacleName, OBSTACLES, type Pattern, PATTERNS } from './patterns.ts';
 import { addRoom, THEMES } from './rooms.ts';
 
@@ -49,7 +49,7 @@ export function createWorld(seed: number, gentle = false): World {
     garages: [],
     mustHave: '',
     hadVent: false,
-    seen: new Set(),
+    seen: new Map(),
     rooms: [{ x0: -2000, x1: Infinity, index: 0, palette, theme, dark: false }],
     solids: [],
     vents: [],
@@ -94,6 +94,9 @@ export function extendWorld(w: World, x: number): void {
 /** No more than this many in a row that leave the top open, or the middle, and fewer once things get going. */
 const openRun = (d: number) => (d > 0.35 ? 1 : 2);
 
+/** How often, by the end, not even one may leave them open. People stay up there otherwise. */
+const BLOCKED = 0.7;
+
 /** Hangs something over furniture that was just added, if there's a fair way between them. */
 function pairUp(w: World, d: number, from: { solids: number; gadgets: number; bugs: number }): boolean {
   const things = [
@@ -102,21 +105,27 @@ function pairUp(w: World, d: number, from: { solids: number; gadgets: number; bu
   ];
   if (things.length === 0 || things.some((t) => t.kind === 'lamp')) return false;
   const tallest = things.reduce((a, b) => (b.top < a.top ? b : a));
-  const gap = mix(255, 205, d);
-  const bottom = Math.min(mix(370, 400, d), tallest.top - gap);
+  const gap = mix(255, 175, d);
+  const bottom = Math.min(mix(370, 410, d), tallest.top - gap);
   if (bottom < 300) return false;
   addHanging(w, tallest.x, bottom);
   for (const b of w.bugs.slice(from.bugs)) if (Math.abs(b.x - tallest.x) < 170) b.y = Math.max(b.y, bottom + 65);
   return true;
 }
 
-/** New things are this much likelier, so each run shows its variety early. */
-const UNSEEN_BONUS = 3;
+/** Each time something's been met makes it less likely: a fifth as likely after once, a ninth after twice. Otherwise a quarter of all the time indoors was spent on weaves. */
+const STALE = 4;
 
 /** And whatever this room's had already is this much less likely. */
-const AGAIN = 0.25;
+const AGAIN = 0.1;
 
-function choosePattern(w: World, d: number): ObstacleName {
+/** Things that keep still get this much less likely as it gets harder: anyone who's come this far knows them. */
+const STILL = 0.6;
+
+/** How often, once things get going, anything at all can come next and something's hung after it instead, if it leaves the middle open. */
+const FOLLOWED = 0.6;
+
+function choosePattern(w: World, d: number, followed: boolean): ObstacleName {
   const { theme } = w.rooms[w.rooms.length - 1]!;
   if (theme === 'outside') throw new Error('There are no obstacles outside');
   let choices = (Object.entries(PATTERNS[theme]) as [ObstacleName, Pattern][]).filter(
@@ -133,11 +142,14 @@ function choosePattern(w: World, d: number): ObstacleName {
     if (still.length > 0) choices = still;
   }
   for (const [since, blocks] of [[w.sinceMiddle, 'middle'], [w.sinceLow, 'low']] as const) {
-    if (since < openRun(d)) continue;
-    const blocking = choices.filter(([name]) => OBSTACLES[name][blocks]);
+    if (followed) break;
+    if (since < openRun(d) - (w.rng() < BLOCKED * Math.min(1, d) ? 1 : 0)) continue;
+    // Furniture counts too, as something's usually hung over it.
+    const blocking = choices.filter(([name]) => OBSTACLES[name][blocks] || (OBSTACLES[name].pairs && d > 0.35));
     if (blocking.length > 0) choices = blocking;
   }
-  const weigh = (name: string, p: Pattern) => p.weight * (w.seen.has(name) ? 1 : UNSEEN_BONUS) * (w.inRoom.has(name) ? AGAIN : 1);
+  const weigh = (name: string, p: Pattern) => p.weight / (1 + (w.seen.get(name) ?? 0) * STALE) * (w.inRoom.has(name) ? AGAIN : 1)
+    * (OBSTACLES[name as ObstacleName].gentle ? mix(1, STILL, Math.min(1, d)) : 1);
   let pick = w.rng() * choices.reduce((sum, [name, p]) => sum + weigh(name, p), 0);
   for (const [name, p] of choices) {
     pick -= weigh(name, p);
@@ -146,12 +158,32 @@ function choosePattern(w: World, d: number): ObstacleName {
   return choices[0]![0];
 }
 
+/** Hangs something in the gap after an obstacle, where there'd only be empty space. It has no vent, so it's up to the plane to have kept enough height. */
+function follow(w: World, d: number): void {
+  const bottom = mix(mix(330, 360, d), mix(365, 410, d), w.rng());
+  const x = w.lastEnd + FOLLOWS + Math.max(0, bottom - 370) * 1.2;
+  const wider = addHanging(w, x + 95, bottom, true);
+  addUnder(w, x + 95 + wider / 2, bottom, d);
+  w.lastEnd = x + 190 + wider;
+  w.cursor = Math.max(w.cursor, w.lastEnd + 90);
+  // There's always a vent next.
+  w.hadVent = false;
+}
+
+/** How far after it. */
+const FOLLOWS = 170;
+
+/** Nothing's hung any further than this after a vent. */
+const RUNS_OUT = 620;
+
 function addChunk(w: World): void {
-  const d = difficulty(w.cursor);
-  const pattern = choosePattern(w, d);
+  const d = indoorDifficulty(w.cursor);
+  // Never if the last one left it open, as sometimes there's no room to hang anything.
+  const followed = d > 0.35 && w.sinceMiddle === 0 && w.rng() < FOLLOWED;
+  const pattern = choosePattern(w, d, followed);
   w.lastPattern = pattern;
   const isNew = !w.seen.has(pattern);
-  w.seen.add(pattern);
+  w.seen.set(pattern, (w.seen.get(pattern) ?? 0) + 1);
   w.inRoom.add(pattern);
   const obstacle = OBSTACLES[pattern];
   const before = { solids: w.solids.length, gadgets: w.gadgets.length, bugs: w.bugs.length };
@@ -160,8 +192,13 @@ function addChunk(w: World): void {
   if (obstacle.low && pattern !== 'hanging' && pattern !== 'weave') w.lastHung = pattern;
   obstacle.build(kitFor(w, pattern, isNew, d));
   const paired = obstacle.pairs && d > 0.12 && w.cats.length === cats && w.rng() < mix(0.6, 0.9, d) && pairUp(w, d, before);
-  w.sinceLow = paired || obstacle.low ? 0 : w.sinceLow + 1;
-  w.sinceMiddle = obstacle.middle ? 0 : w.sinceMiddle + 1;
+  const open = !paired && !obstacle.middle;
+  // Not if they've just had to duck, or it's a long way since the last vent: there'd be too little height left to get to the next.
+  const glide = w.lastEnd - (w.vents.at(-1)?.x ?? 0);
+  const hung = followed && open && !(obstacle as Obstacle).tiring && !(obstacle as Obstacle).low && glide < RUNS_OUT && w.chunksLeft > 0;
+  if (hung) follow(w, d);
+  w.sinceLow = hung || paired || obstacle.low ? 0 : w.sinceLow + 1;
+  w.sinceMiddle = hung || !open ? 0 : w.sinceMiddle + 1;
 }
 
 /** How often a doorway is a puppy's flap instead. */
@@ -171,7 +208,7 @@ const CATFLAPS = 0.28;
 function addWall(w: World): void {
   if (w.roomsLeft === 0) return addOutside(w);
   w.roomsLeft--;
-  const d = difficulty(w.cursor);
+  const d = indoorDifficulty(w.cursor);
   addVent(w, d);
   w.hadVent = true;
   // Now and then the door's shut, and the only way through is the puppy's.

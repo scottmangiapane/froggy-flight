@@ -4,7 +4,7 @@ import { KID } from '../../world/gadgets/playroom.ts';
 import { BENCH, CANOE } from '../../world/gadgets/workshop.ts';
 import { TOSS } from '../../world/performers.ts';
 import { CEILING, FLOOR, LOOKS, SEAT } from '../../world/space.ts';
-import { addBed, addCeilingFan, addLamp, addPerson, addTable, COUNTER, type Obstacle } from './kit.ts';
+import { addBed, addLamp, addPerson, addTable, COUNTER, type Obstacle, varied } from './kit.ts';
 
 /** Obstacles for workshops, gyms and offices. */
 
@@ -69,6 +69,7 @@ export const WORK_OBSTACLES = {
   },
   workbench: {
     gentle: true,
+    pairs: true,
     build({ range, bug, vent, gadget, finish }) {
       const x = vent() + BENCH.half + 40;
       gadget('workbench', x, FLOOR, 0);
@@ -190,6 +191,17 @@ export const WORK_OBSTACLES = {
       finish(x + 60);
     },
   },
+  server: {
+    low: true,
+    middle: true,
+    build({ d, range, bug, vent, stray, finish }) {
+      // It aims wherever you are, so no height is safe, and there's room to see a few coming.
+      const x = vent() + 330;
+      stray('server', x, mix(1.05, 0.72, d));
+      bug(x + 150, range(330, 410));
+      finish(x + 50);
+    },
+  },
   drone: {
     build({ w, d, range, bug, vent, gadget, finish }) {
       // The child runs off as you get near, so this needs a clear floor for as far as they'll go.
@@ -249,7 +261,7 @@ export const WORK_OBSTACLES = {
       const y = COUNTER - 46;
       counter(x, 200);
       w.solids.push({ kind: 'printer', x: x + 40, y, w: 120, h: 46 });
-      w.toasters.push({ kind: 'paper', x: x + 100, y, period: mix(3.4, 2.7, d), phase: rng() });
+      w.toasters.push({ kind: 'paper', x: x + 100, y, period: mix(3.4, 2.7, d), phase: rng(), ...varied(w, d) });
       bug(x + 100, range(280, 375));
       finish(x + 200);
     },
@@ -278,16 +290,6 @@ export const WORK_OBSTACLES = {
       w.solids.push({ kind: 'cooler', x, y: FLOOR - 214, w: 70, h: 214 });
       bug(x + 35, FLOOR - 300);
       finish(x + 70);
-    },
-  },
-  fanTable: {
-    build({ w, d, range, bug, vent, finish }) {
-      const x = vent(140);
-      const y = range(460, 510);
-      addTable(w, x - 20, y, 260);
-      addCeilingFan(w, x + 110, d);
-      bug(x + 110, y - 90);
-      finish(x + 240, 130);
     },
   },
   headwind: {

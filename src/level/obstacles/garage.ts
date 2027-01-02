@@ -57,9 +57,11 @@ export const GARAGE_OBSTACLES = {
   bikes: {
     gentle: true,
     pairs: true,
-    build({ range, bug, vent, gadget, finish }) {
+    build({ range, bug, vent, maybeCat, gadget, finish }) {
       const x = vent(undefined, true) + 143;
       gadget('bikes', x, FLOOR, 0);
+      // On the small one's saddle.
+      maybeCat(x + SMALL_BIKE.along - 30, FLOOR - 106, 0.7);
       bug(x + 130, FLOOR - range(200, 260));
       finish(x + SMALL_BIKE.along + 107);
     },
@@ -91,7 +93,7 @@ export const GARAGE_OBSTACLES = {
   boxes: {
     gentle: true,
     pairs: true,
-    build({ w, rng, range, bug, vent, finish }) {
+    build({ w, rng, range, bug, vent, maybeCat, finish }) {
       const x = vent();
       const label = Math.floor(rng() * 4);
       // Whoever stacked these didn't measure them first.
@@ -102,6 +104,7 @@ export const GARAGE_OBSTACLES = {
         w.solids.push({ kind: 'carton', x: x + 10 + dx, y, w: width, h, look: label + i });
       }
       w.solids.push({ kind: 'carton', x: x + 146, y: FLOOR - 88, w: 118, h: 88, look: label + 3 });
+      maybeCat(x + 205, FLOOR - 88, 0.7);
       bug(x + 205, FLOOR - range(215, 260));
       finish(x + 264);
     },

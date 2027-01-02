@@ -72,9 +72,9 @@ function drawPrinterLight(ctx: Ctx, t: Toaster, worldTime: number): void {
   circle(ctx, t.x + 44, t.y + 16, 5);
   if (on) drawGlow(ctx, t.x + 44, t.y + 16, 34, '#ff4d4d');
   if (heat > 0) {
-    // The next sheet creeps out.
+    // The next sheet creeps out, further if it's going to go higher.
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(t.x - 16, t.y - 16 * heat, 32, 16 * heat);
+    ctx.fillRect(t.x - 16, t.y - 34 * heat, 32, 34 * heat);
   }
 }
 
