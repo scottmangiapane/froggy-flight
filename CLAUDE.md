@@ -288,4 +288,5 @@ So set `lineCap` and colours before drawing anything.
 Levels come from one seeded sequence, so an extra or missing `rng()` call changes every level after it.
 Run `npm run check:levels` after changing anything about how levels are made.
 Count how often something new turns up, too: `after` with two obstacles in it meant a bed with a fan over it was never seen in 146 bedrooms.
+Even one made armchairs all but vanish, as most flights only have a few rooms, so hardly use it.
 A new flight never opens in the same kind of room as the last (`newRun`), so a test version with only one kind of room hangs after the first crash.
