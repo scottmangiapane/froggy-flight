@@ -138,6 +138,38 @@ export function drawFullScreenButton(display: Display, p: Palette, on: boolean):
   ctx.restore();
 }
 
+/** In the bottom corner of the title screen, as app stores want the privacy policy to be reachable from inside the game. */
+const privacyButton = ({ safe, width, height }: Display) => ({ x: width - safe.right - 51, y: height - safe.bottom - 27, w: 74, h: 28 });
+
+export function onPrivacyButton(display: Display, x: number, y: number): boolean {
+  const button = privacyButton(display);
+  return Math.abs(x - button.x) < button.w / 2 + 10 && Math.abs(y - button.y) < button.h / 2 + 10;
+}
+
+export function drawPrivacyButton(display: Display, p: Palette, chosen: boolean): void {
+  const { ctx } = display;
+  const { x, y, w, h } = privacyButton(display);
+  ctx.save();
+  if (chosen) {
+    for (const [edge, color] of [[7, FROG_DARK], [5.5, '#ffd43b'], [1.5, FROG_DARK]] as const) {
+      ctx.fillStyle = color;
+      box(ctx, x - w / 2 - edge, y - h / 2 - edge, w + edge * 2, h + edge * 2, h / 2 + edge);
+      ctx.fill();
+    }
+  }
+  ctx.globalAlpha = chosen ? 1 : 0.55;
+  ctx.fillStyle = p.solid;
+  box(ctx, x - w / 2, y - h / 2, w, h, h / 2);
+  ctx.fill();
+  ctx.globalAlpha = 0.95;
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `700 14px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Privacy', x, y + 1);
+  ctx.restore();
+}
+
 export function drawPauseButton(display: Display, p: Palette): void {
   const { ctx } = display;
   const { x, y, r } = pauseButton(display);
@@ -228,8 +260,8 @@ const MODES: readonly { mode: Mode; name: string; color: string; edge: string }[
 const modeSwitch = (display: Display, shelfEnd: number | null): { x: number; y: number } => {
   const { width, height, safe } = display;
   if (shelfEnd === null) return { x: width / 2, y: Math.min(height * 0.54 + bigButton(height) * 0.68 + 60, height - safe.bottom - 52) };
-  const { x, modeY } = titlePlace(display, shelfEnd, true);
-  return { x, y: modeY };
+  const { modeX, modeY } = titlePlace(display, shelfEnd, true);
+  return { x: modeX, y: modeY };
 };
 
 /** Which side was pressed, 'near' for a near miss, or null. */

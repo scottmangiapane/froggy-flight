@@ -15,7 +15,7 @@ const MIN_VIEW_WIDTH_UPRIGHT = 700;
 const PLANE_SCREEN_X = 0.26;
 
 /** A button picked out without a pointer. */
-export type Choice = 'mode' | 'fullScreen' | 'sound' | null;
+export type Choice = 'mode' | 'fullScreen' | 'sound' | 'privacy' | null;
 
 export type CrashPose = { x: number; y: number; angle: number; rest: number; side: number };
 

@@ -1,5 +1,5 @@
+import type { Plane } from '../flight/plane.ts';
 import { recoveryPose } from '../flight/recovery.ts';
-import { mouthOf } from '../flight/run.ts';
 import { clamp } from '../maths.ts';
 import { FLOOR } from '../world/space.ts';
 import { drawBug } from './animals.ts';
@@ -11,13 +11,31 @@ import { circle, type Ctx, line, outline, type Point, polygon } from './shapes.t
 
 const TONGUE_SECONDS = 0.24;
 
+/** How far the plane's drawn tipped, with any shaking. */
+const tipOf = (plane: Plane, time: number): number =>
+  -plane.angle + (plane.stalled ? Math.sin(time * 40) * 0.07 : 0) + Math.sin(time * 55) * 0.09 * plane.rattled;
+
+/** The frog leans the way the plane's going. */
+const leanOf = (plane: Plane): number => clamp(plane.angle * 1.8, -1, 1);
+
+/** The middle of its head, and of its mouth when that's open, from where it sits. */
+const headOf = (lean: number): Point => [7 + lean * 4, -23 + Math.abs(lean) * 2];
+const mouthIn = ([x, y]: Point): Point => [x + 6, y + 3];
+
+/** The middle of its mouth as drawn. What's in reach is measured from `mouthOf` instead, which keeps still as it leans. */
+function drawnMouth(plane: Plane, time: number): { x: number; y: number } {
+  const [x, y] = mouthIn(headOf(leanOf(plane)));
+  const tip = tipOf(plane, time);
+  return { x: plane.x + x * Math.cos(tip) - y * Math.sin(tip), y: plane.y + x * Math.sin(tip) + y * Math.cos(tip) };
+}
+
 /** Snaps out to where the bug was, then brings it back. */
 export function drawTongue(ctx: Ctx, scene: Scene, p: Palette, dark: boolean): void {
   const caught = scene.popups.filter((p) => p.kind !== null).at(-1);
   if (!caught?.kind) return;
   const u = (scene.time - caught.t) / TONGUE_SECONDS;
   if (u >= 1) return;
-  const mouth = mouthOf(scene.run.plane);
+  const mouth = drawnMouth(scene.run.plane, scene.time);
   const out = u < 0.35 ? u / 0.35 : (1 - u) / 0.65;
   const tip = { x: mouth.x + (caught.x - mouth.x) * out, y: mouth.y + (caught.y - mouth.y) * out };
   drawBug(ctx, caught.kind, u < 0.35 ? caught : tip, p, dark, scene.time);
@@ -63,8 +81,7 @@ export function drawFrog(ctx: Ctx, mood: FrogMood): void {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   // The whole frog is drawn twice: first slightly larger, as its outline.
-  const headX = 7 + lean * 4;
-  const headY = -23 + Math.abs(lean) * 2;
+  const [headX, headY] = headOf(lean);
   const eye = mood.scared ? 8 : 6.5;
   const shapes = (grow: number) => {
     const oval = (x: number, y: number, rx: number, ry: number, tilt = 0) => {
@@ -151,7 +168,7 @@ export function drawFrog(ctx: Ctx, mood: FrogMood): void {
   ctx.lineWidth = 2.2;
   ctx.beginPath();
   if (mood.scared || mood.open) {
-    ctx.ellipse(headX + 6, headY + 3, 4, 4.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(...mouthIn([headX, headY]), 4, 4.5, 0, 0, Math.PI * 2);
     ctx.fill();
   } else if (mood.sad || (mood.cross && !mood.blissful && full === 0)) {
     ctx.moveTo(headX, headY + 6);
@@ -174,13 +191,13 @@ export function drawPlane(ctx: Ctx, scene: Scene, bob: number, rider: { angle: n
   const sinceCatch = time - (scene.popups.filter((p) => p.kind !== null).at(-1)?.t ?? -9);
   ctx.save();
   ctx.translate(plane.x, plane.y + bob);
-  ctx.rotate(-plane.angle + (plane.stalled ? Math.sin(time * 40) * 0.07 : 0) + Math.sin(time * 55) * 0.09 * plane.rattled);
+  ctx.rotate(tipOf(plane, time));
   if (rider) {
     ctx.save();
     ctx.rotate(rider.angle);
     ctx.scale(2 - rider.squash, rider.squash);
     drawFrog(ctx, {
-      lean: clamp(plane.angle * 1.8, -1, 1),
+      lean: leanOf(plane),
       scared: plane.stalled || plane.rattled > 0.2,
       // Frogs love the rain, whatever it does to the plane.
       blissful: plane.wet > 0.25 || cheering || plane.resting > 0,

@@ -2,3 +2,9 @@ node_modules
 dist
 .DS_Store
 *.local
+
+# Whoever has these can publish as us, and this repo is public.
+*.jks
+*.keystore
+*.p12
+keystore.properties

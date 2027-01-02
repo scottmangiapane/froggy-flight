@@ -1,6 +1,6 @@
 import type { Sound } from '../audio/sound.ts';
 import type { SoundName } from '../audio/synth.ts';
-import { onFullScreenButton, onModeSwitch, onPauseButton, onSoundButton } from '../draw/interface.ts';
+import { onFullScreenButton, onModeSwitch, onPauseButton, onPrivacyButton, onSoundButton } from '../draw/interface.ts';
 import { render, shelfEnd } from '../draw/render.ts';
 import { type Choice, RESTART_DELAY, viewOf } from '../draw/scene.ts';
 import { drawPleaseTurn } from '../draw/title.ts';
@@ -93,7 +93,7 @@ export class Game {
   ) {
     this.run = newRun(this.beginner, false);
     this.opening = openingOf(this.run);
-    // Nobody can turn a phone and fly at the same time.
+    // Nobody can turn or fold a phone and fly at the same time.
     display.onTurn = () => this.pause();
     input.canWait = () => this.paused || this.state === 'waiting' || this.state === 'crashed';
     input.onTap = (x, y) => {
@@ -103,6 +103,10 @@ export class Game {
       }
       if (this.showsSound && platform.fullScreen && onFullScreenButton(display, x, y)) {
         platform.fullScreen.toggle();
+        return true;
+      }
+      if (this.state === 'waiting' && onPrivacyButton(display, x, y)) {
+        openPrivacy();
         return true;
       }
       const side = this.showsMode ? onModeSwitch(display, this.state === 'waiting' ? shelfEnd(display, { intro: 0, run: this.run }) : null, x, y) : null;
@@ -119,7 +123,8 @@ export class Game {
     // Without a pointer, e.g. on a TV: left and right choose a button, and pressing uses it.
     input.onSideKey = (side) => {
       if (!this.showsSound) return false;
-      const choices = CHOICES.filter((c) => (c !== 'fullScreen' || platform.fullScreen) && (c !== 'mode' || this.showsMode));
+      const choices = CHOICES.filter((c) => (c !== 'fullScreen' || platform.fullScreen) && (c !== 'mode' || this.showsMode)
+        && (c !== 'privacy' || this.state === 'waiting'));
       const at = choices.indexOf(this.chosen) + side;
       this.chosen = choices[(at + choices.length) % choices.length]!;
       return true;
@@ -129,7 +134,8 @@ export class Game {
     };
     input.onPressKey = () => {
       if (!this.showsSound || !this.chosen) return false;
-      if (this.chosen === 'mode') this.switchMode();
+      if (this.chosen === 'privacy') openPrivacy();
+      else if (this.chosen === 'mode') this.switchMode();
       else if (this.chosen === 'fullScreen') platform.fullScreen?.toggle();
       else this.nextSound();
       return true;
@@ -180,6 +186,7 @@ export class Game {
   /** The frog's leap into the plane. */
   private launch(): void {
     this.state = 'launching';
+    this.chosen = null;
     this.launchTime = 0;
     this.sound.play('lid');
     this.sound.play('ribbit');
@@ -440,7 +447,10 @@ export class Game {
 }
 
 /** In the order they're reached by going right from flying. */
-const CHOICES: readonly Choice[] = [null, 'mode', 'fullScreen', 'sound'];
+const CHOICES: readonly Choice[] = [null, 'mode', 'fullScreen', 'sound', 'privacy'];
+
+/** It comes with the game, so it opens without a connection. Coming back loads the game again, so it's only offered before the first flight. */
+const openPrivacy = (): void => window.location.assign('privacy.html');
 
 /** What each soft thing sounds like. */
 const BOUNCES: Record<BedKind, SoundName[]> = {

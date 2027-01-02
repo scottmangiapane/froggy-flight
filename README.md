@@ -1,10 +1,17 @@
 # Froggy Flight
 
+![A cartoon frog riding a paper plane, chasing bugs](store/feature-graphic.png)
+
 An endless game about a frog riding a paper plane and catching bugs, drawn on canvas with Vite and TypeScript.
 Hold (touch, mouse, Space, Up or W) to climb; release to dive. Escape, P or the corner button pauses. M mutes everything and N just the music. F fills the screen in browsers that allow it.
 On a game controller, A, X, Y, the triggers and bumpers, or up all climb. Start pauses, and left and right choose the buttons on screen.
 
 **Play it at [froggyflight.com](https://froggyflight.com/).**
+
+| | |
+|---|---|
+| ![Startling someone who was hoisting a canoe with a cat in it](store/screenshot-2-workshop.png) | ![A hummingbird, a butterfly and fishing gnomes in the greenhouse](store/screenshot-5-greenhouse.png) |
+| ![Following geese over a frog pond in the rain](store/screenshot-3-garden.png) | ![Catching a bug just above a leaping cat](store/screenshot-1-playroom.png) |
 
 - `npm run dev`: start the dev server
 - `npm run dev:lan`: same, but reachable from a phone on your network
@@ -32,7 +39,9 @@ and the dog in `world/`, whose bark rattles the plane in `flight/`.
   - `gadgets/`: anything that moves in its own way. The files match those in `draw/gadgets/`
 - `maths.ts`: small sums
 
-`public/` is copied into the build as it is.
+`public/` is copied into the build as it is. `privacy.html` there is the privacy policy, on the website and in the app.
+
+`store/` has the pictures for the Google Play page. The screenshots are from real flights, in Roboto, as Android shows it. The `tv-` and `foldable-` ones were taken on Android's emulators.
 
 ### Adding a gadget
 

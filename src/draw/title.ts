@@ -1,10 +1,11 @@
 import type { Display } from '../app/display.ts';
 import { introPose, LAUNCH_SECONDS, SHELF, TERRARIUM } from '../flight/intro.ts';
 import { clamp01, ease } from '../maths.ts';
+import { WORLD_HEIGHT, WORLD_TOP } from '../world/space.ts';
 import { drawFrog, drawFrogHaunch, drawFrogLegs, drawPlane, EAGER, FROG_DARK } from './frog.ts';
 import { drawSolid } from './furniture/index.ts';
 import { blend, type Palette } from './palettes.ts';
-import type { Scene, Wake } from './scene.ts';
+import { type Scene, scaleOf, type Wake } from './scene.ts';
 import { box, circle, type Ctx, FONT, polygon } from './shapes.ts';
 
 /** The title screen: the shelf, the escape from the terrarium, and how to play. */
@@ -52,18 +53,26 @@ export function drawPleaseTurn({ ctx, width, height }: Display, time: number): v
   ctx.restore();
 }
 
+/** How far down the screen the terrarium's lid is. */
+const lidOf = (display: Display): number =>
+  (TERRARIUM.y - 20 - WORLD_TOP) * scaleOf(display) + (display.height - WORLD_HEIGHT * scaleOf(display)) / 2;
+
 /** Where the title goes, and how big, with the way to start below it and, if there is one, the other way to fly below that. */
-export function titlePlace({ width, height, safe }: Display, shelfEnd: number, both: boolean): { x: number; y: number; size: number; hintY: number; modeY: number } {
+export function titlePlace(display: Display, shelfEnd: number, both: boolean): { x: number; y: number; size: number; hintY: number; modeX: number; modeY: number } {
+  const { width, height, safe } = display;
   // Beside the shelf if there's room, otherwise above it.
   const room = width - safe.right - shelfEnd;
   const beside = room > height * 0.9;
   const x = beside ? shelfEnd + room / 2 : width / 2;
-  const size = Math.min(84, (beside ? room : width) / 7.2);
+  // Above, it has to fit between the best score and the terrarium.
+  const size = Math.min(84, (beside ? room : width) / 7.2, beside ? Infinity : (lidOf(display) - 60) / 1.2);
   // A phone only just has the height for it all.
   const tight = both && height < 520;
-  const y = beside ? height * (tight ? 0.33 : 0.4) : safe.top + Math.max(size * 1.9, height * 0.17);
+  const y = beside ? height * (tight ? 0.33 : 0.4) : Math.min(safe.top + Math.max(size * 1.9, height * 0.17), lidOf(display) - size * 0.68);
   const hintY = beside ? y + size * (tight ? 1.4 : 1.55) : height - safe.bottom - height * 0.1;
-  return { x, y, size, hintY, modeY: beside ? Math.min(hintY + 92, height - safe.bottom - 62) : y + size * 1.35 };
+  // The switch keeps clear of the terrarium, where there's room.
+  const modeX = !beside && room > 345 ? shelfEnd + room / 2 : x;
+  return { x, y, size, hintY, modeX, modeY: beside ? Math.min(hintY + 92, height - safe.bottom - 62) : y + size * 1.35 };
 }
 
 export function drawTitle(display: Display, shelfEnd: number, both: boolean, time: number, alpha: number): void {

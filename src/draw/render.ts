@@ -15,7 +15,7 @@ import { drawSolid } from './furniture/index.ts';
 import { drawGadget, drawGadgetBehind } from './gadgets/index.ts';
 import {
   drawAgain, drawChosen, drawConfetti, drawFullScreenButton, drawModeSwitch, drawOver, drawPauseButton, drawPaused, drawPopups,
-  drawScore, drawSoundButton, fullScreenButton, soundButton,
+  drawPrivacyButton, drawScore, drawSoundButton, fullScreenButton, soundButton,
 } from './interface.ts';
 import {
   drawAir, drawPullCord, drawSockPup, drawSockPupPaws, drawSteam, drawStove, drawToast, drawToasterGlow, drawVacuum, drawVent,
@@ -280,5 +280,6 @@ function drawInterface(display: Display, scene: Scene, left: number): void {
   if (!scene.buttons) return;
   drawSoundButton(display, p, scene.sound, scene.music);
   if (scene.fullScreen !== null) drawFullScreenButton(display, p, scene.fullScreen);
-  if (scene.chosen && scene.chosen !== 'mode') drawChosen(ctx, { fullScreen: fullScreenButton, sound: soundButton }[scene.chosen](display));
+  if (intro === 0) drawPrivacyButton(display, p, scene.chosen === 'privacy');
+  if (scene.chosen === 'fullScreen' || scene.chosen === 'sound') drawChosen(ctx, { fullScreen: fullScreenButton, sound: soundButton }[scene.chosen](display));
 }
