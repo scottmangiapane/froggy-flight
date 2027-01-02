@@ -213,6 +213,11 @@ Flights never go back to the title, so the switch between the two is at the end 
 a button named after the other one left people asking how to get back. Presses just beside it do nothing (`MODE_MISS`), as a near miss would otherwise start another flight the same way. It's not shown while paused, where it would throw a flight away.
 The frog looks cross all the way through, so it's plain which one you're in. There's no choice of easy, medium or hard, as picking one before flying would only get in the way.
 
+Its music is a remix of the usual tune (`playFiercely` in `src/audio/music.ts`): the same melody, half as fast again, over minor chords from the same notes, so bugs' notes still fit.
+It only needs to be about as loud as the usual one. To record either, queue notes bit by bit with `suspend`: all at once took 30 times as long, and made it look too slow for phones.
+Keep its peaks below `ROUNDED`, or they get bent. That isn't what popped, though: a gain is 1 until it's told otherwise, so noise that started a hair before its volume was set let out one sample at full volume.
+It took 10 to 15 seconds of playing to begin, so listen for longer than that. `Voice` now starts silent, and anything new must too.
+
 ## When a flight ends
 
 It has to be plain that it's over: a friend wasn't sure, when all that changed was a slightly bigger score. So the room dims a little (but not the frog), the score grows,

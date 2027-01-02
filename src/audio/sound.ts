@@ -43,7 +43,7 @@ const FADED = 1.5;
 export class Sound {
   private ctx: BaseAudioContext | null = null;
   private master: GainNode | null = null;
-  private music: { tune: Music; tone: BiquadFilterNode; gain: GainNode } | null = null;
+  private music: { lazy: Music; fierce: Music; tone: BiquadFilterNode; gain: GainNode } | null = null;
   private hums = new Map<HumName, Playing>();
   private ends: number[] = [];
   private listener = new Listener();
@@ -101,12 +101,13 @@ export class Sound {
   /** Call every frame of a flight. */
   playMusic(world: World, plane: Plane, at = this.ctx?.currentTime ?? 0): void {
     if (!this.music || !this.on || !this.musicOn) return;
-    const { tune, tone, gain } = this.music;
+    const { lazy, fierce, tone, gain } = this.music;
     const dark = roomAt(world, plane.x)?.dark ?? false;
     // Makes way for anyone playing their own, and sounds far off in the dark.
     gain.gain.setTargetAtTime(MUSIC * (1 - 0.85 * bandNear(world, plane)), at, 0.25);
     tone.frequency.setTargetAtTime(dark ? 750 : 12000, at, 0.3);
-    tune.play(at);
+    // They never overlap, as it's always silent for a moment between flights.
+    (world.flatOut ? fierce : lazy).play(at);
   }
 
   private fadeMusic(at = this.ctx?.currentTime ?? 0): void {
@@ -157,7 +158,7 @@ export class Sound {
     const gain = ctx.createGain();
     gain.gain.value = 0;
     tone.connect(gain).connect(this.master);
-    this.music = { tune: new Music(ctx, tone), tone, gain };
+    this.music = { lazy: new Music(ctx, tone, 'lazy'), fierce: new Music(ctx, tone, 'fierce'), tone, gain };
   }
 
   /** dx is how far it is ahead of the plane, for things around the house. */

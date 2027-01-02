@@ -143,6 +143,8 @@ export class Voice {
 
   private play(source: OscillatorNode | AudioBufferSourceNode, t: number, seconds: number, volume: number, shape: Shape): void {
     const gain = this.ctx.createGain();
+    // Silent from the very beginning: it's 1 otherwise, and a sound that starts a hair before its volume is set pops.
+    gain.gain.value = 0;
     const attack = Math.min(shape.attack ?? 0.004, seconds / 2);
     gain.gain.setValueAtTime(0, t);
     gain.gain.linearRampToValueAtTime(volume, t + attack);
