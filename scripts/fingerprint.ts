@@ -97,7 +97,7 @@ async function fly(seed: number): Promise<Report> {
   const listener = new Listener();
   const scene: Scene = {
     run, time: 0, trail: [], heights: [], popups: [], score: 0, best: 50, intro: null, paused: false, sound: true, music: false, fullScreen: seed % 2 ? false : null,
-    chosen: null, buttons: false, crashTime: null, crashPose: { x: 0, y: 0, angle: 0, rest: 0, side: 1 }, cheer: null, beginner: seed % 3 === 0, wipe: 0,
+    chosen: null, buttons: false, crashTime: null, crashPose: { x: 0, y: 0, angle: 0, rest: 0, side: 1 }, cheer: null, mode: { flatOut: false, bests: null, unlocked: false }, beginner: seed % 3 === 0, wipe: 0,
   };
   let crashes = 0;
   for (let i = 0; plane.x < DISTANCE; i++) {
@@ -122,7 +122,7 @@ async function fly(seed: number): Promise<Report> {
     const n = i / DRAWN;
     const crashed = n % 9 === 4;
     render(display, {
-      ...scene, time, score: score(run), intro: plane.x < 700 ? n / 8 : null, paused: n % 11 === 5, buttons: n % 11 === 5 || crashed, chosen: n % 22 === 5 ? 'music' : null,
+      ...scene, time, score: score(run), intro: plane.x < 700 ? n / 8 : null, paused: n % 11 === 5, buttons: n % 11 === 5 || crashed, chosen: n % 22 === 5 ? 'sound' : null,
       crashTime: crashed ? (n % 7) / 2 : null, crashPose: { x: plane.x - 20, y: 658, angle: 0.1, rest: (n % 7) / 2, side: n % 2 ? 1 : -1 },
       cheer: n % 13 === 6 ? { x: plane.x - 50, since: 0.4 } : null, wipe: n % 17 === 3 ? 0.5 : 0,
     });

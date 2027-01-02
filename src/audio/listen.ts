@@ -465,7 +465,7 @@ export function humsAround(world: World, plane: Plane, flying: boolean): Hums {
     const wind = windAt(world, plane.x, plane.y);
     // Always there, as vents stand out more with nothing behind them.
     const stream = Math.min(1, Math.abs(wind.up) / 500);
-    hums.air = { x: plane.x, volume: 0.3 + 0.7 * stream + 0.1 * difficulty(plane.x) };
+    hums.air = { x: plane.x, volume: 0.3 + 0.7 * stream + 0.1 * difficulty(plane.x, world.flatOut) };
   }
   for (const v of world.vacuums) add('vacuum', vacuumX(v, now));
   for (const f of world.fans) if (f.push !== 0 || f.up < 0) add('fan', f.x + f.w / 2, fanPower(f, now));

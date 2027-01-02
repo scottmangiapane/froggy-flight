@@ -52,15 +52,24 @@ export function drawPleaseTurn({ ctx, width, height }: Display, time: number): v
   ctx.restore();
 }
 
-export function drawTitle(display: Display, shelfEnd: number, time: number, alpha: number): void {
-  const { ctx, width, height, safe } = display;
-  if (alpha === 0) return;
+/** Where the title goes, and how big, with the way to start below it and, if there is one, the other way to fly below that. */
+export function titlePlace({ width, height, safe }: Display, shelfEnd: number, both: boolean): { x: number; y: number; size: number; hintY: number; modeY: number } {
   // Beside the shelf if there's room, otherwise above it.
   const room = width - safe.right - shelfEnd;
   const beside = room > height * 0.9;
   const x = beside ? shelfEnd + room / 2 : width / 2;
   const size = Math.min(84, (beside ? room : width) / 7.2);
-  const y = beside ? height * 0.4 : safe.top + Math.max(size * 1.9, height * 0.17);
+  // A phone only just has the height for it all.
+  const tight = both && height < 520;
+  const y = beside ? height * (tight ? 0.33 : 0.4) : safe.top + Math.max(size * 1.9, height * 0.17);
+  const hintY = beside ? y + size * (tight ? 1.4 : 1.55) : height - safe.bottom - height * 0.1;
+  return { x, y, size, hintY, modeY: beside ? Math.min(hintY + 92, height - safe.bottom - 62) : y + size * 1.35 };
+}
+
+export function drawTitle(display: Display, shelfEnd: number, both: boolean, time: number, alpha: number): void {
+  const { ctx } = display;
+  if (alpha === 0) return;
+  const { x, y, size, hintY } = titlePlace(display, shelfEnd, both);
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.textAlign = 'center';
@@ -72,10 +81,7 @@ export function drawTitle(display: Display, shelfEnd: number, time: number, alph
   ctx.strokeText('Froggy Flight', x, y);
   ctx.fillStyle = '#d9f99d';
   ctx.fillText('Froggy Flight', x, y);
-  if (alpha === 1) {
-    const hintY = beside ? y + size * 1.55 : height - safe.bottom - height * 0.1;
-    drawHint(ctx, x, hintY, time);
-  }
+  if (alpha === 1) drawHint(ctx, x, hintY, time);
   ctx.restore();
 }
 
@@ -124,7 +130,7 @@ export function drawShelf(ctx: Ctx, scene: Scene, p: Palette, wake: Wake): void 
     ctx.save();
     ctx.translate(frog.x, frog.y);
     ctx.scale(2 - frog.squash, frog.squash);
-    drawFrog(ctx, { ...EAGER, time: scene.time });
+    drawFrog(ctx, { ...EAGER, cross: scene.mode.flatOut, time: scene.time });
     drawFrogHaunch(ctx);
     ctx.restore();
   }
@@ -173,7 +179,7 @@ export function drawEscape(ctx: Ctx, scene: Scene, p: Palette): void {
   ctx.rotate(frog.angle);
   // Tucks its legs in before it lands.
   drawFrogLegs(ctx, frog.angle < -0.1 ? 1 : Math.max(0, 1 - (frog.angle + 0.1) * 2));
-  drawFrog(ctx, { ...EAGER, open: true, time: scene.time });
+  drawFrog(ctx, { ...EAGER, open: true, cross: scene.mode.flatOut, time: scene.time });
   ctx.restore();
 }
 

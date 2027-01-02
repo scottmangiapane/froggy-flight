@@ -1,5 +1,5 @@
 import { Display } from './app/display.ts';
-import { Game } from './app/game.ts';
+import { Game, type Scores } from './app/game.ts';
 import { Input } from './app/input.ts';
 import { Loop } from './app/loop.ts';
 import { platform } from './app/platform.ts';
@@ -9,9 +9,13 @@ import { Sound } from './audio/sound.ts';
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Missing #game canvas');
 
-const best = Number(await platform.load('best')) || 0;
+/** Each way of flying keeps its own scores. */
+const load = async (saves: Scores['saves']): Promise<Scores> => ({
+  saves, best: Number(await platform.load(saves.best)) || 0, counter: new Counter(await platform.load(saves.tally)),
+});
+const records = { usual: await load({ best: 'best', tally: 'tally' }), unfrogiving: await load({ best: 'bestUnfrogiving', tally: 'tallyUnfrogiving' }) };
 const sound = new Sound((await platform.load('sound')) !== 'off', (await platform.load('music')) !== 'off');
-const game = new Game(new Display(canvas), new Input(canvas), sound, best, new Counter(await platform.load('tally')));
+const game = new Game(new Display(canvas), new Input(canvas), sound, records);
 
 window.addEventListener('blur', () => game.pause());
 platform.onBack(() => game.back());

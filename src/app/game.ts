@@ -1,7 +1,7 @@
 import type { Sound } from '../audio/sound.ts';
 import type { SoundName } from '../audio/synth.ts';
-import { onFullScreenButton, onMusicButton, onPauseButton, onSoundButton } from '../draw/interface.ts';
-import { render } from '../draw/render.ts';
+import { onFullScreenButton, onModeSwitch, onPauseButton, onSoundButton } from '../draw/interface.ts';
+import { render, shelfEnd } from '../draw/render.ts';
 import { type Choice, RESTART_DELAY, viewOf } from '../draw/scene.ts';
 import { drawPleaseTurn } from '../draw/title.ts';
 import { hitsAt } from '../flight/hits.ts';
@@ -43,8 +43,21 @@ const BEGINNER = 100;
 /** How far their plane flies level by itself. */
 const COAST = 800;
 
+/** Scoring this once, the usual way, unlocks Unfrogiving. */
+const UNLOCKS = 2000;
+
 /** A best score has to be this good for beating it to be a treat. */
 const WORTH_CHEERING = 30;
+
+/** The usual way to fly, or Unfrogiving. Each keeps its own scores. */
+export type Mode = 'usual' | 'unfrogiving';
+
+/** What each way of flying has saved, and the names it's saved under. */
+export interface Scores {
+  best: number;
+  readonly counter: Counter;
+  readonly saves: { readonly best: string; readonly tally: string };
+}
 
 export class Game {
   run: Run;
@@ -68,32 +81,37 @@ export class Game {
   private flown = 0;
   /** Whether the button's been used since taking off. */
   private steered = false;
+  private mode: Mode = 'usual';
+  /** Whether the last flight is what unlocked Unfrogiving. */
+  private unlocked = false;
 
   constructor(
     private readonly display: Display,
     private readonly input: Input,
     private readonly sound: Sound,
-    private best: number,
-    private readonly counter: Counter,
+    private readonly records: Readonly<{ [M in Mode]: Scores }>,
   ) {
-    this.run = newRun(this.beginner);
+    this.run = newRun(this.beginner, false);
     this.opening = openingOf(this.run);
     // Nobody can turn a phone and fly at the same time.
     display.onTurn = () => this.pause();
     input.canWait = () => this.paused || this.state === 'waiting' || this.state === 'crashed';
     input.onTap = (x, y) => {
       if (this.showsSound && onSoundButton(display, x, y)) {
-        this.toggleSound();
-        return true;
-      }
-      if (this.showsSound && onMusicButton(display, x, y)) {
-        this.toggleMusic();
+        this.nextSound();
         return true;
       }
       if (this.showsSound && platform.fullScreen && onFullScreenButton(display, x, y)) {
         platform.fullScreen.toggle();
         return true;
       }
+      const side = this.showsMode ? onModeSwitch(display, this.state === 'waiting' ? shelfEnd(display, { intro: 0, run: this.run }) : null, x, y) : null;
+      if (side === 'near') return true;
+      if (side === this.other) {
+        this.switchMode();
+        return true;
+      }
+      // Pressing the side that's lit flies again, like anywhere else.
       if (!this.canPause || !onPauseButton(display, x, y)) return false;
       this.pause();
       return true;
@@ -101,7 +119,7 @@ export class Game {
     // Without a pointer, e.g. on a TV: left and right choose a button, and pressing uses it.
     input.onSideKey = (side) => {
       if (!this.showsSound) return false;
-      const choices = CHOICES.filter((c) => c !== 'fullScreen' || platform.fullScreen);
+      const choices = CHOICES.filter((c) => (c !== 'fullScreen' || platform.fullScreen) && (c !== 'mode' || this.showsMode));
       const at = choices.indexOf(this.chosen) + side;
       this.chosen = choices[(at + choices.length) % choices.length]!;
       return true;
@@ -111,9 +129,9 @@ export class Game {
     };
     input.onPressKey = () => {
       if (!this.showsSound || !this.chosen) return false;
-      if (this.chosen === 'music') this.toggleMusic();
+      if (this.chosen === 'mode') this.switchMode();
       else if (this.chosen === 'fullScreen') platform.fullScreen?.toggle();
-      else this.toggleSound();
+      else this.nextSound();
       return true;
     };
     input.onPad = () => sound.wake();
@@ -127,13 +145,57 @@ export class Game {
     };
   }
 
-  private get beginner(): boolean {
-    return this.best < BEGINNER;
+  private get record(): Scores {
+    return this.records[this.mode];
   }
 
-  /** The sound and music buttons are only there when nothing's happening. */
+  private get best(): number {
+    return this.record.best;
+  }
+
+  private get other(): Mode {
+    return this.mode === 'usual' ? 'unfrogiving' : 'usual';
+  }
+
+  private get beginner(): boolean {
+    return this.records.usual.best < BEGINNER;
+  }
+
+  /** The button to fly the other way is there between flights, once it's been earned. */
+  private get showsMode(): boolean {
+    return this.showsSound && !this.paused && this.records.usual.best >= UNLOCKS;
+  }
+
+  /** Flies the other way, at once. */
+  private switchMode(): void {
+    this.mode = this.other;
+    this.chosen = null;
+    if (this.state !== 'waiting') return this.restart();
+    // The same room, but with different things in it.
+    this.run = createRun(this.run.seed, false, this.mode === 'unfrogiving');
+    this.wipe = 1;
+    this.launch();
+  }
+
+  /** The frog's leap into the plane. */
+  private launch(): void {
+    this.state = 'launching';
+    this.launchTime = 0;
+    this.sound.play('lid');
+    this.sound.play('ribbit');
+    this.sound.play('leap', { volume: 0.7 });
+  }
+
+  /** The buttons in the corner are only there when nothing's happening. */
   private get showsSound(): boolean {
     return this.paused || this.state === 'waiting' || (this.state === 'crashed' && this.crashTime > RESTART_DELAY);
+  }
+
+  /** What the button does: everything, then only sounds, then nothing. */
+  private nextSound(): void {
+    if (this.sound.enabled && this.sound.musicEnabled) return this.toggleMusic();
+    this.toggleSound();
+    if (this.sound.enabled && !this.sound.musicEnabled) this.toggleMusic();
   }
 
   toggleSound(): void {
@@ -145,6 +207,8 @@ export class Game {
   }
 
   toggleMusic(): void {
+    // Nobody could tell.
+    if (!this.sound.enabled) return;
     this.sound.sleep(false);
     if (this.paused) this.sound.hush();
     this.sound.toggleMusic();
@@ -195,13 +259,8 @@ export class Game {
     this.popups = this.popups.filter((p) => this.time - p.t < 0.9);
     const pressed = this.input.consumePress();
 
-    if (this.state === 'waiting' && pressed) {
-      this.state = 'launching';
-      this.launchTime = 0;
-      this.sound.play('lid');
-      this.sound.play('ribbit');
-      this.sound.play('leap', { volume: 0.7 });
-    } else if (this.state === 'launching') {
+    if (this.state === 'waiting' && pressed) this.launch();
+    else if (this.state === 'launching') {
       const landed = this.launchTime >= LANDED;
       this.launchTime += dt;
       if (!landed && this.launchTime >= LANDED) {
@@ -242,6 +301,11 @@ export class Game {
       fullScreen: platform.fullScreen?.on ?? null,
       chosen: this.chosen,
       buttons: this.showsSound,
+      mode: {
+        flatOut: this.mode === 'unfrogiving',
+        bests: this.showsMode ? { usual: this.records.usual.best, unfrogiving: this.records.unfrogiving.best } : null,
+        unlocked: this.unlocked,
+      },
       crashTime: this.state === 'crashed' ? this.crashTime : null,
       crashPose: this.crash,
       wipe: this.wipe,
@@ -279,7 +343,7 @@ export class Game {
     this.trail.push({ x: plane.x, y: plane.y, t: this.time });
     this.trail = this.trail.filter((p) => this.time - p.t < TRAIL_SECONDS);
     if (plane.x - (this.heights.at(-1)?.x ?? -Infinity) > HEIGHT_EVERY) this.heights = [...this.heights.slice(-HEIGHTS_KEPT), { x: plane.x, y: plane.y }];
-    this.counter.passed(world, from, plane.x);
+    this.record.counter.passed(world, from, plane.x);
     if (!this.passed && this.best > WORTH_CHEERING && score(run) > this.best) {
       this.passed = { x: plane.x, at: this.time };
       sound.play('fanfare', { volume: 0.7 });
@@ -320,11 +384,13 @@ export class Game {
     platform.haptic('heavy');
     this.sound.play('crumple');
     const final = score(this.run);
-    void platform.save('tally', this.counter.ended(this.run, this.flown));
+    const { record } = this;
+    void platform.save(record.saves.tally, record.counter.ended(this.run, this.flown));
+    this.unlocked = this.mode === 'usual' && record.best < UNLOCKS && final >= UNLOCKS;
     if (final > this.best) {
       this.sound.play('fanfare', { delay: 0.55 });
-      this.best = final;
-      void platform.save('best', String(final));
+      record.best = final;
+      void platform.save(record.saves.best, String(final));
     } else {
       this.sound.play('sadRibbit', { delay: 0.5 });
     }
@@ -358,7 +424,8 @@ export class Game {
 
   private restart(): void {
     this.chosen = null;
-    this.run = newRun(this.beginner, this.opening);
+    this.run = newRun(this.beginner, this.mode === 'unfrogiving', this.opening);
+    this.unlocked = false;
     this.passed = null;
     this.flown = 0;
     this.steered = false;
@@ -373,7 +440,7 @@ export class Game {
 }
 
 /** In the order they're reached by going right from flying. */
-const CHOICES: readonly Choice[] = [null, 'fullScreen', 'music', 'sound'];
+const CHOICES: readonly Choice[] = [null, 'mode', 'fullScreen', 'sound'];
 
 /** What each soft thing sounds like. */
 const BOUNCES: Record<BedKind, SoundName[]> = {
@@ -393,9 +460,9 @@ const BOUNCES: Record<BedKind, SoundName[]> = {
 };
 
 /** A random course that opens in a different kind of room from the last one. */
-function newRun(gentle: boolean, lastOpening?: Theme): Run {
+function newRun(gentle: boolean, flatOut: boolean, lastOpening?: Theme): Run {
   for (;;) {
-    const run = createRun(Math.floor(Math.random() * 2 ** 32), gentle);
+    const run = createRun(Math.floor(Math.random() * 2 ** 32), gentle, flatOut);
     if (openingOf(run) !== lastOpening) return run;
   }
 }

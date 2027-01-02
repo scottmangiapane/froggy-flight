@@ -124,9 +124,11 @@ export const KITCHEN_OBSTACLES = {
     },
   },
   chef: {
+    towering: true,
     middle: true,
     build({ d, range, bug, vent, counter, gadget, finish }) {
-      const x = vent() + 190;
+      // Any further from the vent, and planes have sunk again before they get there.
+      const x = vent() + 130;
       counter(x - 180, 250);
       gadget('chef', x, FLOOR - 167, range(170, mix(185, 205, d)), mix(2.5, 2, d));
       bug(x + 160, range(320, 400));

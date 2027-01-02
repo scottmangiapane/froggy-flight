@@ -54,6 +54,8 @@ const DODGED = 245;
 
 /** One attempt, from launch to crash. */
 export interface Run {
+  /** What its level was made from. */
+  seed: number;
   plane: Plane;
   world: World;
   /** Points from bugs and near misses. */
@@ -74,10 +76,11 @@ export interface Run {
   crashed: boolean;
 }
 
-export function createRun(seed: number, gentle = false): Run {
+export function createRun(seed: number, gentle = false, flatOut = false): Run {
   const run: Run = {
+    seed,
     plane: createPlane(0, FLIGHT_Y),
-    world: createWorld(seed, gentle),
+    world: createWorld(seed, gentle, flatOut),
     bonus: 0,
     streak: 0,
     lastCatch: null,
@@ -106,7 +109,7 @@ export const score = (run: Run) =>
 /** Advances the run. `padding` makes the plane bigger; the level checker uses it. */
 export function stepRun(run: Run, hold: boolean, dt: number, padding = 0): void {
   const { plane, world } = run;
-  dt *= 1 + SPEED_UP * difficulty(plane.x);
+  dt *= 1 + SPEED_UP * difficulty(plane.x, world.flatOut);
   const lastX = plane.x;
   if (plane.resting >= 0) rest(run, hold, dt);
   else stepPlane(plane, hold, windAt(world, plane.x, plane.y), dt);

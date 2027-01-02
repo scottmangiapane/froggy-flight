@@ -14,8 +14,8 @@ import { drawCrumple, drawPlane, drawTongue, drawTrail } from './frog.ts';
 import { drawSolid } from './furniture/index.ts';
 import { drawGadget, drawGadgetBehind } from './gadgets/index.ts';
 import {
-  drawAgain, drawChosen, drawConfetti, drawFullScreenButton, drawMusicButton, drawOver, drawPauseButton, drawPaused, drawPopups,
-  drawScore, drawSoundButton, fullScreenButton, musicButton, soundButton,
+  drawAgain, drawChosen, drawConfetti, drawFullScreenButton, drawModeSwitch, drawOver, drawPauseButton, drawPaused, drawPopups,
+  drawScore, drawSoundButton, fullScreenButton, soundButton,
 } from './interface.ts';
 import {
   drawAir, drawPullCord, drawSockPup, drawSockPupPaws, drawSteam, drawStove, drawToast, drawToasterGlow, drawVacuum, drawVent,
@@ -124,8 +124,14 @@ export function render(display: Display, scene: Scene): void {
   drawInterface(display, scene, left);
 }
 
+/** Where the shelf by the first flight ends, on the screen. */
+const shelfEndOf = (display: Display, left: number): number => (SHELF.x + SHELF.w - left) * scaleOf(display);
+
+/** That, before the first flight. */
+export const shelfEnd = (display: Display, scene: Pick<Scene, 'intro' | 'run'>): number => shelfEndOf(display, leftOf(display, scene));
+
 /** The left edge of what's in view. It starts further back, then gets up to speed just as the flight begins. */
-function leftOf(display: Display, { intro, run }: Scene): number {
+function leftOf(display: Display, { intro, run }: Pick<Scene, 'intro' | 'run'>): number {
   const usual = viewOf(display, run.plane.x).left;
   if (intro === null) return usual;
   const back = Math.max(110, usual - (SHELF.x - 24));
@@ -258,7 +264,8 @@ function drawInterface(display: Display, scene: Scene, left: number): void {
   const flying = scene.crashTime === null && !paused;
   drawScore(display, scene, p);
   drawAgain(display, scene);
-  if (intro !== null) drawTitle(display, (SHELF.x + SHELF.w - left) * scaleOf(display), time, Math.max(0, 1 - intro / 0.3));
+  if (intro !== null) drawTitle(display, shelfEndOf(display, left), scene.mode.bests !== null, time, Math.max(0, 1 - intro / 0.3));
+  drawModeSwitch(display, scene, intro === null ? null : shelfEndOf(display, left), p);
   const hint = () => drawHint(ctx, width * 0.62, height - display.safe.bottom - height * 0.16, time);
   // Nothing happens on a lily pad until there's a press.
   if (plane.resting > 2.6 && flying) hint();
@@ -271,8 +278,7 @@ function drawInterface(display: Display, scene: Scene, left: number): void {
   if (paused) drawPaused(display);
   else if (flying && intro === null) drawPauseButton(display, p);
   if (!scene.buttons) return;
-  drawSoundButton(display, p, scene.sound);
-  drawMusicButton(display, p, scene.music);
+  drawSoundButton(display, p, scene.sound, scene.music);
   if (scene.fullScreen !== null) drawFullScreenButton(display, p, scene.fullScreen);
-  if (scene.chosen) drawChosen(ctx, { fullScreen: fullScreenButton, music: musicButton, sound: soundButton }[scene.chosen](display));
+  if (scene.chosen && scene.chosen !== 'mode') drawChosen(ctx, { fullScreen: fullScreenButton, sound: soundButton }[scene.chosen](display));
 }

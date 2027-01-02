@@ -23,7 +23,7 @@ function random(seed: number): () => number {
 }
 
 /** Gentle is for beginners: the first room has bugs to follow, then only things that keep still. */
-export function createWorld(seed: number, gentle = false): World {
+export function createWorld(seed: number, gentle = false, flatOut = false): World {
   const rng = random(seed);
   const upcoming = shuffle(THEMES, rng);
   const theme = upcoming.pop()!;
@@ -42,6 +42,7 @@ export function createWorld(seed: number, gentle = false): World {
     sinceLow: 0,
     sinceMiddle: 0,
     lastEnd: 0,
+    flatOut,
     gentle,
     lastPattern: '',
     lastHung: '',
@@ -135,7 +136,7 @@ function choosePattern(w: World, d: number, followed: boolean): ObstacleName {
   w.mustHave = '';
   if (must) return must[0];
   const last = w.lastPattern && OBSTACLES[w.lastPattern as ObstacleName];
-  if (w.inRoom.size === 0 || (last && last.tiring)) choices = choices.filter(([name]) => !OBSTACLES[name].ventless);
+  if (w.inRoom.size === 0 || (last && last.tiring)) choices = choices.filter(([name]) => !OBSTACLES[name].ventless && !OBSTACLES[name].towering);
   if (w.gentle && w.rooms.length === 1) {
     if (w.seen.size === 0) return 'swarm';
     const still = choices.filter(([name]) => OBSTACLES[name].gentle);
@@ -177,7 +178,7 @@ const FOLLOWS = 170;
 const RUNS_OUT = 620;
 
 function addChunk(w: World): void {
-  const d = indoorDifficulty(w.cursor);
+  const d = indoorDifficulty(w.cursor, w.flatOut);
   // Never if the last one left it open, as sometimes there's no room to hang anything.
   const followed = d > 0.35 && w.sinceMiddle === 0 && w.rng() < FOLLOWED;
   const pattern = choosePattern(w, d, followed);
@@ -208,7 +209,7 @@ const CATFLAPS = 0.28;
 function addWall(w: World): void {
   if (w.roomsLeft === 0) return addOutside(w);
   w.roomsLeft--;
-  const d = indoorDifficulty(w.cursor);
+  const d = indoorDifficulty(w.cursor, w.flatOut);
   addVent(w, d);
   w.hadVent = true;
   // Now and then the door's shut, and the only way through is the puppy's.

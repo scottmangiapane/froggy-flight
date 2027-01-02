@@ -1,6 +1,6 @@
 /**
  * Checks that generated levels can be beaten, by searching for a sequence of
- * presses that survives. Usage: npm run check:levels [runs] [distance]
+ * presses that survives. Usage: npm run check:levels [runs] [distance] [unfrogiving]
  */
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker } from 'node:worker_threads';
@@ -11,6 +11,7 @@ import { type ListName, trimWorld, type World } from '../src/world/world.ts';
 
 const RUNS = Number(process.argv[2] ?? 60);
 const DISTANCE = Number(process.argv[3] ?? 40000);
+const FLAT_OUT = process.argv[4] === 'unfrogiving';
 const DECISION_STEPS = 9; // Changes its mind at most every 0.15 s.
 const DT = 1 / 60;
 const PADDING = 8; // Bigger than the real plane, to leave room for human error.
@@ -61,7 +62,7 @@ function clone(run: Run): Run {
 
 /** Returns how far the search got. */
 function solve(seed: number, maxStates: number): number {
-  const level = createRun(seed).world;
+  const level = createRun(seed, false, FLAT_OUT).world;
   extendWorld(level, DISTANCE + 5000);
   /** Copies of everything between here and there, as only having what's nearby keeps stepping and copying fast. */
   const between = (from: number, to: number) => {
@@ -69,7 +70,7 @@ function solve(seed: number, maxStates: number): number {
     return Object.fromEntries(NEARBY.map((name) => [name, inside<{ x: number }>(level[name])])) as Pick<World, (typeof NEARBY)[number]>;
   };
 
-  const start = createRun(seed);
+  const start = createRun(seed, false, FLAT_OUT);
   start.world = { ...level, ...between(-Infinity, 1500) };
   let states = [start];
   let loadedTo = 1500;

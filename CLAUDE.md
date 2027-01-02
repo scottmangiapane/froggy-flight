@@ -74,6 +74,8 @@ A swinging lamp is at least 360 past whatever came before: any closer without a 
 After a vent it's 310 further on. At 230, planes came off the vent fast and high with no time to see which way it was swinging.
 A low way out is always followed by a vent: without one, anything solid and wide just after it can't be passed.
 Robot vacuums and kettles bring their own rising air instead of a vent, so they're `ventless` and never come first in a room: straight after a flap, about 1 in 50 had no way past.
+The chef is the same (`towering`): nobody gets from a flap to over their pancakes with one vent.
+They stand close to it, too: 60 further on, slow planes that reached the vent at 470 had sunk again by then, and only 1 in 5 had a way past, rather than nearly all. So more room isn't always the answer: after a vent, it can be less.
 Nor do they follow anything `tiring`, which ends a long way from its vent: a kettle after a ladder that had skipped its vent couldn't be passed. Leave `weave` out of those, as it has a second vent.
 The airer is long and low, so it never skips its vent.
 Nor does the toolbox, as its springs stay up: with lamps and toolboxes made common, half of levels had no way past one that did.
@@ -202,6 +204,15 @@ The tyre has a child's head torch on it.
 Until someone has scored 100, their first room is gentle (obstacles marked `gentle`): a row of bugs, then only things that keep still.
 The plane also flies level until the first press, as otherwise it's on the floor within two seconds.
 
+## Unfrogiving
+
+As hard as it gets from the start (`flatOut` on the world, so levels can be checked: `npm run check:levels 60 40000 unfrogiving`). It's hidden until someone's scored 2,000 the usual way (`UNLOCKS` in `src/app/game.ts`),
+as friends reach the high hundreds on their first few tries, and it should feel earned. About 1 in 20 of a very good player's flights score that.
+It has its own best score and tally (`bestUnfrogiving` and `tallyUnfrogiving`). Going again stays in the same mode.
+Flights never go back to the title, so the switch between the two is at the end of each flight too. The side that's lit is the one being flown:
+a button named after the other one left people asking how to get back. Presses just beside it do nothing (`MODE_MISS`), as a near miss would otherwise start another flight the same way. It's not shown while paused, where it would throw a flight away.
+The frog looks cross all the way through, so it's plain which one you're in. There's no choice of easy, medium or hard, as picking one before flying would only get in the way.
+
 ## When a flight ends
 
 It has to be plain that it's over: a friend wasn't sure, when all that changed was a slightly bigger score. So the room dims a little (but not the frog), the score grows,
@@ -235,7 +246,9 @@ Whatever plays a tune has notes drifting out of it (`drawNotes`), and the backgr
 
 ## The player's own music
 
-Coming back to the game always looks for it afresh (`lookForMusic` in `src/main.ts`), whatever the music button last said, then every second until the first press.
+Coming back to the game always looks for it afresh (`lookForMusic` in `src/main.ts`), whatever the sound button last said, then every second until the first press.
+One button steps through everything on, sounds only, and silent (`nextSound`), as nobody wanted music without sounds. Its first picture has a note in it, so it's plain what the next press drops.
+With their own music on, it starts at sounds only, and going round again brings ours back.
 It can only be told apart from ours while the game's silent. To test it, play a tone from outside the game on an emulator, and leave and come back.
 
 ## Load order

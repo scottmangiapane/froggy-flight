@@ -18,11 +18,11 @@ export const LOOKS = 375;
 
 export const WALL_WIDTH = 34;
 
-/** 0 at the start, 0.5 after roughly 20 seconds, approaching 1. */
-export const difficulty = (x: number) => Math.max(0, x) / (Math.max(0, x) + 6000);
+/** 0 at the start, 0.5 after roughly 20 seconds, approaching 1. Flat out, it's as hard as it gets from the start. */
+export const difficulty = (x: number, flatOut: boolean) => flatOut ? 1 : Math.max(0, x) / (Math.max(0, x) + 6000);
 
 /** Indoors gets harder sooner than gardens do, and a little further. It's still 0 at the start, so beginners don't notice. */
-export const indoorDifficulty = (x: number) => (1.12 * Math.max(0, x)) / (Math.max(0, x) + 2200);
+export const indoorDifficulty = (x: number, flatOut: boolean) => flatOut ? 1.12 : (1.12 * Math.max(0, x)) / (Math.max(0, x) + 2200);
 
 export interface Wind {
   up: number;

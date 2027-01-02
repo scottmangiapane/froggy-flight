@@ -41,5 +41,5 @@ export function addRoom(w: World, x: number, last: Room): void {
   // Garages are smaller than other rooms.
   w.inRoom.clear();
   w.chunksLeft = theme === 'garage' ? 3 + Math.floor(w.rng() * 2) : 4 + Math.floor(w.rng() * 3);
-  w.cursor = x + mix(260, 190, indoorDifficulty(w.cursor));
+  w.cursor = x + mix(260, 190, indoorDifficulty(w.cursor, w.flatOut));
 }

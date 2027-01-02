@@ -10,7 +10,7 @@ import { addRoom } from './rooms.ts';
 /** The gardens between houses. */
 
 /** The wall of a house, with its front door open. */
-function addDoor(w: World, out: Door['out'], y = FLOOR - mix(365, 320, difficulty(w.cursor))): number {
+function addDoor(w: World, out: Door['out'], y = FLOOR - mix(365, 320, difficulty(w.cursor, w.flatOut))): number {
   const x = w.cursor;
   w.solids.push({ kind: 'wall', x, y: CEILING, w: WALL_WIDTH, h: y - CEILING, look: 1 });
   w.doors.push({ x, y, out });
@@ -31,7 +31,7 @@ const OUTSIDE_SPACING = 960;
 
 /** Out of the front door, through the rain, and in at another. */
 export function addOutside(w: World): void {
-  const d = difficulty(w.cursor);
+  const d = difficulty(w.cursor, w.flatOut);
   const { rng } = w;
   const house = w.rooms[w.rooms.length - 1]!;
   addVent(w, d);

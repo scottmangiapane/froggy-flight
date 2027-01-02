@@ -45,6 +45,8 @@ interface FrogMood {
   scared: boolean;
   /** Heavy eyelids and a frown, after a crash. */
   sad?: boolean;
+  /** Eyebrows right down, when nothing's going to be forgiven. */
+  cross?: boolean;
   blissful: boolean;
   /** 1 just after eating, fading to 0. */
   full: number;
@@ -115,6 +117,18 @@ export function drawFrog(ctx: Ctx, mood: FrogMood): void {
     circle(ctx, x, y, eye - 1);
     ctx.fillStyle = INK;
     circle(ctx, x + 1.6, y - lean + (mood.sad ? 2 : 0), mood.scared ? 2 : 3);
+    if (mood.cross && !mood.scared && !mood.sad) {
+      // Lids slope down towards the middle.
+      const [from, to] = x < headX ? [0.9, 0.05] : [0.05, 0.9];
+      ctx.beginPath();
+      ctx.arc(x, y, eye - 0.5, Math.PI + from, Math.PI * 2 - to);
+      ctx.closePath();
+      ctx.fillStyle = FROG;
+      ctx.fill();
+      ctx.strokeStyle = FROG_DARK;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+    }
     if (mood.sad) {
       // Lids slope down towards the outside.
       const outer = x < headX ? -8 : 8;
@@ -139,7 +153,7 @@ export function drawFrog(ctx: Ctx, mood: FrogMood): void {
   if (mood.scared || mood.open) {
     ctx.ellipse(headX + 6, headY + 3, 4, 4.5, 0, 0, Math.PI * 2);
     ctx.fill();
-  } else if (mood.sad) {
+  } else if (mood.sad || (mood.cross && !mood.blissful && full === 0)) {
     ctx.moveTo(headX, headY + 6);
     ctx.quadraticCurveTo(headX + 6, headY + 1, headX + 11, headY + 5);
     ctx.stroke();
@@ -171,6 +185,7 @@ export function drawPlane(ctx: Ctx, scene: Scene, bob: number, rider: { angle: n
       // Frogs love the rain, whatever it does to the plane.
       blissful: plane.wet > 0.25 || cheering || plane.resting > 0,
       cheering,
+      cross: scene.mode.flatOut,
       full: sinceCatch > TONGUE_SECONDS ? Math.max(0, 1 - (sinceCatch - TONGUE_SECONDS) / 0.5) : 0,
       open: sinceCatch < TONGUE_SECONDS,
       time,

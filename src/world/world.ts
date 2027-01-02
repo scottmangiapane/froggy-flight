@@ -58,6 +58,8 @@ export interface World {
   sinceMiddle: number;
   /** Where the last obstacle ended. */
   lastEnd: number;
+  /** As hard as it gets from the start, which is what Unfrogiving means. */
+  flatOut: boolean;
   /** Whether this is a beginner's first room. */
   gentle: boolean;
   /** Rooms still to come before going outside. */

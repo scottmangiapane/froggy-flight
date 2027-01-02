@@ -2,7 +2,7 @@
 
 An endless game about a frog riding a paper plane and catching bugs, drawn on canvas with Vite and TypeScript.
 Hold (touch, mouse, Space, Up or W) to climb; release to dive. Escape, P or the corner button pauses. M mutes everything and N just the music. F fills the screen in browsers that allow it.
-On a game controller, A, X, Y, the triggers and bumpers, or up all climb. Start pauses, and left and right choose the sound buttons.
+On a game controller, A, X, Y, the triggers and bumpers, or up all climb. Start pauses, and left and right choose the buttons on screen.
 
 **Play it at [froggyflight.com](https://froggyflight.com/).**
 
@@ -63,7 +63,7 @@ That builds the game, copies it into the app and installs a debug version.
 `MainActivity.java` handles full screen, the splash screen and pausing for the notification shade.
 `OtherMusicPlugin.java` tells the game when the player has their own music on. `AwakePlugin.java` keeps the screen on during a flight.
 It also runs on Android TV. On a remote, the centre button flies, back or play/pause pauses, and
-left and right choose the music and sound buttons while paused. `drawable-xxhdpi/tv_banner.png` is its picture there.
+left and right choose the buttons on screen while paused or between flights. `drawable-xxhdpi/tv_banner.png` is its picture there.
 The logo is `ic_launcher_foreground.xml`; `public/favicon.svg` is the same drawing.
 
 For iOS, `npm install @capacitor/ios && npx cap add ios`.

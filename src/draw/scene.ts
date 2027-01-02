@@ -1,4 +1,5 @@
 import type { Display } from '../app/display.ts';
+import type { Mode } from '../app/game.ts';
 import type { Catch, Run } from '../flight/run.ts';
 import { clamp01, scatter } from '../maths.ts';
 import { WORLD_HEIGHT } from '../world/space.ts';
@@ -14,7 +15,7 @@ const MIN_VIEW_WIDTH_UPRIGHT = 700;
 const PLANE_SCREEN_X = 0.26;
 
 /** A button picked out without a pointer. */
-export type Choice = 'fullScreen' | 'music' | 'sound' | null;
+export type Choice = 'mode' | 'fullScreen' | 'sound' | null;
 
 export type CrashPose = { x: number; y: number; angle: number; rest: number; side: number };
 
@@ -37,8 +38,16 @@ export interface Scene {
   /** Whether it's filling the screen, or null if that can't be changed. */
   fullScreen: boolean | null;
   chosen: Choice;
-  /** Whether the sound and music buttons are showing. */
+  /** Whether the buttons in the corner are showing. */
   buttons: boolean;
+  mode: {
+    /** Whether this flight is Unfrogiving. */
+    flatOut: boolean;
+    /** The best scores on the switch between the two, or null if it isn't showing. */
+    bests: Readonly<Record<Mode, number>> | null;
+    /** Whether this flight's what unlocked it. */
+    unlocked: boolean;
+  };
   /** Seconds since the crash, or null while flying. */
   crashTime: number | null;
   crashPose: CrashPose;

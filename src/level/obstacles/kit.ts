@@ -151,6 +151,8 @@ export interface Obstacle {
   gentle?: boolean;
   /** Has no vent, so it can't come straight after a doorway or anything tiring, which leave planes low and slow. */
   ventless?: boolean;
+  /** Takes more height than one vent gives, so it can't come first or after anything tiring either. */
+  towering?: boolean;
   /** Ends a long way from its vent, with no way to climb since. */
   tiring?: boolean;
   /** Low, still furniture, with room to hang something over it. */
