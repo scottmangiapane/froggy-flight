@@ -75,4 +75,24 @@ It also runs on Android TV. On a remote, the centre button flies, back or play/p
 left and right choose the buttons on screen while paused or between flights. `drawable-xxhdpi/tv_banner.png` is its picture there.
 The logo is `ic_launcher_foreground.xml`; `public/favicon.svg` is the same drawing.
 
+### Releasing on Google Play
+
+Once, make an upload key and keep a backup of it and its password somewhere safe:
+
+```sh
+"$JAVA_HOME/bin/keytool" -genkeypair -v -keystore /path/to/froggy-flight.jks -alias key0 -keyalg RSA -keysize 4096 -validity 18250
+```
+
+Then say where it is in `android/keystore.properties`, which git ignores:
+
+```properties
+storeFile=/path/to/froggy-flight.jks
+storePassword=...
+keyAlias=key0
+```
+
+For each release, raise `versionCode` in `android/app/build.gradle` (and `versionName`, which people see), then `npm run release`.
+Upload `android/app/build/outputs/bundle/release/app-release.aab`. It's signed with a different key from the debug version,
+so a phone can't swap one for the other without uninstalling it first, which loses the scores.
+
 For iOS, `npm install @capacitor/ios && npx cap add ios`.
